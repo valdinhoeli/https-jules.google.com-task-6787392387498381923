@@ -1,5 +1,7 @@
 package com.iptv.player4k.ui.settings
 
+import com.iptv.player4k.ui.showTracked
+
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -27,6 +29,9 @@ import com.iptv.player4k.util.DeviceInfo
 
 /** Configurações: reprodução, controle dos pais, segurança e rede. */
 class SettingsActivity : AppCompatActivity() {
+    /** Cor de recurso (Context.getColor só existe no Android 6+; o app roda desde o 5.0). */
+    private fun col(id: Int): Int = androidx.core.content.ContextCompat.getColor(this, id)
+
     private lateinit var b: ActivitySettingsBinding
     private lateinit var store: PlaylistStore
     /** PIN já confirmado nesta tela (não pergunta de novo a cada ajuste). */
@@ -134,13 +139,13 @@ class SettingsActivity : AppCompatActivity() {
         header(R.string.sec_device)
         row(R.drawable.ic_tv, getString(R.string.action_device), getString(R.string.device_sum)) {
             MaterialAlertDialogBuilder(this).setTitle(R.string.device_title)
-                .setMessage(DeviceInfo.describe(this)).setPositiveButton(R.string.ok, null).show()
+                .setMessage(DeviceInfo.describe(this)).setPositiveButton(R.string.ok, null).showTracked()
         }
         header(R.string.sec_about)
         row(R.drawable.ic_info, getString(R.string.app_name), getString(R.string.version_fmt, BuildConfig.VERSION_NAME)) {
             MaterialAlertDialogBuilder(this).setTitle(R.string.app_name)
                 .setMessage(getString(R.string.about_text, BuildConfig.VERSION_NAME))
-                .setPositiveButton(R.string.ok, null).show()
+                .setPositiveButton(R.string.ok, null).showTracked()
         }
         row(R.drawable.ic_play, getString(R.string.about_player), getString(R.string.about_player_sum), clickable = false) {}
         row(R.drawable.ic_movie, getString(R.string.about_no_sale), getString(R.string.about_no_sale_sum), clickable = false) {}
@@ -157,7 +162,7 @@ class SettingsActivity : AppCompatActivity() {
                 runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(TELEGRAM_URL))) }
                     .onFailure { Toast.makeText(this, R.string.about_no_telegram, Toast.LENGTH_LONG).show() }
             }
-            .show()
+            .showTracked()
     }
 
     /** Confirma antes de apagar (só do perfil em uso; as listas não são afetadas). */
@@ -167,7 +172,7 @@ class SettingsActivity : AppCompatActivity() {
             .setMessage(getString(msg, store.currentProfile.name))
             .setPositiveButton(R.string.clear_confirm) { _, _ -> action(); toast(R.string.clear_done) }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .showTracked()
     }
 
     private fun withPin(action: () -> Unit) {
@@ -190,7 +195,7 @@ class SettingsActivity : AppCompatActivity() {
                 d.dismiss()
                 build()
             }
-            .show()
+            .showTracked()
     }
 
     private fun chooseGroups() {
@@ -209,7 +214,7 @@ class SettingsActivity : AppCompatActivity() {
                 build()
             }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .showTracked()
     }
 
     private fun chooseDns() {
@@ -222,7 +227,7 @@ class SettingsActivity : AppCompatActivity() {
                 toast(R.string.sec_dns_applied)
                 build()
             }
-            .show()
+            .showTracked()
     }
 
     // ---------- construtores de linha ----------
@@ -230,7 +235,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun header(res: Int) {
         val tv = TextView(this).apply {
             setText(res)
-            setTextColor(getColor(R.color.accent))
+            setTextColor(col(R.color.accent))
             textSize = 13f
             letterSpacing = 0.08f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
@@ -245,7 +250,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun info(text: String) {
         val tv = TextView(this).apply {
             this.text = text
-            setTextColor(getColor(R.color.text_secondary))
+            setTextColor(col(R.color.text_secondary))
             textSize = 12f
             val d = resources.displayMetrics.density
             setPadding((16 * d).toInt(), (2 * d).toInt(), (16 * d).toInt(), (6 * d).toInt())

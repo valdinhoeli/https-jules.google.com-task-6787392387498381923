@@ -250,7 +250,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (quiet && all.isNotEmpty()) {
                     _state.update { it.copy(loading = false) }
                 } else {
-                    val msg = e.message ?: e.javaClass.simpleName
+                    val msg = com.iptv.player4k.util.ErrorText.friendly(getApplication(), e)
                     _state.update { it.copy(loading = false, error = msg) }
                     _messages.tryEmit(getApplication<Application>().getString(R.string.err_load, msg))
                 }
@@ -279,7 +279,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _library.update { it.copy(loading = false, error = e.message ?: e.javaClass.simpleName) }
+                _library.update { it.copy(loading = false, error = com.iptv.player4k.util.ErrorText.friendly(getApplication(), e)) }
             }
         }
     }
@@ -351,7 +351,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _epg.update { it.copy(loading = false, error = e.message ?: e.javaClass.simpleName) }
+                _epg.update { it.copy(loading = false, error = com.iptv.player4k.util.ErrorText.friendly(getApplication(), e)) }
                 refreshSports()
             }
         }

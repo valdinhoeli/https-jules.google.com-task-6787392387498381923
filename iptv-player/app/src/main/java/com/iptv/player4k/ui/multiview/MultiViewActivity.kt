@@ -1,5 +1,7 @@
 package com.iptv.player4k.ui.multiview
 
+import com.iptv.player4k.ui.showTracked
+
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
@@ -278,7 +280,7 @@ class MultiViewActivity : AppCompatActivity() {
             .setTitle(getString(R.string.mv_choose_title, i + 1))
             .setView(db.root)
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .showTracked()
         val cur = slots[i].channel?.let { c -> channels.indexOfFirst { it.url == c.url } } ?: -1
         if (cur >= 0) db.rvPick.scrollToPosition(cur)
         db.rvPick.requestFocus()

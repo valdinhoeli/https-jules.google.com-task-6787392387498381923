@@ -42,6 +42,9 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 
 class MainActivity : AppCompatActivity() {
+    /** Cor de recurso (Context.getColor só existe no Android 6+; o app roda desde o 5.0). */
+    private fun col(id: Int): Int = androidx.core.content.ContextCompat.getColor(this, id)
+
 
     private lateinit var b: ActivityMainBinding
     private val vm: MainViewModel by viewModels()
@@ -96,14 +99,14 @@ class MainActivity : AppCompatActivity() {
                     .setTitle(R.string.exit_title)
                     .setPositiveButton(R.string.exit_yes) { _, _ -> finish() }
                     .setNegativeButton(R.string.cancel, null)
-                    .show()
+                    .showTracked()
             }
         })
         // marca: logo + "Eli Player" com "4K" em destaque
         b.toolbar.setLogo(R.drawable.ic_brand)
         supportActionBar?.title = android.text.SpannableStringBuilder("Eli Player  4K").apply {
             setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, length, 0)
-            setSpan(android.text.style.ForegroundColorSpan(getColor(R.color.accent)), length - 2, length, 0)
+            setSpan(android.text.style.ForegroundColorSpan(col(R.color.accent)), length - 2, length, 0)
         }
         // tela recriada pelo sistema: não reabre o último canal de novo
         if (savedInstanceState != null) vm.autoStartDone = true
@@ -265,7 +268,7 @@ class MainActivity : AppCompatActivity() {
     private fun setupHome() {
         val h = b.home
         h.tvHomeBrand.text = android.text.SpannableStringBuilder("Eli Player  4K").apply {
-            setSpan(android.text.style.ForegroundColorSpan(getColor(R.color.accent)), length - 2, length, 0)
+            setSpan(android.text.style.ForegroundColorSpan(col(R.color.accent)), length - 2, length, 0)
         }
         listOf(h.cardLive to SECTION_LIVE, h.cardMovies to SECTION_MOVIES, h.cardSeries to SECTION_SERIES, h.cardKids to SECTION_KIDS,
             h.cardSports to SECTION_SPORTS, h.cardNovelas to SECTION_NOVELAS).forEach { (card, sec) ->
@@ -390,7 +393,7 @@ class MainActivity : AppCompatActivity() {
         }
         styleTitle(h.tvHomeRecent)
         tvNewSeries = android.widget.TextView(this).apply {
-            setTextColor(getColor(android.R.color.white))
+            setTextColor(col(android.R.color.white))
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
         styleTitle(tvNewSeries)
@@ -522,7 +525,7 @@ class MainActivity : AppCompatActivity() {
         val grey = 0x40FFFFFF
         val green = 0xFF15965A.toInt()
         val amber = 0xFFD97706.toInt()
-        val red = getColor(R.color.live_red)
+        val red = col(R.color.live_red)
         val info = a.info
         val (text, color) = when {
             !a.xtream -> getString(R.string.exp_unknown) to grey
@@ -603,7 +606,7 @@ class MainActivity : AppCompatActivity() {
         fun ring(focused: Boolean) = android.graphics.drawable.GradientDrawable().apply {
             shape = android.graphics.drawable.GradientDrawable.OVAL
             setColor(p.color)
-            setStroke((3 * density).toInt(), if (focused) android.graphics.Color.WHITE else getColor(R.color.home_btn_stroke))
+            setStroke((3 * density).toInt(), if (focused) android.graphics.Color.WHITE else col(R.color.home_btn_stroke))
         }
         h.btnHomeProfile.background = android.graphics.drawable.StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_focused), ring(true))
@@ -952,7 +955,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .showTracked()
     }
 
     private fun confirmDelete(p: Playlist) {
@@ -963,7 +966,7 @@ class MainActivity : AppCompatActivity() {
                 invalidateOptionsMenu()
             }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .showTracked()
     }
 
     // ---------------- Adicionar / editar lista ----------------
@@ -1040,6 +1043,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         dialog.show()
+        com.iptv.player4k.ui.DialogTracker.track(dialog)
     }
 
     private fun buildPlaylist(db: DialogPlaylistBinding, type: PlaylistType, existing: Playlist?): Playlist? {

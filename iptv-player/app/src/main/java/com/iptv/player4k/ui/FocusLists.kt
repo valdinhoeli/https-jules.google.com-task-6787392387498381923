@@ -36,7 +36,8 @@ private fun interceptFocus(
     return focused
 }
 
-class FocusLinearLayoutManager(ctx: Context, orientation: Int = VERTICAL) :
+@android.annotation.SuppressLint("WrongConstant") // orientation vem de LinearLayoutManager.VERTICAL/HORIZONTAL
+class FocusLinearLayoutManager(ctx: Context, @RecyclerView.Orientation orientation: Int = VERTICAL) :
     LinearLayoutManager(ctx, orientation, false) {
     override fun onInterceptFocusSearch(focused: View, direction: Int): View? =
         interceptFocus(this, focused, direction, orientation == VERTICAL, 1)

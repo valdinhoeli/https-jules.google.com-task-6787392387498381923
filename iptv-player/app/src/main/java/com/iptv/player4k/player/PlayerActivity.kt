@@ -1,5 +1,7 @@
 package com.iptv.player4k.player
 
+import com.iptv.player4k.ui.showTracked
+
 import android.app.PictureInPictureParams
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -491,7 +493,7 @@ class PlayerActivity : AppCompatActivity() {
             .setPositiveButton(getString(R.string.resume_continue, pos)) { _, _ -> start(false) }
             .setNegativeButton(R.string.resume_restart) { _, _ -> start(true) }
             .setOnCancelListener { start(false) }
-            .show()
+            .showTracked()
             .also { d ->
                 // controle remoto: o foco começa em "Continuar"
                 d.getButton(android.content.DialogInterface.BUTTON_POSITIVE)?.requestFocus()
@@ -956,7 +958,7 @@ class PlayerActivity : AppCompatActivity() {
                 entries[which].apply()
                 d.dismiss()
             }
-            .show()
+            .showTracked()
     }
 
     // ------------------------------------------------------------------
@@ -1143,6 +1145,7 @@ class PlayerActivity : AppCompatActivity() {
             Configuration.UI_MODE_TYPE_TELEVISION ||
             packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
 
+    @android.annotation.SuppressLint("UnspecifiedRegisterReceiverFlag") // < 13 sem a flag: protegido pelo PIP_TOKEN
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         b.playerView.useController = !isInPictureInPictureMode
@@ -1150,6 +1153,7 @@ class PlayerActivity : AppCompatActivity() {
             // sem ContextCompat.registerReceiver: ele exige uma permissão extra no manifesto
             val filter = android.content.IntentFilter(PIP_ACTION)
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(pipReceiver, filter, RECEIVER_NOT_EXPORTED)
+            // Android < 13: não existe a flag; o receptor só aceita intents com o segredo PIP_TOKEN
             else registerReceiver(pipReceiver, filter)
             pipReceiverOn = true
         } else if (!isInPictureInPictureMode && pipReceiverOn) {

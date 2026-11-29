@@ -422,5 +422,14 @@
     <string name="live_resync">Sincronizando o canal…</string>
     <string name="home_new_movies">Novos filmes</string>
     <string name="home_new_series">Novas séries</string>
+    <string name="err_net_host">Endereço do servidor não encontrado. Confira o link da lista e a internet.</string>
+    <string name="err_net_connect">Não foi possível conectar ao servidor da lista. Ele pode estar fora do ar, ou a internet caiu.</string>
+    <string name="err_net_timeout">O servidor da lista demorou demais para responder. Tente de novo em instantes.</string>
+    <string name="err_net_ssl">Falha na conexão segura (HTTPS) com o servidor da lista. Confira a data e a hora do aparelho.</string>
+    <string name="err_http_denied">Acesso negado pelo servidor (erro %d): confira usuário e senha, ou se a assinatura está ativa.</string>
+    <string name="err_http_404">Lista não encontrada no servidor (erro 404). Confira o link.</string>
+    <string name="err_http_server">O servidor da lista está com problema (erro %d). Tente mais tarde.</string>
+    <string name="err_http_other">O servidor da lista respondeu com erro %d.</string>
+    <string name="err_unknown">Não foi possível carregar a lista.</string>
     <string name="home_profile">Trocar de perfil</string>
 </resources>

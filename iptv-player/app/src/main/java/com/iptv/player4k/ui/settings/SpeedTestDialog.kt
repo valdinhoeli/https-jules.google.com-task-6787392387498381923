@@ -32,19 +32,19 @@ object SpeedTestDialog {
         }
         val phase = TextView(activity).apply {
             setText(R.string.speed_ready)
-            setTextColor(activity.getColor(R.color.text_secondary))
+            setTextColor(androidx.core.content.ContextCompat.getColor(activity, R.color.text_secondary))
             gravity = Gravity.CENTER
         }
         val big = TextView(activity).apply {
             text = "—"
             textSize = 44f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(activity.getColor(android.R.color.white))
+            setTextColor(androidx.core.content.ContextCompat.getColor(activity, android.R.color.white))
             gravity = Gravity.CENTER
         }
         val unit = TextView(activity).apply {
             text = "Mbps"
-            setTextColor(activity.getColor(R.color.text_secondary))
+            setTextColor(androidx.core.content.ContextCompat.getColor(activity, R.color.text_secondary))
             gravity = Gravity.CENTER
         }
         val bar = LinearProgressIndicator(activity).apply {
@@ -54,12 +54,12 @@ object SpeedTestDialog {
                 .apply { topMargin = dp(10) }
         }
         val details = TextView(activity).apply {
-            setTextColor(activity.getColor(android.R.color.white))
+            setTextColor(androidx.core.content.ContextCompat.getColor(activity, android.R.color.white))
             textSize = 15f
             setPadding(0, dp(14), 0, 0)
         }
         val verdict = TextView(activity).apply {
-            setTextColor(activity.getColor(R.color.accent))
+            setTextColor(androidx.core.content.ContextCompat.getColor(activity, R.color.accent))
             textSize = 15f
             setTypeface(typeface, Typeface.BOLD)
             setPadding(0, dp(8), 0, 0)
@@ -74,7 +74,7 @@ object SpeedTestDialog {
         }
         val note = TextView(activity).apply {
             setText(R.string.speed_note)
-            setTextColor(activity.getColor(R.color.text_secondary))
+            setTextColor(androidx.core.content.ContextCompat.getColor(activity, R.color.text_secondary))
             textSize = 12f
             setPadding(0, dp(12), 0, 0)
         }
@@ -157,6 +157,7 @@ object SpeedTestDialog {
         }
 
         dialog.show()
+        com.iptv.player4k.ui.DialogTracker.track(dialog)
         btnNet.requestFocus()
     }
 

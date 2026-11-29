@@ -1,5 +1,7 @@
 package com.iptv.player4k.ui.profiles
 
+import com.iptv.player4k.ui.showTracked
+
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -32,6 +34,9 @@ import com.iptv.player4k.ui.TvSafeArea
  * perfil comum também pede o PIN — assim a criança não troca sozinha.
  */
 class ProfilesActivity : AppCompatActivity() {
+    /** Cor de recurso (Context.getColor só existe no Android 6+; o app roda desde o 5.0). */
+    private fun col(id: Int): Int = androidx.core.content.ContextCompat.getColor(this, id)
+
 
     private lateinit var store: PlaylistStore
     private lateinit var grid: LinearLayout
@@ -55,14 +60,14 @@ class ProfilesActivity : AppCompatActivity() {
             setPadding(dp(16), dp(32), dp(16), dp(32))
         }
         title = TextView(this).apply {
-            setTextColor(getColor(android.R.color.white))
+            setTextColor(col(android.R.color.white))
             textSize = 28f
             setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
         }
         val sub = TextView(this).apply {
             setText(R.string.profiles_sub)
-            setTextColor(getColor(R.color.text_secondary))
+            setTextColor(col(R.color.text_secondary))
             textSize = 14f
             gravity = Gravity.CENTER
             setPadding(0, dp(6), 0, dp(24))
@@ -117,12 +122,12 @@ class ProfilesActivity : AppCompatActivity() {
         if (icon != null) {
             f.addView(ImageView(this).apply {
                 setImageResource(icon)
-                setColorFilter(getColor(android.R.color.white))
+                setColorFilter(col(android.R.color.white))
             }, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER))
         } else {
             f.addView(TextView(this).apply {
                 this.text = text
-                setTextColor(getColor(android.R.color.white))
+                setTextColor(col(android.R.color.white))
                 textSize = 36f
                 setTypeface(typeface, Typeface.BOLD)
                 gravity = Gravity.CENTER
@@ -152,7 +157,7 @@ class ProfilesActivity : AppCompatActivity() {
         t.addView(av, LinearLayout.LayoutParams(size, size))
         t.addView(TextView(this).apply {
             text = name
-            setTextColor(getColor(android.R.color.white))
+            setTextColor(col(android.R.color.white))
             textSize = 16f
             gravity = Gravity.CENTER
             maxLines = 2
@@ -164,7 +169,7 @@ class ProfilesActivity : AppCompatActivity() {
             text = badge ?: ""
             // sem selo fica invisível (não some): todos os cartões com a mesma altura
             visibility = if (badge != null) View.VISIBLE else View.INVISIBLE
-            setTextColor(getColor(R.color.accent))
+            setTextColor(col(R.color.accent))
             textSize = 12f
             setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
@@ -180,14 +185,14 @@ class ProfilesActivity : AppCompatActivity() {
             (av.getChildAt(0) as? TextView)?.textSize = sz / d * 0.42f
             if (managing) av.addView(ImageView(this).apply {
                 setImageResource(R.drawable.ic_edit)
-                setColorFilter(getColor(android.R.color.white))
+                setColorFilter(col(android.R.color.white))
                 setBackgroundResource(R.drawable.bg_round_dark)
                 setPadding(dp(6), dp(6), dp(6), dp(6))
             }, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.BOTTOM or Gravity.END))
         }
         if (store.profileLocked(p.id)) av.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_lock)
-            setColorFilter(getColor(android.R.color.white))
+            setColorFilter(col(android.R.color.white))
             setBackgroundResource(R.drawable.bg_round_dark)
             setPadding(dp(6), dp(6), dp(6), dp(6))
             contentDescription = getString(R.string.profile_locked_desc)
@@ -203,7 +208,7 @@ class ProfilesActivity : AppCompatActivity() {
     }
 
     private fun addTile(): View = baseTile(
-        "add", getString(R.string.profile_add), avatar(getColor(R.color.surface_variant), "+", 0, R.drawable.ic_add), null,
+        "add", getString(R.string.profile_add), avatar(col(R.color.surface_variant), "+", 0, R.drawable.ic_add), null,
     ) { withPin { edit(null) } }
 
     private fun toggleManage() {
@@ -255,14 +260,14 @@ class ProfilesActivity : AppCompatActivity() {
         v.addView(til)
         v.addView(TextView(this).apply {
             setText(R.string.profile_color)
-            setTextColor(getColor(R.color.text_secondary))
+            setTextColor(col(R.color.text_secondary))
             setPadding(0, dp(14), 0, dp(6))
         })
         var color = p?.color ?: Profile.COLORS[store.profiles().size % Profile.COLORS.size]
         val colors = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val dots = ArrayList<View>()
         fun paint() = dots.forEachIndexed { i, dot ->
-            (dot.background as GradientDrawable).setStroke(if (Profile.COLORS[i] == color) dp(3) else 0, getColor(android.R.color.white))
+            (dot.background as GradientDrawable).setStroke(if (Profile.COLORS[i] == color) dp(3) else 0, col(android.R.color.white))
         }
         Profile.COLORS.forEach { c ->
             val dot = View(this).apply {
@@ -288,7 +293,7 @@ class ProfilesActivity : AppCompatActivity() {
         v.addView(kids)
         v.addView(TextView(this).apply {
             text = getString(if (store.hasPin) R.string.profile_kids_info else R.string.profile_kids_info_nopin)
-            setTextColor(getColor(R.color.text_secondary))
+            setTextColor(col(R.color.text_secondary))
             textSize = 12f
         })
 
@@ -308,7 +313,7 @@ class ProfilesActivity : AppCompatActivity() {
         v.addView(lock)
         v.addView(TextView(this).apply {
             setText(if (store.hasPin) R.string.profile_lock_info else R.string.profile_lock_info_nopin)
-            setTextColor(getColor(R.color.text_secondary))
+            setTextColor(col(R.color.text_secondary))
             textSize = 12f
         })
 
@@ -320,7 +325,7 @@ class ProfilesActivity : AppCompatActivity() {
         var groups = if (profileId != null && playlistId.isNotEmpty()) store.lockedGroupsOf(profileId, playlistId) else emptySet()
         v.addView(TextView(this).apply {
             setText(R.string.profile_parental)
-            setTextColor(getColor(R.color.accent))
+            setTextColor(col(R.color.accent))
             textSize = 13f
             letterSpacing = 0.08f
             setTypeface(typeface, Typeface.BOLD)
@@ -328,7 +333,7 @@ class ProfilesActivity : AppCompatActivity() {
         })
         v.addView(TextView(this).apply {
             setText(if (p?.id == Profile.MAIN_ID) R.string.profile_parental_main else R.string.profile_parental_info)
-            setTextColor(getColor(R.color.text_secondary))
+            setTextColor(col(R.color.text_secondary))
             textSize = 12f
         })
         fun ageLabel() = getString(R.string.par_max_age) + ": " +
@@ -349,7 +354,7 @@ class ProfilesActivity : AppCompatActivity() {
             MaterialAlertDialogBuilder(this).setTitle(R.string.par_max_age)
                 .setSingleChoiceItems(labels.toTypedArray(), levels.indexOf(age).coerceAtLeast(0)) { d, which ->
                     age = levels[which]; btn.text = ageLabel(); d.dismiss()
-                }.show()
+                }.showTracked()
         })
         val adultSw = SwitchMaterial(this).apply {
             setText(R.string.par_adult)
@@ -375,7 +380,7 @@ class ProfilesActivity : AppCompatActivity() {
                 .setMultiChoiceItems(all.map { g -> if (com.iptv.player4k.security.AgeRating.isAdult(g)) "$g  (+18)" else g }.toTypedArray(), checked) { _, i, on -> checked[i] = on }
                 .setPositiveButton(R.string.ok) { _, _ -> groups = all.filterIndexed { i, _ -> checked[i] }.toSet(); btn.text = groupsLabel() }
                 .setNegativeButton(R.string.cancel, null)
-                .show()
+                .showTracked()
         })
         val scroll = ScrollView(this).apply { addView(v) }
         val b = MaterialAlertDialogBuilder(this)
@@ -412,6 +417,7 @@ class ProfilesActivity : AppCompatActivity() {
             et.requestFocus()
         }
         dialog.show()
+        com.iptv.player4k.ui.DialogTracker.track(dialog)
     }
 
     private fun confirmDelete(p: Profile) {
@@ -425,7 +431,7 @@ class ProfilesActivity : AppCompatActivity() {
                 render()
             }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .showTracked()
     }
 
     companion object {

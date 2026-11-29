@@ -135,6 +135,7 @@ object PinDialog {
         dialog.window?.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
         dialog.show()
+        com.iptv.player4k.ui.DialogTracker.track(dialog)
     }
 }
 

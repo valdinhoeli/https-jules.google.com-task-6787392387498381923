@@ -35,7 +35,7 @@ em **SD, HD, Full HD e 4K** (incluindo HDR10/HLG/Dolby Vision quando o aparelho 
 
 ## Instalar
 
-1. Baixe o APK `Eli-Player-4K-v1.13.0.apk` (pasta `release/`). Ele atualiza por cima das versões
+1. Baixe o APK `Eli-Player-4K-v1.13.1.apk` (pasta `release/`). Ele atualiza por cima das versões
    anteriores (IPTV Player 4K): o pacote e a assinatura são os mesmos, listas e ajustes são mantidos.
 2. No Android, permita "Instalar apps desconhecidos" para o navegador/gerenciador de arquivos.
 3. Abra o APK e instale. Na Android TV / TV Box, copie o APK via pendrive ou use
@@ -52,6 +52,13 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - Várias listas salvas, atualização manual, User-Agent configurável por lista
 - Parser tolerante: `tvg-logo`, `group-title`, `#EXTGRP`, `#EXTVLCOPT` (user-agent/referrer),
   `#EXTHTTP` e cabeçalhos estilo Kodi (`url|User-Agent=…`)
+
+**1.13.1 — bateria completa de testes antes da entrega** ([relatório](docs/TESTES-1.13.1.md))
+- Android 5.0/5.1: corrigidas 30 chamadas que fechariam o app em TV Box antiga (cores das telas)
+- Painel Xtream com resposta vazia/cortada não derruba mais o catálogo inteiro
+- Diálogos fecham junto com a tela (girar/sair) — sem janelas "vazadas"
+- Erros de rede e de lista em português claro (servidor fora do ar, lista não encontrada, acesso negado…)
+- Lint sem erros; 49 testes automáticos; 16 mil eventos aleatórios sem travar (celular e TV)
 
 **1.13.0 — listas no controle, mais esporte ao vivo e novidades separadas**
 - Controle remoto: nas listas longas (grupos, canais, busca, episódios, painel do player) o foco

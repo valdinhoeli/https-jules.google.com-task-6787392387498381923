@@ -93,6 +93,20 @@ class XtreamApi(creds: XtreamCreds, userAgent: String = "") {
 
         /** Lê um array de objetos (ou objeto de objetos, usado por alguns painéis). */
         private fun forEachObject(r: Reader, block: (Map<String, String?>) -> Unit) {
+            // resposta vazia, cortada ou com lixo (painel sobrecarregado): fica com o que deu para ler,
+            // em vez de derrubar o catálogo inteiro (filmes e séries)
+            try {
+                forEachObjectStrict(r, block)
+            } catch (e: java.io.IOException) {
+                Unit
+            } catch (e: IllegalStateException) {
+                Unit
+            } catch (e: NumberFormatException) {
+                Unit
+            }
+        }
+
+        private fun forEachObjectStrict(r: Reader, block: (Map<String, String?>) -> Unit) {
             val jr = JsonReader(r)
             jr.isLenient = true
             when (jr.peek()) {
@@ -207,7 +221,7 @@ class XtreamApi(creds: XtreamCreds, userAgent: String = "") {
         }
 
         fun parseVodInfo(json: String): MediaDetails {
-            val root = JsonParser.parseString(json).obj() ?: return MediaDetails()
+            val root = runCatching { JsonParser.parseString(json) }.getOrNull()?.obj() ?: return MediaDetails()
             val info = root.get("info").obj()
             return MediaDetails(
                 plot = info?.get("plot").str() ?: info?.get("description").str(),
@@ -228,7 +242,7 @@ class XtreamApi(creds: XtreamCreds, userAgent: String = "") {
             com.iptv.player4k.util.Trailer.youtubeId(info?.get("youtube_trailer").str() ?: info?.get("trailer").str())
 
         fun parseSeriesInfo(json: String, api: XtreamApi): MediaDetails {
-            val root = JsonParser.parseString(json).obj() ?: return MediaDetails()
+            val root = runCatching { JsonParser.parseString(json) }.getOrNull()?.obj() ?: return MediaDetails()
             val info = root.get("info").obj()
             val episodes = ArrayList<Episode>()
             fun addEpisode(e: JsonObject, seasonKey: Int) {
