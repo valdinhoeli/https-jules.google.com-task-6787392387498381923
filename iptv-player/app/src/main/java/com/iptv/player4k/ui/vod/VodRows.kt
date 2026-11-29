@@ -80,6 +80,20 @@ object VodRows {
         return out
     }
 
+    /** Filmes mais novos (data do painel; sem data, os últimos da lista). */
+    fun recentMovies(lib: Library, rules: ParentalRules, max: Int = 30): List<PosterItem> {
+        val movies = lib.movies.filter { !rules.isBlocked(it.age, it.category) }
+        return if (movies.any { it.added > 0 }) movies.sortedByDescending { it.added }.take(max).map { poster(it) }
+        else movies.takeLast(max).asReversed().map { poster(it) }
+    }
+
+    /** Séries mais novas (data do painel; sem data, as últimas da lista). */
+    fun recentSeries(lib: Library, rules: ParentalRules, max: Int = 30): List<PosterItem> {
+        val series = lib.series.filter { !rules.isBlocked(it.age, it.category) }
+        return if (series.any { it.added > 0 }) series.sortedByDescending { it.added }.take(max).map { poster(it) }
+        else series.takeLast(max).asReversed().map { poster(it) }
+    }
+
     /** Todos os itens visíveis (controle dos pais aplicado). */
     fun visible(lib: Library, kind: ContentKind, rules: ParentalRules): List<PosterItem> =
         if (kind == ContentKind.MOVIE) lib.movies.filter { !rules.isBlocked(it.age, it.category) }.map { poster(it) }

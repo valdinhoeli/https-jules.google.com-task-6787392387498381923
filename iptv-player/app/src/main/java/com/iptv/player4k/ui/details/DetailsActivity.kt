@@ -79,7 +79,7 @@ class DetailsActivity : AppCompatActivity() {
         }
 
         epAdapter = EpisodeAdapter({ series?.poster }) { i -> playEpisode(i) }
-        b.rvEpisodes.layoutManager = LinearLayoutManager(this)
+        b.rvEpisodes.layoutManager = com.iptv.player4k.ui.FocusLinearLayoutManager(this)
         b.rvEpisodes.adapter = epAdapter
 
         b.btnPlay.setOnClickListener { playMain() }

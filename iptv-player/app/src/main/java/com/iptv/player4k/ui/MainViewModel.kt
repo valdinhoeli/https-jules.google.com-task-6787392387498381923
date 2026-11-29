@@ -62,7 +62,9 @@ data class LibraryState(
 data class HomeSummary(
     val movies: Int = 0,
     val series: Int = 0,
-    val recent: List<com.iptv.player4k.ui.vod.PosterItem> = emptyList(),
+    /** tela inicial: novidades separadas em filmes e séries */
+    val recentMovies: List<com.iptv.player4k.ui.vod.PosterItem> = emptyList(),
+    val recentSeries: List<com.iptv.player4k.ui.vod.PosterItem> = emptyList(),
 )
 
 /** Validade da assinatura: [xtream] false = lista M3U sem painel (validade não informada). */
@@ -451,7 +453,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 HomeSummary(
                     movies = lib.movies.count { !r.isBlocked(it.age, it.category) },
                     series = lib.series.count { !r.isBlocked(it.age, it.category) },
-                    recent = if (showRecent) com.iptv.player4k.ui.vod.VodRows.recentlyAdded(lib, r) else emptyList(),
+                    recentMovies = if (showRecent) com.iptv.player4k.ui.vod.VodRows.recentMovies(lib, r) else emptyList(),
+                    recentSeries = if (showRecent) com.iptv.player4k.ui.vod.VodRows.recentSeries(lib, r) else emptyList(),
                 )
             }
         }

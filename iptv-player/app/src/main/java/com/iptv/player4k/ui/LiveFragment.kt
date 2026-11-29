@@ -31,8 +31,8 @@ class LiveFragment : Fragment(R.layout.fragment_live) {
         val b = FragmentLiveBinding.bind(view).also { this.b = it }
         val wide = resources.getBoolean(R.bool.wide_layout)
         groupAdapter = GroupAdapter(vertical = wide) { vm.selectGroup(it) }
-        b.rvGroups.layoutManager = LinearLayoutManager(
-            requireContext(), if (wide) LinearLayoutManager.VERTICAL else LinearLayoutManager.HORIZONTAL, false
+        b.rvGroups.layoutManager = FocusLinearLayoutManager(
+            requireContext(), if (wide) LinearLayoutManager.VERTICAL else LinearLayoutManager.HORIZONTAL,
         )
         b.rvGroups.adapter = groupAdapter
         b.rvGroups.itemAnimator = null
@@ -46,7 +46,7 @@ class LiveFragment : Fragment(R.layout.fragment_live) {
         )
         val widthDp = resources.configuration.screenWidthDp
         val span = if (wide) ((widthDp - 260) / 420).coerceIn(1, 3) else 1
-        b.rvChannels.layoutManager = GridLayoutManager(requireContext(), span)
+        b.rvChannels.layoutManager = FocusGridLayoutManager(requireContext(), span)
         b.rvChannels.adapter = channelAdapter
         b.rvChannels.setHasFixedSize(true)
         b.rvChannels.itemAnimator = null

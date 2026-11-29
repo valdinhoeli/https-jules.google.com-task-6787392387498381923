@@ -254,6 +254,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
     private lateinit var recentAdapter: com.iptv.player4k.ui.vod.PosterAdapter
+    /** "Novas séries" (a fileira de "Novos filmes" usa rvHomeRecent/recentAdapter) */
+    private lateinit var seriesAdapter: com.iptv.player4k.ui.vod.PosterAdapter
+    private lateinit var rvNewSeries: androidx.recyclerview.widget.RecyclerView
+    private lateinit var tvNewSeries: android.widget.TextView
+    private lateinit var shelfMovies: android.widget.LinearLayout
+    private lateinit var shelfSeries: android.widget.LinearLayout
     private lateinit var sportsAdapter: com.iptv.player4k.ui.home.SportsAdapter
 
     private fun setupHome() {
@@ -284,6 +290,7 @@ class MainActivity : AppCompatActivity() {
         h.rvHomeRecent.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this, androidx.recyclerview.widget.RecyclerView.HORIZONTAL, false)
         h.rvHomeRecent.adapter = recentAdapter
         h.rvHomeRecent.itemAnimator = null
+        buildShelves(posterW)
         // tudo na tela sem rolar: as capas ocupam o espaço que sobra entre os cartões e o rodapé
         h.homeScroll.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
             if (bottom - top != oldBottom - oldTop) h.homeScroll.post { fitHome() }
@@ -361,26 +368,93 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Ajusta as capas de "Adicionados recentemente" ao espaço livre: nada para rolar. */
+    /**
+     * Novidades separadas: "Novos filmes" e "Novas séries". Na TV/paisagem lado a lado (cabe tudo
+     * sem rolar); no celular em pé, uma embaixo da outra.
+     */
+    private fun buildShelves(posterW: Int) {
+        val h = b.home
+        val d = resources.displayMetrics.density
+        val wide = resources.getBoolean(R.bool.wide_layout)
+        val content = h.homeScrollContent
+        val at = content.indexOfChild(h.tvHomeRecent)
+        content.removeView(h.tvHomeRecent)
+        content.removeView(h.rvHomeRecent)
+        fun styleTitle(tv: android.widget.TextView) {
+            tv.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.row_accent, 0, 0, 0)
+            tv.compoundDrawablePadding = (d * 8).toInt()
+            tv.textSize = if (wide) 17f else 16f
+            tv.layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { marginStart = (d * 10).toInt(); topMargin = (d * 10).toInt() }
+        }
+        styleTitle(h.tvHomeRecent)
+        tvNewSeries = android.widget.TextView(this).apply {
+            setTextColor(getColor(android.R.color.white))
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+        styleTitle(tvNewSeries)
+        rvNewSeries = androidx.recyclerview.widget.RecyclerView(this).apply {
+            id = android.view.View.generateViewId()
+            clipChildren = false
+            clipToPadding = false
+            setPadding(h.rvHomeRecent.paddingLeft, h.rvHomeRecent.paddingTop, h.rvHomeRecent.paddingRight, h.rvHomeRecent.paddingBottom)
+            layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this@MainActivity, androidx.recyclerview.widget.RecyclerView.HORIZONTAL, false)
+            itemAnimator = null
+        }
+        seriesAdapter = com.iptv.player4k.ui.vod.PosterAdapter({ openDetails(it) }, posterW)
+        rvNewSeries.adapter = seriesAdapter
+        val lpRv = { android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT) }
+        shelfMovies = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL; clipChildren = false
+            addView(h.tvHomeRecent); addView(h.rvHomeRecent, lpRv())
+        }
+        shelfSeries = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL; clipChildren = false
+            addView(tvNewSeries); addView(rvNewSeries, lpRv())
+        }
+        val area = android.widget.LinearLayout(this).apply {
+            orientation = if (wide) android.widget.LinearLayout.HORIZONTAL else android.widget.LinearLayout.VERTICAL
+            clipChildren = false
+        }
+        if (wide) {
+            area.addView(shelfMovies, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            area.addView(shelfSeries, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        } else {
+            area.addView(shelfMovies, lpRv())
+            area.addView(shelfSeries, lpRv())
+        }
+        content.addView(area, at.coerceAtLeast(0), android.widget.LinearLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    /** Ajusta as capas das novidades ao espaço livre: nada para rolar. */
     private fun fitHome() {
         val h = b.home
-        if (!h.rvHomeRecent.isVisible || h.homeScroll.height == 0) return
+        if (!::shelfMovies.isInitialized || h.homeScroll.height == 0) return
+        val showM = shelfMovies.isVisible
+        val showS = shelfSeries.isVisible
+        if (!showM && !showS) return
         val d = resources.displayMetrics.density
+        val wide = resources.getBoolean(R.bool.wide_layout)
         val content = h.homeScrollContent
-        val titleH = h.tvHomeRecent.height + (h.tvHomeRecent.layoutParams as android.view.ViewGroup.MarginLayoutParams).topMargin
-        val free = h.homeScroll.height - content.paddingTop - content.paddingBottom - h.homeCards.height - titleH -
-            h.rvHomeRecent.paddingTop - h.rvHomeRecent.paddingBottom
-        // nome embaixo da capa (~2 linhas) + folga para o zoom do foco
-        val posterH = (free - d * 40).toInt()
-        val minH = (d * 72).toInt()
+        val titleH = (h.tvHomeRecent.height.takeIf { it > 0 } ?: (d * 24).toInt()) + (d * 10).toInt()
+        val rvPad = h.rvHomeRecent.paddingTop + h.rvHomeRecent.paddingBottom
+        val shelves = if (wide || !(showM && showS)) 1 else 2
+        val free = h.homeScroll.height - content.paddingTop - content.paddingBottom - h.homeCards.height
+        // por fileira: título + espaço da lista; o nome embaixo da capa (~2 linhas) + folga do foco
+        val posterH = (free / shelves - titleH - rvPad - (d * 40).toInt())
+        val minH = (d * 64).toInt()
         val maxH = (d * 192).toInt()
         if (posterH < minH) {
-            // tela muito baixa: a fileira de novidades sai (o resto continua sem rolar)
-            h.tvHomeRecent.isVisible = false
-            h.rvHomeRecent.isVisible = false
+            // tela muito baixa: as novidades saem (o resto continua sem rolar)
+            shelfMovies.isVisible = false
+            shelfSeries.isVisible = false
             return
         }
-        recentAdapter.setItemWidth((posterH.coerceAtMost(maxH) / 1.5f).toInt())
+        val w = (posterH.coerceAtMost(maxH) / 1.5f).toInt()
+        recentAdapter.setItemWidth(w)
+        seriesAdapter.setItemWidth(w)
     }
 
     private fun renderHome(s: UiState, lib: LibraryState, hs: HomeSummary) {
@@ -399,12 +473,17 @@ class MainActivity : AppCompatActivity() {
         val movies = hs.movies
         val series = hs.series
         val busy = lib.loading && lib.library.isEmpty
-        // perfil KIDS: sem "adicionados recentemente" (traria filmes de todo o catálogo)
-        val recent = if (vm.store.homeShowRecent && !kidsProfile) hs.recent else emptyList()
-        h.tvHomeRecent.isVisible = recent.isNotEmpty()
-        h.rvHomeRecent.isVisible = recent.isNotEmpty()
-        if (recent.isNotEmpty()) h.homeScroll.post { fitHome() }
-        if (recent !== recentAdapter.items) recentAdapter.submit(recent)
+        // perfil KIDS: sem novidades (trariam filmes de todo o catálogo)
+        val show = vm.store.homeShowRecent && !kidsProfile
+        val newMovies = if (show) hs.recentMovies else emptyList()
+        val newSeries = if (show) hs.recentSeries else emptyList()
+        shelfMovies.isVisible = newMovies.isNotEmpty()
+        shelfSeries.isVisible = newSeries.isNotEmpty()
+        h.tvHomeRecent.text = getString(R.string.home_new_movies)
+        tvNewSeries.text = getString(R.string.home_new_series)
+        if (newMovies !== recentAdapter.items) recentAdapter.submit(newMovies)
+        if (newSeries !== seriesAdapter.items) seriesAdapter.submit(newSeries)
+        if (newMovies.isNotEmpty() || newSeries.isNotEmpty()) h.homeScroll.post { fitHome() }
         h.tvCountMovies.text = if (busy) getString(R.string.home_loading) else resources.getQuantityString(R.plurals.home_movies_count, movies, movies)
         h.tvCountSeries.text = if (busy) getString(R.string.home_loading) else resources.getQuantityString(R.plurals.home_series_count, series, series)
     }
@@ -649,7 +728,8 @@ class MainActivity : AppCompatActivity() {
         if (event.action == android.view.KeyEvent.ACTION_DOWN && vm.section == SECTION_HOME && homeKey(event.keyCode)) return true
         if (event.action == android.view.KeyEvent.ACTION_DOWN && event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP) {
             val focused = currentFocus
-            if (focused != null && b.tabs.isVisible && isInside(focused, b.container)) {
+            // ainda há itens acima na lista: o ▲ anda na lista (não pula para as abas)
+            if (focused != null && b.tabs.isVisible && isInside(focused, b.container) && !canMoveUpInList(focused)) {
                 val next = focused.focusSearch(android.view.View.FOCUS_UP)
                 if (next == null || !isInside(next, b.container) || next === focused) {
                     b.tabs.getTabAt(b.tabs.selectedTabPosition)?.view?.requestFocus()
@@ -674,23 +754,34 @@ class MainActivity : AppCompatActivity() {
                 return focusNearest(h.rvHomeSports, focused)
             }
             android.view.KeyEvent.KEYCODE_DPAD_UP -> if (isInside(focused, h.rvHomeSports)) {
-                if (h.rvHomeRecent.isVisible && focusNearest(h.rvHomeRecent, focused)) return true
+                // volta para a capa mais próxima das novidades (filmes ou séries)
+                val shelfItems = listOf(h.rvHomeRecent, rvNewSeries).filter { it.isShown }
+                    .flatMap { rv -> (0 until rv.childCount).map { rv.getChildAt(it) } }.filter { it.isFocusable && it.isShown }
+                if (nearestOf(shelfItems, focused)?.requestFocus() == true) return true
                 return nearestOf(listOf(h.cardKids, h.cardSports, h.cardNovelas).filter { it.isVisible }.ifEmpty { listOf(h.cardKids) }, focused)?.requestFocus() == true
             }
             android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                // nas fileiras, ◀/▶ no começo/fim não "foge" para outra fileira
-                for (rv in listOf(h.rvHomeSports, h.rvHomeRecent)) {
+                // nas fileiras, ◀/▶ andam até o fim da fileira antes de sair dela; na TV, do fim de
+                // "Novos filmes" o ▶ passa para "Novas séries" (e o ◀ volta)
+                for (rv in listOf(h.rvHomeSports, h.rvHomeRecent, rvNewSeries)) {
                     if (!isInside(focused, rv)) continue
                     val dir = if (code == android.view.KeyEvent.KEYCODE_DPAD_LEFT) android.view.View.FOCUS_LEFT else android.view.View.FOCUS_RIGHT
                     val next = android.view.FocusFinder.getInstance().findNextFocus(rv, focused, dir)
-                    if (next == null) {
+                    if (next == null || !isInside(next, rv)) {
                         val lm = rv.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager ?: return true
                         val pos = rv.getChildAdapterPosition(rv.findContainingItemView(focused) ?: return true)
                         val target = pos + if (dir == android.view.View.FOCUS_RIGHT) 1 else -1
-                        // ainda há itens fora da tela: rola até ele e foca
                         if (target in 0 until (rv.adapter?.itemCount ?: 0)) {
+                            // ainda há itens fora da tela: rola até ele e foca
                             rv.scrollToPosition(target)
                             rv.post { lm.findViewByPosition(target)?.requestFocus() }
+                        } else if (rv === h.rvHomeRecent && dir == android.view.View.FOCUS_RIGHT && shelfSeries.isShown) {
+                            rvNewSeries.scrollToPosition(0)
+                            rvNewSeries.post { rvNewSeries.layoutManager?.findViewByPosition(0)?.requestFocus() }
+                        } else if (rv === rvNewSeries && dir == android.view.View.FOCUS_LEFT && shelfMovies.isShown) {
+                            val last = (h.rvHomeRecent.adapter?.itemCount ?: 1) - 1
+                            h.rvHomeRecent.scrollToPosition(last)
+                            h.rvHomeRecent.post { h.rvHomeRecent.layoutManager?.findViewByPosition(last)?.requestFocus() }
                         }
                         return true
                     }

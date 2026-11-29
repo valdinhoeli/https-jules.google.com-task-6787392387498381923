@@ -22,7 +22,9 @@ class SportsAndAccountTest {
         assertTrue(SportsEvents.isEvent("Vôlei Superliga: Minas x Sesi", true))
         assertTrue(SportsEvents.isEvent("Fórmula 1: GP de Abu Dhabi", false))
         assertTrue(SportsEvents.isEvent("Clássico: Flamengo x Fluminense", false, liveFlag = true))
-        assertFalse(SportsEvents.isEvent("Basquete: NBB", true))
+        // num canal de esporte, modalidade/competição no título já é transmissão (1.13)
+        assertTrue(SportsEvents.isEvent("Basquete: NBB", true))
+        assertFalse(SportsEvents.isEvent("Basquete: NBB", false))
         assertFalse(SportsEvents.isEvent("Resenha Esportiva", true))
         assertFalse(SportsEvents.isEvent("Gols da Rodada", true))
         assertFalse(SportsEvents.isEvent("Jornal da Manhã", false))
@@ -169,6 +171,35 @@ class SportsAndAccountTest {
         val ev = SportsEvents.find(listOf(a, b, c), epg, now)
         assertEquals(listOf("Vôlei: Brasil x Itália", "NBA: Lakers x Celtics", "Brasileirão: Grêmio x Inter"), ev.map { it.programme.title })
         assertTrue(ev.all { it.live })
+    }
+
+    @Test
+    fun findsMoreSportsChannelsAndBroadcasts() {
+        val now = 1_000_000_000_000L
+        val h = 3_600_000L
+        // nomes colados/abreviados também são canais de esporte
+        listOf("BandSports HD", "TNTSports 2", "ESPNews", "Eurosport 1", "CazéTV", "Premiere Clubes", "Combate", "DAZN 1")
+            .forEach { assertTrue(it, SportsEvents.isSportsChannel(Channel(it, it, group = "Canais"))) }
+        assertFalse(SportsEvents.isSportsChannel(Channel("TV Transporte", "t", group = "Variedades")))
+        assertFalse(SportsEvents.isSportsChannel(Channel("Globo SP", "g", group = "Abertos")))
+        val band = Channel("BandSports HD", "b", tvgId = "b", group = "Canais")
+        val espn = Channel("ESPN 4", "e", tvgId = "e", group = "Esportes")
+        val sportv = Channel("SporTV 2", "s", tvgId = "s", group = "Esportes")
+        val globo = Channel("Globo SP", "g", tvgId = "g", group = "Abertos")
+        val epg = EpgData(
+            mapOf(
+                // títulos sem "x" nem "ao vivo", em canais de esporte
+                "b" to listOf(Programme(now - h, now + h, "Futebol: Campeonato Inglês", null)),
+                "e" to listOf(Programme(now - h, now + h, "NBA", null)),
+                // programa de estúdio continua fora
+                "s" to listOf(Programme(now - h, now + h, "Seleção SporTV", null)),
+                // canal aberto com o guia marcando esporte
+                "g" to listOf(Programme(now - h, now + h, "Futebol", null, Programme.SPORT)),
+            ),
+            emptyMap(), now,
+        )
+        val ev = SportsEvents.find(listOf(band, espn, sportv, globo), epg, now)
+        assertEquals(setOf("Futebol: Campeonato Inglês", "NBA", "Futebol"), ev.map { it.programme.title }.toSet())
     }
 
     @Test

@@ -44,7 +44,21 @@ object SportsEvents {
     private val notEvent = Regex(
         """(?<![a-z])(resenha|gols da rodada|mesa redonda|programa|jornal|noticias|news|bate-papo|entrevista|""" +
             """documentario|debate|esporte espetacular|globo esporte|sportscenter|pre-jogo|pos-jogo|""" +
-            """pre jogo|pos jogo|aquecimento|bastidores|analise|comentarios)(?![a-z])"""
+            """pre jogo|pos jogo|aquecimento|bastidores|analise|comentarios|bate-bola|bate bola|linha de passe|""" +
+            """redacao|selecao sportv|tempo real|troca de passes|grande circulo|espn fc|futebol na veia|""" +
+            """boletim|plantao|podcast|talk show|central do|resumo|panorama|revista|magazine|almanaque|""" +
+            """classicos|memoria|historia|perfil|especial)(?![a-z])"""
+    )
+    /** Modalidades/competições: num canal de esporte (ou programa marcado esporte), é transmissão. */
+    private val sportWord = Regex(
+        """(?<![a-z])(futebol|futbol|football|soccer|basquete|basketball|nba|wnba|nbb|volei|voleibol|volleyball|""" +
+            """tenis|tennis|atp|wta|f1|formula|formula 1|motogp|indy|nascar|stock car|automobilismo|rali|rally|""" +
+            """ufc|mma|boxe|boxing|luta|lutas|wwe|nfl|nhl|mlb|beisebol|baseball|hoquei|hockey|handebol|handball|""" +
+            """golfe|golf|ciclismo|tour de france|atletismo|natacao|surfe|surf|skate|rugby|cricket|futsal|""" +
+            """futebol americano|sinuca|snooker|dardos|esports|e-sports|corrida|maratona|jogos|olimpiada|""" +
+            """campeonato|torneio|copa|liga|serie a|serie b|premier|champions|libertadores|sul-americana|""" +
+            """brasileirao|paulistao|carioca|estadual|bundesliga|la liga|laliga|ligue 1|eredivisie|mls|""" +
+            """saudi|europa league|conference league|eliminatorias|amistoso|final|semifinal)(?![a-z])"""
     )
     private val sportCategory = Regex(
         """(?<![a-z])(sport|sports|esporte|esportes|deporte|deportes|futebol|football|soccer|basquete|basketball|""" +
@@ -100,8 +114,24 @@ object SportsEvents {
         !isSportsChannel(ch) &&
             (movieChannel.containsMatchIn(Text.normalize(ch.group)) || movieChannel.containsMatchIn(Text.normalize(ch.name)))
 
-    fun isSportsChannel(ch: Channel): Boolean =
-        sportChannel.containsMatchIn(Text.normalize(ch.group)) || sportChannel.containsMatchIn(Text.normalize(ch.name))
+    /** Pedaços de nome comuns em canais de esporte, mesmo colados ("BandSports", "ESPNews"). */
+    private val sportChannelPart = Regex(
+        """(?<!tran)sport|esporte|deporte|espn|premiere|combate|dazn|cazetv|caze tv|goat|eurosport|fanatiz|""" +
+            """futebol|futbol|nosso futebol|xsports|fightpass|fight pass|f1 tv|nba tv|nfl network|golf channel|""" +
+            """tennis channel|bein|arena sport|sky sport|tyc|claro sports|fox sport|tnt sport|band sport"""
+    )
+    private val sportMemo = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    fun isSportsChannel(ch: Channel): Boolean {
+        val key = ch.group + "\u0000" + ch.name
+        sportMemo[key]?.let { return it }
+        val g = Text.normalize(ch.group)
+        val n = Text.normalize(ch.name)
+        val r = sportChannel.containsMatchIn(g) || sportChannel.containsMatchIn(n) ||
+            sportChannelPart.containsMatchIn(g) || sportChannelPart.containsMatchIn(n)
+        if (sportMemo.size < 50_000) sportMemo[key] = r
+        return r
+    }
 
     /** Reprise/VT/compacto pelo título, descrição ou marca do guia. */
     fun isRerun(p: Programme): Boolean {
@@ -124,6 +154,9 @@ object SportsEvents {
         return when {
             vs -> sporty || comp || live
             live -> sporty || comp
+            // canal de esporte (ou guia marcando esporte): "NBA", "Futebol: Campeonato Inglês",
+            // "Tênis: ATP Finals" também são transmissão, mesmo sem "x" nem "ao vivo"
+            sporty && (comp || sportWord.containsMatchIn(t)) -> true
             comp -> eventWord.containsMatchIn(t)
             else -> false
         }

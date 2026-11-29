@@ -53,13 +53,13 @@ class ChannelPanel(
     val isShowing get() = b.chPanel.isVisible
 
     init {
-        b.rvPanelChannels.layoutManager = LinearLayoutManager(ctx)
+        b.rvPanelChannels.layoutManager = com.iptv.player4k.ui.FocusLinearLayoutManager(ctx)
         b.rvPanelChannels.adapter = channelAdapter
         b.rvPanelChannels.itemAnimator = null
         b.rvPanelSchedule.layoutManager = LinearLayoutManager(ctx)
         b.rvPanelSchedule.adapter = scheduleAdapter
         b.rvPanelSchedule.itemAnimator = null
-        b.rvPanelGroups.layoutManager = LinearLayoutManager(ctx)
+        b.rvPanelGroups.layoutManager = com.iptv.player4k.ui.FocusLinearLayoutManager(ctx)
         b.rvPanelGroups.adapter = groupAdapter
         b.rvPanelGroups.itemAnimator = null
         // toque fora das listas fecha

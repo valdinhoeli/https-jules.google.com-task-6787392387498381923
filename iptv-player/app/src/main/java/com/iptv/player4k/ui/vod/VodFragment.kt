@@ -55,8 +55,8 @@ class VodFragment : Fragment(R.layout.fragment_vod) {
         // barra lateral só em telas largas (TV/tablet); no celular, fileira no topo
         val wide = resources.configuration.screenWidthDp >= 900
         groupAdapter = GroupAdapter(vertical = wide) { group.value = it }
-        b.rvVodGroups.layoutManager = LinearLayoutManager(
-            requireContext(), if (wide) LinearLayoutManager.VERTICAL else LinearLayoutManager.HORIZONTAL, false
+        b.rvVodGroups.layoutManager = com.iptv.player4k.ui.FocusLinearLayoutManager(
+            requireContext(), if (wide) LinearLayoutManager.VERTICAL else LinearLayoutManager.HORIZONTAL,
         )
         b.rvVodGroups.adapter = groupAdapter
         b.rvVodGroups.itemAnimator = null
@@ -67,7 +67,7 @@ class VodFragment : Fragment(R.layout.fragment_vod) {
         val span = (contentW / cell).coerceAtLeast(2)
         val itemW = contentW / span - (10 * density).toInt()
         gridAdapter = PosterAdapter(::open, fixedWidth = itemW)
-        b.rvSearch.layoutManager = GridLayoutManager(requireContext(), span)
+        b.rvSearch.layoutManager = com.iptv.player4k.ui.FocusGridLayoutManager(requireContext(), span)
         b.rvSearch.adapter = gridAdapter
 
         viewLifecycleOwner.lifecycleScope.launch {

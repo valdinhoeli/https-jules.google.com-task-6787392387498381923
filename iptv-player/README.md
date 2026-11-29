@@ -35,7 +35,7 @@ em **SD, HD, Full HD e 4K** (incluindo HDR10/HLG/Dolby Vision quando o aparelho 
 
 ## Instalar
 
-1. Baixe o APK `Eli-Player-4K-v1.12.1.apk` (pasta `release/`). Ele atualiza por cima das versões
+1. Baixe o APK `Eli-Player-4K-v1.13.0.apk` (pasta `release/`). Ele atualiza por cima das versões
    anteriores (IPTV Player 4K): o pacote e a assinatura são os mesmos, listas e ajustes são mantidos.
 2. No Android, permita "Instalar apps desconhecidos" para o navegador/gerenciador de arquivos.
 3. Abra o APK e instale. Na Android TV / TV Box, copie o APK via pendrive ou use
@@ -52,6 +52,16 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - Várias listas salvas, atualização manual, User-Agent configurável por lista
 - Parser tolerante: `tvg-logo`, `group-title`, `#EXTGRP`, `#EXTVLCOPT` (user-agent/referrer),
   `#EXTHTTP` e cabeçalhos estilo Kodi (`url|User-Agent=…`)
+
+**1.13.0 — listas no controle, mais esporte ao vivo e novidades separadas**
+- Controle remoto: nas listas longas (grupos, canais, busca, episódios, painel do player) o foco
+  anda item a item até o fim — não pula mais de "Filmes/Documentários" para os canais nem do meio
+  dos canais para a aba "Ao vivo"
+- Esporte ao vivo: reconhece muito mais canais (BandSports, TNTSports, ESPNews, Eurosport, CazéTV,
+  DAZN…) e, em canal de esporte, títulos sem "x" ("NBA", "Futebol: Campeonato Inglês", "Tênis:
+  ATP Finals"); programas de estúdio (Seleção SporTV, Linha de Passe…) continuam fora
+- Tela inicial: "Novos filmes" e "Novas séries" separados (lado a lado na TV, um embaixo do outro
+  no celular), com títulos destacados — tudo ainda cabe sem rolar; ▶ no fim dos filmes passa para as séries
 
 **1.12.1 — correções: TV, canais 24h e Android 7**
 - Android TV 12: na tela inicial o foco não passava de SÉRIES para KIDS (trava de foco do layout
