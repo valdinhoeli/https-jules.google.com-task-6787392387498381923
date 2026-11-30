@@ -448,7 +448,7 @@ class MainActivity : AppCompatActivity() {
         // por fileira: título + espaço da lista; o nome embaixo da capa (~2 linhas) + folga do foco
         val posterH = (free / shelves - titleH - rvPad - (d * 40).toInt())
         val minH = (d * 64).toInt()
-        val maxH = (d * 192).toInt()
+        val maxH = (d * 240).toInt()
         if (posterH < minH) {
             // tela muito baixa: as novidades saem (o resto continua sem rolar)
             shelfMovies.isVisible = false

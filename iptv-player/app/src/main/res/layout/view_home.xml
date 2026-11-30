@@ -473,8 +473,8 @@
         android:background="@drawable/bg_home_footer"
         android:clipChildren="false"
         android:orientation="vertical"
-        android:paddingTop="8dp"
-        android:paddingBottom="10dp">
+        android:paddingTop="5dp"
+        android:paddingBottom="6dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -484,8 +484,8 @@
             android:paddingHorizontal="14dp">
 
             <ImageView
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_sports"
                 app:tint="@color/accent" />
@@ -496,7 +496,7 @@
                 android:layout_marginStart="8dp"
                 android:text="@string/home_sports"
                 android:textColor="@android:color/white"
-                android:textSize="16sp"
+                android:textSize="14sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -505,19 +505,19 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="10dp"
                 android:textColor="@color/text_secondary"
-                android:textSize="13sp" />
+                android:textSize="12sp" />
         </LinearLayout>
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rvHomeSports"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="3dp"
             android:clipChildren="false"
             android:clipToPadding="false"
             android:orientation="horizontal"
             android:paddingHorizontal="14dp"
-            android:paddingVertical="3dp" />
+            android:paddingVertical="2dp" />
 
         <TextView
             android:id="@+id/tvSportsEmpty"
@@ -525,7 +525,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:paddingHorizontal="14dp"
-            android:paddingVertical="10dp"
+            android:paddingVertical="4dp"
             android:textColor="@color/text_secondary"
             android:textSize="13sp"
             android:visibility="gone" />
