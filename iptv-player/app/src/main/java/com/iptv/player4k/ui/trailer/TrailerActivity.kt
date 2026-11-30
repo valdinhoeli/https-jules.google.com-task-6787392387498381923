@@ -34,16 +34,21 @@ class TrailerActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private val hideBar = Runnable { b.bar.animate().alpha(0f).setDuration(300).withEndAction { b.bar.isVisible = false } }
 
+    /** perfil KIDS: links e botões que abrem o YouTube/navegador ficam desligados */
+    private var kids = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // só aceita um ID do YouTube válido (11 caracteres): nada de texto arbitrário dentro da página
         videoId = intent.getStringExtra(EXTRA_ID)?.takeIf { com.iptv.player4k.util.Trailer.youtubeId(it) == it }
             ?: run { finish(); return }
+        kids = com.iptv.player4k.data.PlaylistStore(this).currentProfile.kids
         b = try {
             ActivityTrailerBinding.inflate(layoutInflater)
         } catch (e: Exception) {
-            // aparelho sem WebView (algumas TV Box): usa o YouTube
-            openInYoutube(this, videoId); finish(); return
+            // aparelho sem WebView (algumas TV Box): usa o YouTube — nunca no perfil KIDS
+            if (!kids) openInYoutube(this, videoId)
+            finish(); return
         }
         setContentView(b.root)
         hideSystemUi()
@@ -51,6 +56,8 @@ class TrailerActivity : AppCompatActivity() {
         b.btnClose.setOnClickListener { finish() }
         b.btnYoutube.setOnClickListener { openInYoutube(this, videoId); finish() }
         b.btnErrorYoutube.setOnClickListener { openInYoutube(this, videoId); finish() }
+        // KIDS: nada de sair do app para o YouTube/navegador
+        if (kids) { b.btnYoutube.visibility = android.view.View.GONE; b.btnErrorYoutube.visibility = android.view.View.GONE }
         b.root.setOnClickListener { showBar() }
         setupWeb()
         showBar()
@@ -84,7 +91,7 @@ class TrailerActivity : AppCompatActivity() {
                 if (url.startsWith(BASE)) return false
                 // abre fora só links web (bloqueia intent://, file://, javascript: etc.)
                 val scheme = request.url?.scheme?.lowercase()
-                if (scheme == "https" || scheme == "http") openUrl(this@TrailerActivity, url)
+                if (!kids && (scheme == "https" || scheme == "http")) openUrl(this@TrailerActivity, url)
                 return true
             }
         }
@@ -182,7 +189,7 @@ class TrailerActivity : AppCompatActivity() {
                 context.startActivity(
                     Intent(context, TrailerActivity::class.java).putExtra(EXTRA_ID, trailerId).putExtra(EXTRA_TITLE, title)
                 )
-            } else {
+            } else if (!com.iptv.player4k.data.PlaylistStore(context).currentProfile.kids) {
                 openUrl(context, Trailer.searchUrl(title, year))
             }
         }

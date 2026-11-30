@@ -21,16 +21,19 @@ class XtreamApi(creds: XtreamCreds, userAgent: String = "") {
     val base = creds.server.trimEnd('/')
     private val user = creds.username
     private val pass = creds.password
-    private val userAgent = userAgent.ifBlank { Http.DEFAULT_USER_AGENT }
+    private val userAgent = com.iptv.player4k.util.HeaderText.value(userAgent).ifBlank { Http.DEFAULT_USER_AGENT }
 
     fun apiUrl(action: String, extra: String = "") =
         "$base/player_api.php?username=${enc(user)}&password=${enc(pass)}&action=$action$extra"
 
-    fun movieUrl(id: String, ext: String?) = "$base/movie/$user/$pass/$id.${ext.orDefault()}"
-    fun episodeUrl(id: String, ext: String?) = "$base/series/$user/$pass/$id.${ext.orDefault()}"
+    // usuário/senha/id vão como segmentos do caminho: codificados ("p#2" não vira fragmento)
+    fun movieUrl(id: String, ext: String?) = "$base/movie/${seg(user)}/${seg(pass)}/${seg(id)}.${ext.orDefault()}"
+    fun episodeUrl(id: String, ext: String?) = "$base/series/${seg(user)}/${seg(pass)}/${seg(id)}.${ext.orDefault()}"
     fun xmltvUrl() = "$base/xmltv.php?username=${enc(user)}&password=${enc(pass)}"
 
-    private fun String?.orDefault() = this?.trim()?.trimStart('.')?.takeIf { it.isNotEmpty() } ?: "mp4"
+    /** Extensão vinda do painel: só letras/números ("mp4?token=x#frag" -> "mp4"). */
+    private fun String?.orDefault() = this?.trim()?.trimStart('.')?.takeWhile { it.isLetterOrDigit() }
+        ?.take(8)?.takeIf { it.isNotEmpty() } ?: "mp4"
 
     /** Baixa a resposta para [dest]; [wrap] permite gravar cifrado. */
     fun download(action: String, dest: File, wrap: (java.io.OutputStream) -> java.io.OutputStream = { it }) {
@@ -63,18 +66,24 @@ class XtreamApi(creds: XtreamCreds, userAgent: String = "") {
 
     companion object {
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+        /** Codifica um segmento de caminho (espaço = %20, não "+"). */
+        internal fun seg(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
         // ------------- leitura em streaming das listas grandes -------------
 
-        private fun readScalar(jr: JsonReader): String? = when (jr.peek()) {
+        /**
+         * Valor simples de um campo; em array pega o primeiro valor. Arrays aninhados demais
+         * (painel defeituoso/malicioso com milhares de "[") são pulados sem recursão.
+         */
+        private fun readScalar(jr: JsonReader, depth: Int = 0): String? = when (jr.peek()) {
             JsonToken.STRING, JsonToken.NUMBER -> jr.nextString()
             JsonToken.BOOLEAN -> jr.nextBoolean().toString()
             JsonToken.NULL -> { jr.nextNull(); null }
-            JsonToken.BEGIN_ARRAY -> {
+            JsonToken.BEGIN_ARRAY -> if (depth >= 3) { jr.skipValue(); null } else {
                 var first: String? = null
                 jr.beginArray()
                 while (jr.hasNext()) {
-                    val v = readScalar(jr)
+                    val v = readScalar(jr, depth + 1)
                     if (first == null && !v.isNullOrBlank()) first = v
                 }
                 jr.endArray()
@@ -102,6 +111,8 @@ class XtreamApi(creds: XtreamCreds, userAgent: String = "") {
             } catch (e: IllegalStateException) {
                 Unit
             } catch (e: NumberFormatException) {
+                Unit
+            } catch (e: StackOverflowError) {
                 Unit
             }
         }
@@ -201,7 +212,10 @@ class XtreamApi(creds: XtreamCreds, userAgent: String = "") {
         private fun JsonElement?.str(): String? = when {
             this == null || isJsonNull -> null
             isJsonPrimitive -> asString.takeIf { it.isNotBlank() }
-            isJsonArray -> asJsonArray.firstNotNullOfOrNull { it.str() }
+            // só o primeiro nível do array (arrays aninhados demais não descem por recursão)
+            isJsonArray -> asJsonArray.firstNotNullOfOrNull { e ->
+                if (e != null && e.isJsonPrimitive) e.asString.takeIf { it.isNotBlank() } else null
+            }
             else -> null
         }
 

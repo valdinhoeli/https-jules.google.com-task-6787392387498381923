@@ -10,6 +10,12 @@ object AgeRating {
         """(?<![a-z0-9])(adult[oa]?s?|adult[s]?|xxx|porn[oô]?s?|erotic[oa]?s?|sexy|playboy|hentai|onlyfans|for adults|\+ ?18|18 ?\+)(?![a-z0-9])"""
     )
 
+    /** Só para nomes de GRUPO: "Hot", "Canais Hot", "Privê"… ("Hot Wheels" é exceção). */
+    private val adultGroupRe = Regex("""(?<![a-z0-9])(hot|prive|privee|brasileirinhas|venus|x-rated|sex|sexo)(?![a-z0-9])""")
+    private val notAdult = Regex("""(?<![a-z0-9])(hot wheels|hotwheels|hot dog|hotel)(?![a-z0-9])""")
+    /** Nomes de canal/título claramente adultos (sem "hot" solto: "Hot Wheels", "Hot Ones"…). */
+    private val adultNameRe = Regex("""(?<![a-z0-9])(brasileirinhas|sexy hot|sextreme|venus|private|prive|x-rated)(?![a-z0-9])""")
+
     /** Respostas já calculadas: a lista tem poucos grupos repetidos em milhares de canais. */
     private val adultMemo = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
 
@@ -17,8 +23,21 @@ object AgeRating {
     fun isAdult(group: String?): Boolean {
         if (group.isNullOrBlank()) return false
         adultMemo[group]?.let { return it }
-        val r = adultRe.containsMatchIn(Text.normalize(group))
+        val g = Text.normalize(group)
+        val r = adultRe.containsMatchIn(g) || (adultGroupRe.containsMatchIn(g) && !notAdult.containsMatchIn(g))
         if (adultMemo.size < 20_000) adultMemo[group] = r
+        return r
+    }
+
+    private val adultNameMemo = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    /** Nome de canal/título adulto ("Brasileirinhas XXX", "Canal Erótico +18", "Playboy TV"). */
+    fun isAdultName(name: String?): Boolean {
+        if (name.isNullOrBlank()) return false
+        adultNameMemo[name]?.let { return it }
+        val n = Text.normalize(name)
+        val r = adultRe.containsMatchIn(n) || adultNameRe.containsMatchIn(n)
+        if (adultNameMemo.size < 100_000) adultNameMemo[name] = r
         return r
     }
 
@@ -92,21 +111,28 @@ class ParentalRules(
     /** "Pedir PIN para títulos sem classificação" (na hora do play; as listas continuam mostrando) */
     val blockUnrated: Boolean = false,
 ) {
-    /** Idade efetiva: a informada ou 18 para categorias adultas. */
-    fun effectiveAge(age: Int?, group: String?): Int? =
-        age ?: if (AgeRating.isAdult(group)) 18 else null
+    private fun adult(group: String?, name: String?) = AgeRating.isAdult(group) || AgeRating.isAdultName(name)
 
-    fun isBlocked(age: Int?, group: String?): Boolean {
+    /** Idade efetiva: a informada, a escrita no nome ou 18 para categoria/nome adulto. */
+    fun effectiveAge(age: Int?, group: String?, name: String? = null): Int? {
+        val fromName = AgeRating.fromTitle(name)
+        // grupo/nome adulto vale 18 mesmo que o nome diga "[16]"; só a classificação informada pela lista vale
+        if (adult(group, name) && (age == null || age == fromName)) return 18
+        return age ?: fromName
+    }
+
+    /** [name]: nome do canal/título — conteúdo adulto pelo nome também conta ("Brasileirinhas XXX"). */
+    fun isBlocked(age: Int?, group: String?, name: String? = null): Boolean {
         if (!enabled) return false
         if (group != null && group in lockedGroups) return true
-        if (autoLockAdult && AgeRating.isAdult(group)) return true
-        val a = effectiveAge(age, group) ?: return false
+        if (autoLockAdult && adult(group, name)) return true
+        val a = effectiveAge(age, group, name) ?: return false
         return a > maxAge
     }
 
     /** Na hora do play: também barra filme/série sem classificação conhecida, se o perfil pedir. */
-    fun isBlockedAtPlay(age: Int?, group: String?): Boolean =
-        isBlocked(age, group) || (enabled && blockUnrated && maxAge < 18 && effectiveAge(age, group) == null)
+    fun isBlockedAtPlay(age: Int?, group: String?, name: String? = null): Boolean =
+        isBlocked(age, group, name) || (enabled && blockUnrated && maxAge < 18 && effectiveAge(age, group, name) == null)
 
     fun isGroupBlocked(group: String): Boolean =
         enabled && (group in lockedGroups || (autoLockAdult && AgeRating.isAdult(group)))
@@ -121,6 +147,9 @@ object ParentalSession {
     @Volatile private var unlockedUntil = 0L
 
     val isUnlocked get() = System.currentTimeMillis() < unlockedUntil
+
+    /** Quanto falta para o desbloqueio terminar (0 = bloqueado). */
+    fun remainingMs(): Long = (unlockedUntil - System.currentTimeMillis()).coerceAtLeast(0L)
 
     fun unlock(minutes: Int = 30) {
         unlockedUntil = System.currentTimeMillis() + minutes * 60_000L

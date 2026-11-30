@@ -16,10 +16,13 @@ class VodItem(
     val headers: Map<String, String> = emptyMap(),
     val plot: String? = null,
     val backdrop: String? = null,
-    val age: Int? = null,
+    age: Int? = null,
     val searchKey: String = Text.normalize(name),
     val trailer: String? = null,
-)
+) {
+    /** Classificação efetiva: a do servidor/lista ou a escrita no nome ("Filme [16]"). */
+    val age: Int? = age ?: com.iptv.player4k.security.AgeRating.fromTitle(name)
+}
 
 class Episode(
     val id: String,
@@ -47,10 +50,13 @@ class SeriesItem(
     val backdrop: String? = null,
     /** Episódios já conhecidos (listas M3U). No Xtream vêm sob demanda. */
     val episodes: List<Episode> = emptyList(),
-    val age: Int? = null,
+    age: Int? = null,
     val searchKey: String = Text.normalize(name),
     val trailer: String? = null,
-)
+) {
+    /** Classificação efetiva: a do servidor/lista ou a escrita no nome. */
+    val age: Int? = age ?: com.iptv.player4k.security.AgeRating.fromTitle(name)
+}
 
 /** Detalhes extras (sinopse, elenco…) e episódios carregados sob demanda. */
 class MediaDetails(
@@ -104,8 +110,11 @@ object LibraryBuilder {
     private fun clean(s: String) = s.trim().trim('-', '|', ':', '.', ',', '_', ' ', '(', '[').trim()
 
     /** Reconhece S01E02, 1x02, "Temporada 1 Episódio 2" e "Episódio 2". */
+    /** Nomes reais cabem folgado em 300 letras; cortar antes evita regex lenta com lixo enorme. */
+    private fun cap(s: String) = if (s.length > 300) s.substring(0, 300) else s
+
     fun parseEpisode(name: String): EpisodeInfo? {
-        val n = name.trim()
+        val n = cap(name).trim()
         reSE.find(n)?.let { m ->
             return EpisodeInfo(clean(m.groupValues[1]), m.groupValues[2].toInt(), m.groupValues[3].toInt(), clean(m.groupValues[4]))
         }
@@ -123,10 +132,12 @@ object LibraryBuilder {
     }
 
     /** Formatos "fortes" (com temporada) — usados para classificar um item como série. */
-    fun hasStrongEpisodeMarker(name: String): Boolean =
-        reSE.containsMatchIn(name) || reX.containsMatchIn(name) || reLong.containsMatchIn(name)
+    fun hasStrongEpisodeMarker(name0: String): Boolean {
+        val name = cap(name0)
+        return reSE.containsMatchIn(name) || reX.containsMatchIn(name) || reLong.containsMatchIn(name)
+    }
 
-    fun hasEpisodeWord(name: String): Boolean = reEp.containsMatchIn(name)
+    fun hasEpisodeWord(name: String): Boolean = reEp.containsMatchIn(cap(name))
 
     private val tags = Regex("""(?i)[\[(](leg|legendado|dub|dublado|nacional|l|4k|fhd|hd|sd|uhd|hdr|multi|dual)[\])]|\b(legendado|dublado|leg|dub)\b""")
     private val nonAlnum = Regex("[^a-z0-9]")
@@ -140,7 +151,8 @@ object LibraryBuilder {
     private val trailingNumber = Regex("""^(.*?)[\s._\-|:#]+(\d{1,3})$""")
 
     /** "Filme (2021)" -> ("Filme", "2021") */
-    fun splitYear(name: String): Pair<String, String?> {
+    fun splitYear(name0: String): Pair<String, String?> {
+        val name = cap(name0)
         val m = yearRe.find(name) ?: return name.trim() to null
         val year = m.groupValues[1].ifEmpty { m.groupValues[2] }
         val title = name.removeRange(m.range).trim().ifEmpty { name.trim() }

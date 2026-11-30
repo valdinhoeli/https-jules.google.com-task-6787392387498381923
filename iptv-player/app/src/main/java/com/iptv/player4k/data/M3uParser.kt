@@ -15,7 +15,14 @@ class M3uResult(val channels: List<Channel>, val tvgUrls: List<String>)
 
 object M3uParser {
     /** chave="valor", chave='valor' ou chave=valor (listas antigas e painéis variados). */
-    private val attrRegex = Regex("""([A-Za-z0-9_\-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s,"']+))""")
+    // o lookbehind só deixa começar no início de uma palavra e os quantificadores possessivos não
+    // voltam atrás: tempo linear mesmo numa linha enorme sem "=" (antes era quadrático)
+    private val attrRegex = Regex("""(?<![A-Za-z0-9_\-])([A-Za-z0-9_\-]++)\s*+=\s*+(?:"([^"]*+)"|'([^']*+)'|([^\s,"']++))""")
+    /** Tetos: linha absurda é descartada; campos são cortados (evita falta de memória em TV Box). */
+    private const val MAX_LINE = 64 * 1024
+    private const val MAX_NAME = 300
+    private const val MAX_URL = 8 * 1024
+    private const val MAX_TEXT = 2000
     private fun MatchResult.attrValue(): String =
         groups[2]?.value ?: groups[3]?.value ?: groups[4]?.value ?: ""
     /** Palavras de canal como palavra inteira ("canal" não casa "Canalhas"). */
@@ -35,7 +42,7 @@ object M3uParser {
         var extGroup: String? = null
         val headers = LinkedHashMap<String, String>()
 
-        reader.lineSequence().forEach { raw ->
+        boundedLines(reader).forEach { raw ->
             val line = raw.trim().removePrefix("\uFEFF")
             when {
                 line.isEmpty() -> Unit
@@ -73,34 +80,34 @@ object M3uParser {
                 }
                 line.startsWith("#EXTHTTP:", ignoreCase = true) -> runCatching {
                     val o = JSONObject(line.substringAfter(':'))
-                    o.keys().forEach { k -> headers[canonicalHeader(k)] = o.getString(k) }
+                    o.keys().forEach { k -> headers[canonicalHeader(k)] = o.optString(k) }
                 }
                 line.startsWith("#") -> Unit
                 else -> {
                     val (rawUrl, urlHeaders) = splitUrl(line)
                     val url = if (rawUrl.isNotEmpty() && !looksLikeUrl(rawUrl) && relativeRe.matches(rawUrl)) resolve(baseUrl, rawUrl) else rawUrl
-                    if (url.isNotEmpty() && (looksLikeUrl(url) || relativeRe.matches(url))) {
+                    if (url.isNotEmpty() && url.length <= MAX_URL && (looksLikeUrl(url) || relativeRe.matches(url))) {
                         headers.putAll(urlHeaders)
-                        val name = title?.takeIf { it.isNotBlank() }
+                        val name = (title?.takeIf { it.isNotBlank() }
                             ?: attrs["tvg-name"]?.takeIf { it.isNotBlank() }
-                            ?: nameFromUrl(url)
-                        val group = attrs["group-title"]?.trim()?.takeIf { it.isNotEmpty() }
-                            ?: extGroup ?: defaultGroup
+                            ?: nameFromUrl(url)).take(MAX_NAME)
+                        val group = (attrs["group-title"]?.trim()?.takeIf { it.isNotEmpty() }
+                            ?: extGroup ?: defaultGroup).take(MAX_NAME)
                         out += Channel(
                             name = name.trim(),
                             url = url,
-                            logo = (attrs["tvg-logo"] ?: attrs["logo"])?.trim()?.takeIf { it.isNotEmpty() },
+                            logo = (attrs["tvg-logo"] ?: attrs["logo"])?.trim()?.takeIf { it.isNotEmpty() && it.length <= MAX_URL },
                             group = group,
-                            tvgId = attrs["tvg-id"]?.takeIf { it.isNotBlank() },
-                            headers = if (headers.isEmpty()) emptyMap() else HashMap(headers),
+                            tvgId = attrs["tvg-id"]?.takeIf { it.isNotBlank() }?.take(MAX_NAME),
+                            headers = if (headers.isEmpty()) emptyMap() else com.iptv.player4k.util.HeaderText.clean(headers),
                             kind = classify(url, group, name),
-                            tvgName = attrs["tvg-name"]?.takeIf { it.isNotBlank() },
+                            tvgName = attrs["tvg-name"]?.takeIf { it.isNotBlank() }?.take(MAX_NAME),
                             trailer = com.iptv.player4k.util.Trailer.youtubeId(
                                 attrs["trailer"] ?: attrs["tvg-trailer"] ?: attrs["youtube-trailer"] ?: attrs["youtube_trailer"]
                             ),
                             description = (attrs["plot"] ?: attrs["description"] ?: attrs["tvg-description"]
                                 ?: attrs["tvg-plot"] ?: attrs["desc"] ?: attrs["synopsis"] ?: attrs["sinopse"])
-                                ?.trim()?.takeIf { it.length > 3 },
+                                ?.trim()?.takeIf { it.length > 3 }?.take(MAX_TEXT),
                             age = com.iptv.player4k.security.AgeRating.parse(
                                 attrs["tvg-rating"] ?: attrs["rating"] ?: attrs["parental-rating"] ?: attrs["age"]
                             ),
@@ -205,6 +212,30 @@ object M3uParser {
     private fun looksLikeUrl(s: String): Boolean {
         val i = s.indexOf("://")
         return i in 2..12 || s.startsWith("/")
+    }
+
+    /**
+     * Linhas da lista com teto de tamanho: o que passar de [MAX_LINE] é descartado até o fim da
+     * linha (uma "linha" de 50 MB não vira uma String de 50 MB).
+     */
+    private fun boundedLines(r: BufferedReader): Sequence<String> = sequence {
+        val sb = StringBuilder(256)
+        var tooLong = false
+        val buf = CharArray(16 * 1024)
+        while (true) {
+            val n = r.read(buf)
+            if (n < 0) break
+            for (i in 0 until n) {
+                val c = buf[i]
+                if (c == '\n' || c == '\r') {
+                    if (!tooLong && sb.isNotEmpty()) yield(sb.toString())
+                    sb.setLength(0); tooLong = false
+                } else if (!tooLong) {
+                    if (sb.length >= MAX_LINE) { tooLong = true; sb.setLength(0) } else sb.append(c)
+                }
+            }
+        }
+        if (!tooLong && sb.isNotEmpty()) yield(sb.toString())
     }
 
     /** Resolve uma entrada relativa pela URL da lista; sem base, fica como veio. */

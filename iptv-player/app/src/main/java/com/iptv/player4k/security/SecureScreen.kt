@@ -19,7 +19,27 @@ object SecureScreen : Application.ActivityLifecycleCallbacks {
         }
     }
 
-    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = apply(activity)
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+        apply(activity)
+        profileGate(activity)
+    }
+
+    /**
+     * Tela recriada depois que o sistema matou o app (Ajustes, Detalhes, Player…) não pode abrir
+     * um perfil com senha sem pedir a senha: volta para a tela inicial, que pede.
+     */
+    private fun profileGate(activity: Activity) {
+        if (activity is com.iptv.player4k.ui.MainActivity || activity is com.iptv.player4k.ui.profiles.ProfilesActivity) return
+        val store = PlaylistStore(activity)
+        val cur = store.currentProfileId
+        if (store.profileLocked(cur) && com.iptv.player4k.data.Session.unlockedProfileId != cur) {
+            activity.startActivity(
+                android.content.Intent(activity, com.iptv.player4k.ui.MainActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            )
+            activity.finish()
+        }
+    }
     override fun onActivityResumed(activity: Activity) = apply(activity)
     override fun onActivityStarted(activity: Activity) = Unit
     override fun onActivityPaused(activity: Activity) = Unit

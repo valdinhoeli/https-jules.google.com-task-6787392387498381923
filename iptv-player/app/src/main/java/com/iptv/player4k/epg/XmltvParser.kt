@@ -83,9 +83,10 @@ object XmltvParser {
             if (ev == XmlPullParser.END_DOCUMENT) break
             if (ev == XmlPullParser.END_TAG && xpp.depth == depth) break
             if (ev == XmlPullParser.START_TAG && xpp.name == "display-name") {
-                names += xpp.nextText().trim()
+                names += xpp.nextText().trim().take(200)
             } else if (ev == XmlPullParser.START_TAG && xpp.name == "icon" && icon == null) {
-                icon = xpp.getAttributeValue(null, "src")?.trim()?.takeIf { it.startsWith("http") }
+                // endereço de logo absurdo (dezenas de KB) quebraria o cache do guia (writeUTF ≤ 64 KB)
+                icon = xpp.getAttributeValue(null, "src")?.trim()?.takeIf { it.startsWith("http") && it.length <= 2048 }
             }
         }
         if (id.isNullOrEmpty()) return
@@ -113,7 +114,7 @@ object XmltvParser {
             if (ev == XmlPullParser.END_TAG && xpp.depth == depth) break
             if (keep && ev == XmlPullParser.START_TAG) {
                 when (xpp.name) {
-                    "title" -> if (title == null) title = xpp.nextText().trim()
+                    "title" -> if (title == null) title = xpp.nextText().trim().take(300)
                     "desc" -> if (desc == null) desc = xpp.nextText().trim().take(600)
                     "live" -> flags = flags or Programme.LIVE
                     "previously-shown" -> flags = flags or Programme.RERUN

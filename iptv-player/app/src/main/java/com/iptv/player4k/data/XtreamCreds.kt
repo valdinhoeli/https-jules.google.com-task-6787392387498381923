@@ -40,6 +40,10 @@ data class XtreamCreds(val server: String, val username: String, val password: S
          * "http://servidor:porta/(live|movie|series)/usuário/senha/123.ts" (ou sem o tipo).
          * Só aceita se a maioria dos links aponta para o mesmo usuário/senha.
          */
+        /** %XX de um segmento de caminho ("+" continua "+"). */
+        private fun pathDecode(s: String): String =
+            if ('%' !in s) s else runCatching { java.net.URLDecoder.decode(s.replace("+", "%2B"), "UTF-8") }.getOrDefault(s)
+
         fun fromChannels(channels: List<Channel>): XtreamCreds? {
             if (channels.isEmpty()) return null
             val sample = if (channels.size > 3000) channels.filterIndexed { i, _ -> i % (channels.size / 3000 + 1) == 0 } else channels
@@ -48,7 +52,8 @@ data class XtreamCreds(val server: String, val username: String, val password: S
             for (ch in sample) {
                 val url = ch.url.substringBefore('|').trim()
                 val m = typed.find(url)?.also { typedHits++ } ?: short.find(url) ?: continue
-                val c = XtreamCreds(m.groupValues[1], m.groupValues[2], m.groupValues[3])
+                // usuário/senha no caminho vêm codificados ("us%40er"): a API codifica de novo
+                val c = XtreamCreds(m.groupValues[1], pathDecode(m.groupValues[2]), pathDecode(m.groupValues[3]))
                 counts[c] = (counts[c] ?: 0) + 1
             }
             val best = counts.maxByOrNull { it.value } ?: return null

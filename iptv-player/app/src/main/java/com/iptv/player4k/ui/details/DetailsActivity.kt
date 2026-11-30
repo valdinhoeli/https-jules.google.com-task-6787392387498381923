@@ -36,6 +36,8 @@ class DetailsActivity : AppCompatActivity() {
     private var movie: VodItem? = null
     private var series: SeriesItem? = null
     private var details: MediaDetails? = null
+    /** título barrado pelas regras do perfil (cadeado no Assistir) */
+    private var titleBlocked = false
     private var episodes: List<Episode> = emptyList()
     private var season = -1
     private lateinit var epAdapter: EpisodeAdapter
@@ -86,9 +88,16 @@ class DetailsActivity : AppCompatActivity() {
         b.btnTrailer.setOnClickListener {
             val m = movie
             val s = series
-            com.iptv.player4k.ui.trailer.TrailerActivity.open(
-                this, trailerId(), m?.name ?: s!!.name, details?.year ?: m?.year ?: s?.year,
-            )
+            val open = {
+                com.iptv.player4k.ui.trailer.TrailerActivity.open(
+                    this, trailerId(), m?.name ?: s!!.name, details?.year ?: m?.year ?: s?.year,
+                )
+            }
+            // título bloqueado para o perfil: o trailer também pede o PIN (e não abre no KIDS)
+            if (!titleBlocked) open()
+            else if (!store.currentProfile.kids && store.hasPin) {
+                com.iptv.player4k.ui.PinDialog.requireText(this, getString(R.string.gate_pin, m?.name ?: s!!.name), onCancel = {}) { open() }
+            } else Toast.makeText(this, R.string.live_blocked, Toast.LENGTH_LONG).show()
         }
         b.btnMyList.setOnClickListener {
             val added = store.toggleMyList(pid, myKey)
@@ -153,8 +162,10 @@ class DetailsActivity : AppCompatActivity() {
         bindResume()
         bindTrailer()
         // bloqueado pelo controle dos pais (idade dos detalhes): cadeado no Assistir; o player pede o PIN
-        val blocked = com.iptv.player4k.security.ParentalPolicy.rules(store, pid).isBlockedAtPlay(age, m?.category ?: s?.category)
+        val blocked = com.iptv.player4k.security.ParentalPolicy.rules(store, pid).isBlockedAtPlay(age, m?.category ?: s?.category, title)
         b.btnPlay.setIconResource(if (blocked) R.drawable.ic_lock else R.drawable.ic_play)
+        titleBlocked = blocked
+        bindTrailer()
     }
 
     private fun trailerId(): String? = details?.trailer ?: movie?.trailer ?: series?.trailer
@@ -162,6 +173,8 @@ class DetailsActivity : AppCompatActivity() {
     /** "Trailer" quando a lista/painel informa; senão "Buscar trailer" (abre a busca no YouTube). */
     private fun bindTrailer() {
         b.btnTrailer.setText(if (trailerId() != null) R.string.trailer else R.string.trailer_search)
+        // KIDS: sem "Buscar trailer" (abriria o YouTube fora do app) e sem trailer de título bloqueado
+        b.btnTrailer.isVisible = !store.currentProfile.kids || (trailerId() != null && !titleBlocked)
     }
 
     /** Sem sinopse na lista nem no servidor: avisa em vez de deixar o espaço vazio. */

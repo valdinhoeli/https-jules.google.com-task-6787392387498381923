@@ -60,6 +60,8 @@ class EpgData(
     private fun resolve(ch: Channel): List<Programme> =
         idFor(ch)?.let { byId[it] } ?: emptyList()
 
+    private val logos = ConcurrentHashMap<String, String>()
+
     private fun idFor(ch: Channel): String? {
         ch.tvgId?.lowercase()?.let { if (it in byId || it in icons) return it }
         for (n in listOfNotNull(ch.tvgId, ch.tvgName, ch.name)) {
@@ -70,7 +72,13 @@ class EpgData(
     }
 
     /** Logo do canal vindo do guia, para canais sem tvg-logo. */
-    fun logo(ch: Channel): String? = idFor(ch)?.let { icons[it] }
+    fun logo(ch: Channel): String? {
+        // chamado no bind das listas e no desenho do guia: guarda a resposta ("" = sem logo)
+        logos[ch.url]?.let { return it.ifEmpty { null } }
+        val r = idFor(ch)?.let { icons[it] }
+        if (logos.size < 50_000) logos[ch.url] = r ?: ""
+        return r
+    }
 
     fun now(ch: Channel, t: Long = System.currentTimeMillis()): Programme? =
         programmes(ch).let { at(it, t)?.let { i -> it[i] } }
@@ -100,7 +108,7 @@ class EpgData(
             return lo
         }
 
-        private val brackets = Regex("""\[.*?\]|\(.*?\)|\{.*?\}""")
+        private val brackets = Regex("""\[[^\[\]]{0,80}\]|\([^()]{0,80}\)|\{[^{}]{0,80}\}""")
         private val prefix = Regex("""^[a-z]{2,3}\s*[:|\-]\s*""")
         private val quality = Regex(
             """(?<![a-z0-9])(fhd|uhd|hd|sd|4k|8k|hevc|h265|h264|1080p?|720p?|2160p?|hdr|alt|alt\d|backup|bkp|br|pt|ptbr|tv|canal|channel|ao vivo|live|24h|\d+fps|60fps|\+1)(?![a-z0-9])"""
@@ -111,7 +119,9 @@ class EpgData(
         private val superscripts = mapOf('ᴴ' to 'h', 'ᴰ' to 'd', 'ᶠ' to 'f', 'ᵁ' to 'u', '²' to '2', '³' to '3', '⁴' to '4', 'ᴷ' to 'k')
 
         /** "BR: Globo SP FHD [H265]" -> "globosp";  "Globo.br" -> "globo" */
-        fun nameKey(s: String): String {
+        fun nameKey(s0: String): String {
+            // nomes de canal reais têm poucas dezenas de letras; corta lixo enorme antes das regex
+            val s = if (s0.length > 160) s0.substring(0, 160) else s0
             val plain = s.map { superscripts[it] ?: it }.joinToString("")
             var k = brackets.replace(Text.normalize(plain), " ").trim()
             k = tld.replace(k, "")

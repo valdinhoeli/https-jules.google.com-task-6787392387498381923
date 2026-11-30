@@ -47,12 +47,12 @@ object VodRows {
 
     fun poster(m: VodItem, progress: Float? = null) = PosterItem(
         m.name, m.poster, m.backdrop, m.rating, m.year, m.category, m.plot, m.added, progress, movie = m,
-        age = m.age ?: if (com.iptv.player4k.security.AgeRating.isAdult(m.category)) 18 else null,
+        age = m.age ?: if (com.iptv.player4k.security.AgeRating.isAdult(m.category) || com.iptv.player4k.security.AgeRating.isAdultName(m.name)) 18 else null,
     )
 
     fun poster(s: SeriesItem, progress: Float? = null) = PosterItem(
         s.name, s.poster, s.backdrop, s.rating, s.year, s.category, s.plot, s.added, progress, series = s,
-        age = s.age ?: if (com.iptv.player4k.security.AgeRating.isAdult(s.category)) 18 else null,
+        age = s.age ?: if (com.iptv.player4k.security.AgeRating.isAdult(s.category) || com.iptv.player4k.security.AgeRating.isAdultName(s.name)) 18 else null,
     )
 
     /**
@@ -60,8 +60,8 @@ object VodRows {
      * Sem a data do painel (listas M3U), usa a ordem da lista: os últimos itens são os mais novos.
      */
     fun recentlyAdded(lib: Library, rules: ParentalRules, max: Int = 30): List<PosterItem> {
-        val movies = lib.movies.filter { !rules.isBlocked(it.age, it.category) }
-        val series = lib.series.filter { !rules.isBlocked(it.age, it.category) }
+        val movies = lib.movies.filter { !rules.isBlocked(it.age, it.category, it.name) }
+        val series = lib.series.filter { !rules.isBlocked(it.age, it.category, it.name) }
         val dated = movies.any { it.added > 0 } || series.any { it.added > 0 }
         if (dated) {
             return (movies.sortedByDescending { it.added }.take(max).map { poster(it) } +
@@ -82,22 +82,22 @@ object VodRows {
 
     /** Filmes mais novos (data do painel; sem data, os últimos da lista). */
     fun recentMovies(lib: Library, rules: ParentalRules, max: Int = 30): List<PosterItem> {
-        val movies = lib.movies.filter { !rules.isBlocked(it.age, it.category) }
+        val movies = lib.movies.filter { !rules.isBlocked(it.age, it.category, it.name) }
         return if (movies.any { it.added > 0 }) movies.sortedByDescending { it.added }.take(max).map { poster(it) }
         else movies.takeLast(max).asReversed().map { poster(it) }
     }
 
     /** Séries mais novas (data do painel; sem data, as últimas da lista). */
     fun recentSeries(lib: Library, rules: ParentalRules, max: Int = 30): List<PosterItem> {
-        val series = lib.series.filter { !rules.isBlocked(it.age, it.category) }
+        val series = lib.series.filter { !rules.isBlocked(it.age, it.category, it.name) }
         return if (series.any { it.added > 0 }) series.sortedByDescending { it.added }.take(max).map { poster(it) }
         else series.takeLast(max).asReversed().map { poster(it) }
     }
 
     /** Todos os itens visíveis (controle dos pais aplicado). */
     fun visible(lib: Library, kind: ContentKind, rules: ParentalRules): List<PosterItem> =
-        if (kind == ContentKind.MOVIE) lib.movies.filter { !rules.isBlocked(it.age, it.category) }.map { poster(it) }
-        else lib.series.filter { !rules.isBlocked(it.age, it.category) }.map { poster(it) }
+        if (kind == ContentKind.MOVIE) lib.movies.filter { !rules.isBlocked(it.age, it.category, it.name) }.map { poster(it) }
+        else lib.series.filter { !rules.isBlocked(it.age, it.category, it.name) }.map { poster(it) }
 
     /** Grupos para navegação: Início, Minha lista e cada categoria com contagem. */
     fun groups(ctx: Context, lib: Library, kind: ContentKind, rules: ParentalRules, myList: Set<String>): List<GroupItem> {

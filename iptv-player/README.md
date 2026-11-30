@@ -104,7 +104,7 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - A classificação também é lida de mais campos do painel (classification, age_rating,
   content_rating…) e do nome do título ("[16]", "(14+)", "+16", "16+")
 - **Remover PIN** e **Alterar PIN** sempre pedem o PIN atual, mesmo que ele já tenha sido digitado
-  na tela. Esqueceu? O **PIN de recuperação 8888** remove/troca o PIN dos pais (não libera conteúdo)
+  na tela. Esqueceu? há um **código de recuperação** (fornecido pelo suporte via Telegram) que remove/troca o PIN dos pais (não libera conteúdo)
 
 **1.11.1 — classificação etária conferida na hora do play**
 - Corrigido: filme acima da classificação tocava quando o servidor não informa a idade na

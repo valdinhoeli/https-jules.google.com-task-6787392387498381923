@@ -52,7 +52,8 @@ class PlaylistStore(context: Context) {
     private fun write(list: List<Playlist>) {
         val arr = JSONArray()
         list.forEach { arr.put(it.toJson()) }
-        prefs.edit().putString(K_PLAYLISTS, Crypto.encryptString(ctx, arr.toString())).apply()
+        val enc = runCatching { Crypto.encryptString(ctx, arr.toString()) }.getOrNull() ?: return
+        prefs.edit().putString(K_PLAYLISTS, enc).apply()
     }
 
     var selectedId: String?
@@ -74,8 +75,11 @@ class PlaylistStore(context: Context) {
         return runCatching { Crypto.decryptString(ctx, raw) }.getOrNull()
     }
 
-    private fun putSecure(key: String, value: String) =
-        prefs.edit().putString(key, Crypto.encryptString(ctx, value)).apply()
+    private fun putSecure(key: String, value: String) {
+        // Keystore com defeito (TV Box): não derruba o app; o valor só não é salvo
+        val enc = runCatching { Crypto.encryptString(ctx, value) }.getOrNull() ?: return
+        prefs.edit().putString(key, enc).apply()
+    }
 
     private fun readList(key: String): List<String> {
         // versões anteriores guardavam favoritos como StringSet sem criptografia
@@ -109,6 +113,7 @@ class PlaylistStore(context: Context) {
         val i = list.indexOfFirst { it.id == p.id }
         if (i >= 0) list[i] = p else list += p
         putSecure(K_PROFILES, Profile.listToJson(list))
+        if (p.id == prefs.getString(K_PROFILE, Profile.MAIN_ID).orEmpty()) prefs.edit().putBoolean(K_CUR_KIDS, p.kids).apply()
     }
 
     /** Apaga o perfil e os dados dele (favoritos, recentes, progresso, minha lista). */
@@ -117,17 +122,30 @@ class PlaylistStore(context: Context) {
         putSecure(K_PROFILES, Profile.listToJson(profiles().filter { it.id != id }))
         val e = prefs.edit()
         prefs.all.keys.filter { it.endsWith("~$id") }.forEach { e.remove(it) }
-        if (currentProfileId == id) e.putString(K_PROFILE, Profile.MAIN_ID)
+        if (currentProfileId == id) e.putString(K_PROFILE, Profile.MAIN_ID).putBoolean(K_CUR_KIDS, false)
         e.apply()
     }
 
     var currentProfileId: String
         get() = prefs.getString(K_PROFILE, Profile.MAIN_ID).orEmpty()
-            .takeIf { id -> id == Profile.MAIN_ID || profiles().any { it.id == id } } ?: Profile.MAIN_ID
-        set(v) = prefs.edit().putString(K_PROFILE, v).apply()
+            .takeIf { id -> id == Profile.MAIN_ID || profiles().any { it.id == id } || kidsFailSafe() } ?: Profile.MAIN_ID
+        set(v) = prefs.edit().putString(K_PROFILE, v)
+            .putBoolean(K_CUR_KIDS, profiles().firstOrNull { it.id == v }?.kids == true).apply()
 
     val currentProfile: Profile
-        get() = currentProfileId.let { id -> profiles().firstOrNull { it.id == id } ?: profiles().first() }
+        get() = currentProfileId.let { id ->
+            profiles().firstOrNull { it.id == id }
+                // perfis ilegíveis (chave perdida) com o KIDS em uso: continua restrito, nunca vira o Principal
+                ?: if (kidsFailSafe()) Profile(id, "KIDS", Profile.COLORS[0], true) else profiles().first()
+        }
+
+    /** O perfil em uso era KIDS, mas a lista de perfis (cifrada) não pôde ser lida. */
+    private fun kidsFailSafe(): Boolean {
+        val id = prefs.getString(K_PROFILE, Profile.MAIN_ID).orEmpty()
+        if (id == Profile.MAIN_ID || profiles().any { it.id == id }) return false
+        // era KIDS (marca simples) ou a lista de perfis existe mas não pôde ser decifrada: falha no lado seguro
+        return prefs.getBoolean(K_CUR_KIDS, false) || (prefs.contains(K_PROFILES) && getSecure(K_PROFILES) == null)
+    }
 
     /** Dados por perfil: o principal mantém as chaves antigas; os outros ganham "~id". */
     private fun scoped(key: String): String =
@@ -288,6 +306,8 @@ class PlaylistStore(context: Context) {
      * para quem esqueceu. Só vale para remover/trocar — não libera conteúdo bloqueado.
      */
     fun checkPinForRemoval(pin: String): Boolean {
+        // o código de recuperação também respeita o bloqueio por tentativas (não serve para "chutar")
+        if (lockRemaining("") > 0) return false
         if (pin == RECOVERY_PIN) {
             prefs.edit().remove(K_PIN_FAILS).remove(K_PIN_LOCK).remove(K_PIN_LOCK_WALL).apply()
             return true
@@ -407,6 +427,8 @@ class PlaylistStore(context: Context) {
         const val PIN_FREE_TRIES = 5
         /** PIN de recuperação (esqueci o PIN): só remove/troca o PIN dos pais. */
         const val RECOVERY_PIN = "8888"
+        /** Cópia simples (não cifrada) de "o perfil em uso é KIDS", para falhar no lado seguro. */
+        private const val K_CUR_KIDS = "profile_cur_kids"
         private const val K_PLAYLISTS = "playlists"
         private const val K_PROFILES = "profiles"
         private const val K_PROFILE = "profile_cur"

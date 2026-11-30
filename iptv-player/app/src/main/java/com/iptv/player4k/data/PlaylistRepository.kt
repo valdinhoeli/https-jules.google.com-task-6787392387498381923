@@ -80,7 +80,7 @@ class PlaylistRepository(private val context: Context) {
         } else {
             val req = Request.Builder()
                 .url(src)
-                .header("User-Agent", p.userAgent.ifBlank { Http.DEFAULT_USER_AGENT })
+                .header("User-Agent", com.iptv.player4k.util.HeaderText.value(p.userAgent).ifBlank { Http.DEFAULT_USER_AGENT })
                 .header("Accept", "*/*")
                 .build()
             Http.playlistClient.newCall(req).execute().use { resp ->

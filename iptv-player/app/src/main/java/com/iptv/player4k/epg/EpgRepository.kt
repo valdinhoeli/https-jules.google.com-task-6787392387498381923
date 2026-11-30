@@ -83,7 +83,7 @@ class EpgRepository(private val context: Context) {
         for (url in src) {
             try {
                 val req = Request.Builder().url(url)
-                    .header("User-Agent", p.userAgent.ifBlank { Http.DEFAULT_USER_AGENT }).build()
+                    .header("User-Agent", com.iptv.player4k.util.HeaderText.value(p.userAgent).ifBlank { Http.DEFAULT_USER_AGENT }).build()
                 Http.playlistClient.newCall(req).execute().use { r ->
                     if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
                     val raw = BufferedInputStream(r.body!!.byteStream(), 64 * 1024)

@@ -41,9 +41,10 @@ object StreamFactory {
     }
 
     fun create(context: Context, ch: Channel, mime: String?): MediaSource {
-        val headers = HashMap(ch.headers)
+        // cabeçalhos da lista e UA digitado saneados: o OkHttp recusa acento/controle e o canal não tocaria
+        val headers = HashMap(com.iptv.player4k.util.HeaderText.clean(ch.headers))
         val ua = headers.remove("User-Agent")
-            ?: PlaybackQueue.playlist?.userAgent?.takeIf { it.isNotBlank() }
+            ?: PlaybackQueue.playlist?.userAgent?.let { com.iptv.player4k.util.HeaderText.value(it) }?.takeIf { it.isNotBlank() }
             ?: Http.DEFAULT_USER_AGENT
 
         val http = OkHttpDataSource.Factory(Http.client)
