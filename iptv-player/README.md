@@ -55,7 +55,10 @@ Requisitos: Android 5.0 (API 21) ou superior.
 
 **1.13.2 — capas maiores na tela inicial**
 - Rodapé "Esporte ao vivo" mais compacto (cabeçalho menor, cartões de uma linha com selo e canal juntos)
-- O espaço liberado vai para as capas de "Novos filmes" e "Novas séries" (tamanho máximo maior)
+- O espaço liberado vai para as capas de "Novos filmes" e "Novas séries": **+75% na TV, +41% no celular**
+  ([TV](docs/home-tv-1.13.2.png), [celular](docs/home-celular-1.13.2.png))
+- Ajuste fino medido na tela: as capas ocupam todo o espaço livre sem rolar, também depois de girar o aparelho
+- TV: "Novos filmes" não invade mais "Novas séries" (cada fileira corta as capas na própria borda)
 
 **1.13.1 — bateria completa de testes antes da entrega** ([relatório](docs/TESTES-1.13.1.md))
 - Android 5.0/5.1: corrigidas 30 chamadas que fechariam o app em TV Box antiga (cores das telas)

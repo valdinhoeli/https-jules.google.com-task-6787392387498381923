@@ -17,6 +17,8 @@ class PosterAdapter(
 ) : RecyclerView.Adapter<PosterAdapter.VH>() {
 
     /** Muda o tamanho das capas (tela inicial: cabe no espaço que sobra, sem rolar). */
+    val fixedItemWidth: Int? get() = fixedWidth
+
     fun setItemWidth(w: Int) {
         if (fixedWidth == w) return
         fixedWidth = w

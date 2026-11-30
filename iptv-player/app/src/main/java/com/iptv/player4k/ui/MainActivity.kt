@@ -15,6 +15,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SearchView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.lifecycle.Lifecycle
@@ -421,8 +422,12 @@ class MainActivity : AppCompatActivity() {
             clipChildren = false
         }
         if (wide) {
+            // lado a lado: cada fileira corta as capas na própria borda (não invade a vizinha)
+            shelfMovies.clipChildren = true
+            shelfSeries.clipChildren = true
             area.addView(shelfMovies, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            area.addView(shelfSeries, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            area.addView(shelfSeries, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                .apply { marginStart = (resources.displayMetrics.density * 14).toInt() })
         } else {
             area.addView(shelfMovies, lpRv())
             area.addView(shelfSeries, lpRv())
@@ -446,7 +451,10 @@ class MainActivity : AppCompatActivity() {
         val shelves = if (wide || !(showM && showS)) 1 else 2
         val free = h.homeScroll.height - content.paddingTop - content.paddingBottom - h.homeCards.height
         // por fileira: título + espaço da lista; o nome embaixo da capa (~2 linhas) + folga do foco
-        val posterH = (free / shelves - titleH - rvPad - (d * 40).toInt())
+        // correção medida pelo refineHome() para este mesmo arranjo de tela
+        val key = "${h.homeScroll.height}|${h.homeCards.height}|$showM|$showS"
+        if (key != homeCorrKey) { homeCorrKey = key; homePosterCorr = 0 }
+        val posterH = (free / shelves - titleH - rvPad - (d * 40).toInt()) + homePosterCorr
         val minH = (d * 64).toInt()
         val maxH = (d * 240).toInt()
         if (posterH < minH) {
@@ -455,9 +463,74 @@ class MainActivity : AppCompatActivity() {
             shelfSeries.isVisible = false
             return
         }
-        val w = (posterH.coerceAtMost(maxH) / 1.5f).toInt()
+        setHomePosterHeight(posterH.coerceAtMost(maxH))
+    }
+
+    /** Altura atual das capas da tela inicial (0 = ainda não calculada). */
+    private var homePosterH = 0
+    private var homePosterCorr = 0
+    private var homeCorrKey = ""
+
+    /** Largura da capa para a altura pedida (proporção de pôster, 2:3). */
+    private fun posterWidthFor(posterH: Int): Int = (posterH / 1.5f).toInt()
+
+    private fun applyPosterWidth(w: Int) {
         recentAdapter.setItemWidth(w)
         seriesAdapter.setItemWidth(w)
+    }
+
+    private fun setHomePosterHeight(posterH: Int) {
+        val w = posterWidthFor(posterH)
+        homePosterH = posterH
+        val changed = recentAdapter.fixedItemWidth != w || seriesAdapter.fixedItemWidth != w
+        applyPosterWidth(w)
+        // a estimativa acima usa margens fixas; depois de desenhar, mede o espaço que sobrou de verdade
+        if (changed) b.home.homeScrollContent.doOnNextLayout { scheduleRefine() } else scheduleRefine()
+    }
+
+    private val refineRunnable = Runnable { refineHome() }
+
+    /** Um único ajuste pendente por vez (vários seguidos somariam a mesma sobra). */
+    private fun scheduleRefine() {
+        b.home.homeScroll.removeCallbacks(refineRunnable)
+        b.home.homeScroll.post(refineRunnable)
+    }
+
+    /**
+     * Ajuste fino: mede onde as fileiras de novidades terminam e entrega o espaço livre
+     * (ou tira o que passou) das capas, para tudo caber sem rolar e sem sobrar vazio.
+     */
+    private fun refineHome() {
+        val h = b.home
+        val content = h.homeScrollContent
+        val shelves = listOf(shelfMovies, shelfSeries).filter { it.isVisible && it.height > 0 }
+        if (shelves.isEmpty() || homePosterH == 0 || h.homeScroll.height == 0) return
+        // só mede com a tela já desenhada no tamanho atual das capas
+        val w = recentAdapter.fixedItemWidth ?: return
+        val first = shelves.firstNotNullOfOrNull { s -> (s.getChildAt(1) as? android.view.ViewGroup)?.getChildAt(0) } ?: return
+        if (first.width != w || first.isLayoutRequested) {
+            content.doOnNextLayout { scheduleRefine() }
+            return
+        }
+        val d = resources.displayMetrics.density
+        val r = android.graphics.Rect()
+        var bottom = 0
+        shelves.forEach { s ->
+            r.set(0, 0, s.width, s.height)
+            content.offsetDescendantRectToMyCoords(s, r)
+            bottom = maxOf(bottom, r.bottom)
+        }
+        val wide = resources.getBoolean(R.bool.wide_layout)
+        val rows = if (wide || shelves.size == 1) 1 else 2
+        // folga para o nome embaixo da capa e o zoom do foco
+        // altura visível (o conteúdo pode estar maior que a tela quando as capas passaram do ponto)
+        val spare = h.homeScroll.height - content.paddingBottom - bottom - (d * 16).toInt()
+        val shownH = (w * 1.5f).toInt()
+        val target = (shownH + spare / rows).coerceIn((d * 64).toInt(), (d * 240).toInt())
+        if (kotlin.math.abs(target - homePosterH) < d * 4) return
+        homePosterCorr += target - homePosterH
+        homePosterH = target
+        applyPosterWidth(posterWidthFor(target))
     }
 
     private fun renderHome(s: UiState, lib: LibraryState, hs: HomeSummary) {
