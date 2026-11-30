@@ -403,7 +403,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val everything = all
         val lib = _library.value.library
         val (filtered, index, groups) = withContext(Dispatchers.Default) {
-            val f = src.filter { !r.isBlocked(it.age, it.group) && (!kidsOnly || com.iptv.player4k.data.Kids.isKidsChannel(it)) }
+            val f = src.filter { !r.isBlocked(it.age, it.group, it.name) && (!kidsOnly || com.iptv.player4k.data.Kids.isKidsChannel(it)) }
             val g = LinkedHashSet<String>().apply {
                 src.forEach { add(it.group) }
                 everything.forEach { if (it.kind != ContentKind.LIVE) add(it.group) }
@@ -427,8 +427,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         kidsJob = viewModelScope.launch {
             fun allowed(t: com.iptv.player4k.data.ThemeContent) = com.iptv.player4k.data.ThemeContent(
                 t.channels,
-                t.movies.filter { !r.isBlocked(it.age, it.category) },
-                t.series.filter { !r.isBlocked(it.age, it.category) },
+                t.movies.filter { !r.isBlocked(it.age, it.category, it.name) },
+                t.series.filter { !r.isBlocked(it.age, it.category, it.name) },
             )
             val (k, sp, nv) = withContext(Dispatchers.Default) {
                 Triple(
@@ -451,8 +451,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         homeJob = viewModelScope.launch {
             _home.value = withContext(Dispatchers.Default) {
                 HomeSummary(
-                    movies = lib.movies.count { !r.isBlocked(it.age, it.category) },
-                    series = lib.series.count { !r.isBlocked(it.age, it.category) },
+                    movies = lib.movies.count { !r.isBlocked(it.age, it.category, it.name) },
+                    series = lib.series.count { !r.isBlocked(it.age, it.category, it.name) },
                     recentMovies = if (showRecent) com.iptv.player4k.ui.vod.VodRows.recentMovies(lib, r) else emptyList(),
                     recentSeries = if (showRecent) com.iptv.player4k.ui.vod.VodRows.recentSeries(lib, r) else emptyList(),
                 )

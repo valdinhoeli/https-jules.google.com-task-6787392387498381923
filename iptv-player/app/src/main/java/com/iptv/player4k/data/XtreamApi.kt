@@ -21,16 +21,19 @@ class XtreamApi(creds: XtreamCreds, userAgent: String = "") {
     val base = creds.server.trimEnd('/')
     private val user = creds.username
     private val pass = creds.password
-    private val userAgent = userAgent.ifBlank { Http.DEFAULT_USER_AGENT }
+    private val userAgent = com.iptv.player4k.util.HeaderText.value(userAgent).ifBlank { Http.DEFAULT_USER_AGENT }
 
     fun apiUrl(action: String, extra: String = "") =
         "$base/player_api.php?username=${enc(user)}&password=${enc(pass)}&action=$action$extra"
 
-    fun movieUrl(id: String, ext: String?) = "$base/movie/$user/$pass/$id.${ext.orDefault()}"
-    fun episodeUrl(id: String, ext: String?) = "$base/series/$user/$pass/$id.${ext.orDefault()}"
+    // usuário/senha/id vão como segmentos do caminho: codificados ("p#2" não vira fragmento)
+    fun movieUrl(id: String, ext: String?) = "$base/movie/${seg(user)}/${seg(pass)}/${seg(id)}.${ext.orDefault()}"
+    fun episodeUrl(id: String, ext: String?) = "$base/series/${seg(user)}/${seg(pass)}/${seg(id)}.${ext.orDefault()}"
     fun xmltvUrl() = "$base/xmltv.php?username=${enc(user)}&password=${enc(pass)}"
 
-    private fun String?.orDefault() = this?.trim()?.trimStart('.')?.takeIf { it.isNotEmpty() } ?: "mp4"
+    /** Extensão vinda do painel: só letras/números ("mp4?token=x#frag" -> "mp4"). */
+    private fun String?.orDefault() = this?.trim()?.trimStart('.')?.takeWhile { it.isLetterOrDigit() }
+        ?.take(8)?.takeIf { it.isNotEmpty() } ?: "mp4"
 
     /** Baixa a resposta para [dest]; [wrap] permite gravar cifrado. */
     fun download(action: String, dest: File, wrap: (java.io.OutputStream) -> java.io.OutputStream = { it }) {
@@ -63,18 +66,24 @@ class XtreamApi(creds: XtreamCreds, userAgent: String = "") {
 
     companion object {
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+        /** Codifica um segmento de caminho (espaço = %20, não "+"). */
+        internal fun seg(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
         // ------------- leitura em streaming das listas grandes -------------
 
-        private fun readScalar(jr: JsonReader): String? = when (jr.peek()) {
+        /**
+         * Valor simples de um campo; em array pega o primeiro valor. Arrays aninhados demais
+         * (painel defeituoso/malicioso com milhares de "[") são pulados sem recursão.
+         */
+        private fun readScalar(jr: JsonReader, depth: Int = 0): String? = when (jr.peek()) {
             JsonToken.STRING, JsonToken.NUMBER -> jr.nextString()
             JsonToken.BOOLEAN -> jr.nextBoolean().toString()
             JsonToken.NULL -> { jr.nextNull(); null }
-            JsonToken.BEGIN_ARRAY -> {
+            JsonToken.BEGIN_ARRAY -> if (depth >= 3) { jr.skipValue(); null } else {
                 var first: String? = null
                 jr.beginArray()
                 while (jr.hasNext()) {
-                    val v = readScalar(jr)
+                    val v = readScalar(jr, depth + 1)
                     if (first == null && !v.isNullOrBlank()) first = v
                 }
                 jr.endArray()
@@ -102,6 +111,8 @@ class XtreamApi(creds: XtreamCreds, userAgent: String = "") {
             } catch (e: IllegalStateException) {
                 Unit
             } catch (e: NumberFormatException) {
+                Unit
+            } catch (e: StackOverflowError) {
                 Unit
             }
         }
@@ -172,7 +183,7 @@ class XtreamApi(creds: XtreamCreds, userAgent: String = "") {
                     name = title,
                     poster = m["cover"]?.takeIf { it.startsWith("http") },
                     category = cats[m["category_id"]] ?: "Outros",
-                    year = year ?: (m["releaseDate"] ?: m["release_date"])?.take(4)?.takeIf { it.length == 4 && it.all(Char::isDigit) },
+                    year = year ?: yearOf(m["releaseDate"] ?: m["release_date"]),
                     rating = rating(m["rating"]),
                     added = m["last_modified"]?.toLongOrNull() ?: 0L,
                     xtreamId = id.toIntOrNull(),
@@ -201,7 +212,10 @@ class XtreamApi(creds: XtreamCreds, userAgent: String = "") {
         private fun JsonElement?.str(): String? = when {
             this == null || isJsonNull -> null
             isJsonPrimitive -> asString.takeIf { it.isNotBlank() }
-            isJsonArray -> asJsonArray.firstNotNullOfOrNull { it.str() }
+            // só o primeiro nível do array (arrays aninhados demais não descem por recursão)
+            isJsonArray -> asJsonArray.firstNotNullOfOrNull { e ->
+                if (e != null && e.isJsonPrimitive) e.asString.takeIf { it.isNotBlank() } else null
+            }
             else -> null
         }
 
@@ -228,7 +242,7 @@ class XtreamApi(creds: XtreamCreds, userAgent: String = "") {
                 cast = info?.get("cast").str() ?: info?.get("actors").str(),
                 director = info?.get("director").str(),
                 genre = info?.get("genre").str(),
-                year = (info?.get("releasedate").str() ?: info?.get("release_date").str())?.take(4),
+                year = yearOf(info?.get("releasedate").str() ?: info?.get("release_date").str()),
                 rating = rating(info?.get("rating").str()),
                 durationSecs = durationSecs(info),
                 backdrop = info?.get("backdrop_path").str()?.takeIf { it.startsWith("http") },
@@ -279,7 +293,7 @@ class XtreamApi(creds: XtreamCreds, userAgent: String = "") {
                 cast = info?.get("cast").str(),
                 director = info?.get("director").str(),
                 genre = info?.get("genre").str(),
-                year = (info?.get("releaseDate").str() ?: info?.get("release_date").str())?.take(4),
+                year = yearOf(info?.get("releaseDate").str() ?: info?.get("release_date").str()),
                 rating = rating(info?.get("rating").str()),
                 backdrop = info?.get("backdrop_path").str()?.takeIf { it.startsWith("http") },
                 poster = info?.get("cover").str()?.takeIf { it.startsWith("http") },
@@ -288,5 +302,8 @@ class XtreamApi(creds: XtreamCreds, userAgent: String = "") {
                 age = ageOf(AGE_KEYS.firstNotNullOfOrNull { k -> info?.get(k).str()?.takeIf { it.isNotBlank() } }),
             )
         }
+
+        /** Ano (1900–2099) em "2019-03-01", "15/08/2019" ou "2019"; "N/A" e lixo dão null. */
+        internal fun yearOf(s: String?): String? = s?.let { Regex("""(?<!\d)(19|20)\d{2}(?!\d)""").find(it)?.value }
     }
 }

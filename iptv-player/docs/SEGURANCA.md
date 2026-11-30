@@ -79,7 +79,7 @@ Conferência: `aapt2 dump permissions app-release.apk` → somente `INTERNET`.
 ## Atualização 1.11.2 — PIN de recuperação
 
 Remover ou trocar o PIN dos pais exige sempre o PIN atual. Para quem esqueceu, existe o
-**PIN de recuperação `8888`** (decisão do produto), aceito **somente** para remover/trocar o PIN —
+**Código de recuperação** (decisão do produto; o valor não é documentado aqui — fornecido pelo suporte), aceito **somente** para remover/trocar o PIN —
 não libera conteúdo bloqueado, perfis com senha nem o perfil KIDS. Risco conhecido: quem souber o
 número consegue tirar o controle dos pais; por isso o app não mostra o número na tela (o pedido de
 PIN orienta a falar com o suporte pelo Telegram).

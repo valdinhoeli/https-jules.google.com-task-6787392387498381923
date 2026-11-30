@@ -53,7 +53,7 @@ object Kids {
     )
 
     private fun blocked(age: Int?, vararg texts: String?): Boolean =
-        (age != null && age > 12) || texts.any { AgeRating.isAdult(it) || (it != null && notKids.containsMatchIn(Text.normalize(it))) }
+        (age != null && age > 12) || texts.any { AgeRating.isAdult(it) || AgeRating.isAdultName(it) || (it != null && notKids.containsMatchIn(Text.normalize(it))) }
 
     private fun match(re: Regex, s: String?) = !s.isNullOrBlank() && re.containsMatchIn(Text.normalize(s))
 

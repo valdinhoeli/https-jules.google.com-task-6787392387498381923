@@ -17,8 +17,8 @@ class Channel(
     val tvgName: String? = null,
     /** Para filmes/séries: id do item (progresso e "continuar assistindo"). */
     val refId: String? = null,
-    /** Classificação indicativa (idade), quando a lista informa. */
-    val age: Int? = null,
+    /** Classificação informada pela lista (a efetiva, com a do nome, fica em [age]). */
+    age: Int? = null,
     /** Sinopse/descrição, quando a lista informa (plot, description…). */
     val description: String? = null,
     /** ID do trailer no YouTube, quando a lista informa. */
@@ -27,6 +27,8 @@ class Channel(
     val searchKey: String = Text.normalize(name),
     val qualityTag: QualityTag? = QualityTag.fromName(name),
 ) {
+    /** Classificação efetiva: a informada pela lista ou a escrita no nome ("Cine Terror (18)"). */
+    val age: Int? = age ?: com.iptv.player4k.security.AgeRating.fromTitle(name)
 
     override fun equals(other: Any?) = other is Channel && other.url == url && other.name == name
     override fun hashCode() = 31 * url.hashCode() + name.hashCode()

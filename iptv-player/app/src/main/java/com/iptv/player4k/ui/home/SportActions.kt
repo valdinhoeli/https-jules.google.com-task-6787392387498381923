@@ -30,7 +30,12 @@ object SportActions {
         }
         // fila do player: canais do mesmo grupo (▲/▼ troca de canal); garante que o canal está nela
         val group = Session.live.filter { it.group == e.channel.group }
-        val list = if (e.channel in group) group else listOf(e.channel)
+        // canal fora da lista permitida do perfil em uso (eventos calculados antes da troca de perfil)
+        if (e.channel !in group) {
+            Toast.makeText(activity, R.string.live_blocked, Toast.LENGTH_LONG).show()
+            return
+        }
+        val list = group
         PlaybackQueue.set(vm.state.value.playlist, list)
         vm.addRecent(e.channel)
         activity.startActivity(

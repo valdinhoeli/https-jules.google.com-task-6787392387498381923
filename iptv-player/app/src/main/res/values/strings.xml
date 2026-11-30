@@ -413,6 +413,7 @@
     <string name="gate_age">classificação %1$s (o limite deste perfil é %2$s)</string>
     <string name="gate_group">grupo bloqueado: %s</string>
     <string name="gate_adult">conteúdo adulto</string>
+    <string name="live_blocked">Este canal está bloqueado pelo controle dos pais neste perfil.</string>
     <string name="gate_pin">Bloqueado pelo controle dos pais: %s. Digite o PIN dos pais para assistir.</string>
     <string name="gate_blocked">Bloqueado pelo controle dos pais: %s.</string>
     <string name="par_unrated">Pedir PIN para títulos sem classificação</string>

@@ -45,8 +45,22 @@ object Crypto {
             dataKey?.let { return it }
             val prefs = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val stored = prefs.getString(K_DATA, null)
-            val key = if (stored != null) {
-                SecretKeySpec(unwrap(Base64.decode(stored, Base64.NO_WRAP)), "AES")
+            // chave guardada ilegível (Keystore trocado/invalidado, dados restaurados): os dados antigos
+            // já não podem ser lidos; gera uma chave nova em vez de fechar o app em todo salvamento
+            // só gera chave nova quando o erro é definitivo (chave invalidada/corrompida); falha passageira
+            // do Keystore (logo após ligar o aparelho) lança e os chamadores tratam, sem perder os dados
+            val old = stored?.let { s ->
+                try {
+                    unwrap(Base64.decode(s, Base64.NO_WRAP)).takeIf { it.size == 32 }
+                } catch (e: java.security.GeneralSecurityException) {
+                    if (e is java.security.KeyStoreException || e is java.security.NoSuchAlgorithmException) throw e
+                    null // AEADBadTag, chave permanentemente invalidada, InvalidKey…
+                } catch (e: IllegalArgumentException) {
+                    null // Base64 corrompido
+                }
+            }
+            val key = if (old != null) {
+                SecretKeySpec(old, "AES")
             } else {
                 val raw = ByteArray(32).also { random.nextBytes(it) }
                 prefs.edit().putString(K_DATA, Base64.encodeToString(wrap(raw), Base64.NO_WRAP)).commit()
@@ -76,13 +90,15 @@ object Crypto {
 
     /** Android 5.x não tem Keystore AES: a chave fica só no armazenamento privado do app. */
     private fun wrap(raw: ByteArray): ByteArray {
-        val mk = masterKey() ?: return byteArrayOf(0) + raw
+        // Keystore com defeito (algumas TV Box): cai para o modo do Android 5.x em vez de fechar o app
+        val mk = runCatching { masterKey() }.getOrNull() ?: return byteArrayOf(0) + raw
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.ENCRYPT_MODE, mk)
         return byteArrayOf(1) + c.iv + c.doFinal(raw)
     }
 
     private fun unwrap(data: ByteArray): ByteArray {
+        if (data.isEmpty()) throw IOException("Chave vazia")
         if (data[0].toInt() == 0) return data.copyOfRange(1, data.size)
         val mk = masterKey() ?: throw IOException("Chave indisponível")
         val c = Cipher.getInstance("AES/GCM/NoPadding")

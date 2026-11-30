@@ -257,6 +257,20 @@ class MainActivity : AppCompatActivity() {
             b.root.postDelayed(this, 30_000)
         }
     }
+    /** Desbloqueio de 30 min terminou: refiltra listas e menu. */
+    private val relock = Runnable {
+        if (!ParentalSession.isUnlocked) {
+            vm.parentalChanged()
+            invalidateOptionsMenu()
+        }
+    }
+
+    override fun onDestroy() {
+        // o relógio se reagenda a cada 30 s: sem isto a tela destruída ficaria viva na memória
+        if (::b.isInitialized) { b.root.removeCallbacks(clockTick); b.root.removeCallbacks(relock) }
+        super.onDestroy()
+    }
+
     private lateinit var recentAdapter: com.iptv.player4k.ui.vod.PosterAdapter
     /** "Novas séries" (a fileira de "Novos filmes" usa rvHomeRecent/recentAdapter) */
     private lateinit var seriesAdapter: com.iptv.player4k.ui.vod.PosterAdapter
@@ -718,9 +732,15 @@ class MainActivity : AppCompatActivity() {
         if (s.totalCount == 0) { if (!s.loading && s.error != null) vm.autoStartDone = true; return }
         vm.autoStartDone = true
         val url = vm.store.recents(s.playlist.id).firstOrNull() ?: return
+        // a lista em memória pode ainda ser a do perfil anterior (o filtro roda em segundo plano):
+        // confere de novo com as regras do perfil escolhido agora
+        val rules = com.iptv.player4k.security.ParentalPolicy.rules(vm.store, s.playlist.id)
+        val kids = kidsProfile
+        fun allowed(c: com.iptv.player4k.data.Channel) =
+            !rules.isBlocked(c.age, c.group, c.name) && (!kids || com.iptv.player4k.data.Kids.isKidsChannel(c))
         val live = com.iptv.player4k.data.Session.live
-        val ch = live.firstOrNull { it.url == url } ?: return
-        val group = live.filter { it.group == ch.group }
+        val ch = live.firstOrNull { it.url == url }?.takeIf { allowed(it) } ?: return
+        val group = live.filter { it.group == ch.group && allowed(it) }
         com.iptv.player4k.data.PlaybackQueue.set(s.playlist, group)
         startActivity(
             Intent(this, com.iptv.player4k.player.PlayerActivity::class.java)
@@ -1006,6 +1026,9 @@ class MainActivity : AppCompatActivity() {
                     toast(R.string.unlocked)
                     vm.parentalChanged()
                     invalidateOptionsMenu()
+                    // fim dos 30 min com a tela aberta: as listas voltam a ser filtradas sozinhas
+                    b.root.removeCallbacks(relock)
+                    b.root.postDelayed(relock, ParentalSession.remainingMs() + 1_000)
                 }
             }
             else -> return super.onOptionsItemSelected(item)

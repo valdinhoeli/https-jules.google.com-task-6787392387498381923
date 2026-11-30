@@ -182,6 +182,16 @@ class PlayerActivity : AppCompatActivity() {
         com.iptv.player4k.security.ParentalPolicy.rules(store, PlaybackQueue.playlist?.id.orEmpty())
 
     /**
+     * Canal ao vivo barrado pelas regras do perfil EM USO, conferido na hora do play: a fila pode ter
+     * vindo de outro perfil, de um evento esportivo ou de antes do fim do desbloqueio de 30 min.
+     */
+    private fun liveBlocked(ch: Channel): Boolean {
+        if (ch.kind != ContentKind.LIVE || gateKey(ch) in approved) return false
+        if (store.currentProfile.kids && !com.iptv.player4k.data.Kids.isKidsChannel(ch)) return true
+        return parentalRules().isBlocked(ch.age, ch.group, ch.name)
+    }
+
+    /**
      * Confere a classificação antes de tocar. Muitos servidores não mandam a idade na lista de
      * filmes, só nos detalhes: aqui ela é buscada (até 6 s) para o filme não escapar do bloqueio.
      * Bloqueado: pede o PIN dos pais; sem PIN (ou cancelado), não toca.
@@ -198,8 +208,8 @@ class PlayerActivity : AppCompatActivity() {
                 gating = false
                 onAllowed()
             }
-            if (!rules.isBlockedAtPlay(age, group)) { allow(); return@launch }
-            val shown = rules.effectiveAge(age, group)
+            if (!rules.isBlockedAtPlay(age, group, ch.name)) { allow(); return@launch }
+            val shown = rules.effectiveAge(age, group, ch.name)
             val limit = if (rules.maxAge >= 18) "18" else com.iptv.player4k.security.AgeRating.name(rules.maxAge)
             val what = when {
                 shown == null && !(group != null && group in rules.lockedGroups) -> getString(R.string.gate_unrated, limit)
@@ -436,7 +446,8 @@ class PlayerActivity : AppCompatActivity() {
 
         if (ch.kind == ContentKind.LIVE) PlaybackQueue.playlist?.let { store.addRecent(it.id, ch.url) }
         val single = channels.size <= 1
-        b.playerView.findViewById<View>(R.id.btnMulti)?.isVisible = ch.kind == ContentKind.LIVE
+        // multi-tela não existe no perfil KIDS
+        b.playerView.findViewById<View>(R.id.btnMulti)?.isVisible = ch.kind == ContentKind.LIVE && !store.currentProfile.kids
         b.playerView.findViewById<View>(R.id.btnPrev)?.isVisible = !single
         b.playerView.findViewById<View>(R.id.btnNext)?.isVisible = !single
         bindEpg(ch)
@@ -455,6 +466,22 @@ class PlayerActivity : AppCompatActivity() {
         } else {
             gateJob?.cancel()
             gating = false
+            if (liveBlocked(ch)) {
+                p.stop()
+                p.clearMediaItems()
+                if (!store.currentProfile.kids && store.hasPin) {
+                    gating = true
+                    com.iptv.player4k.ui.PinDialog.requireText(this, getString(R.string.gate_pin, ch.name), onCancel = { finish() }) {
+                        gating = false
+                        approved += gateKey(ch)
+                        if (channels.getOrNull(index)?.url == ch.url) startMedia(ch)
+                    }
+                } else {
+                    android.widget.Toast.makeText(this, R.string.live_blocked, android.widget.Toast.LENGTH_LONG).show()
+                    finish()
+                }
+                return
+            }
             startMedia(ch)
         }
     }
@@ -866,7 +893,13 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun switchChannel(delta: Int) {
         if (channels.isEmpty()) return
-        index = (index + delta).mod(channels.size)
+        // CH+/CH-: pula canais que o perfil em uso não pode ver (em vez de parar no bloqueado)
+        var i = index
+        for (step in 1..channels.size) {
+            i = (i + delta).mod(channels.size)
+            if (!liveBlocked(channels[i])) break
+        }
+        index = i
         playCurrent()
     }
 

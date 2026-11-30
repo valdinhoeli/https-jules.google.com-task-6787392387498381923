@@ -25,8 +25,10 @@ object SportsEvents {
             """sul-americana|sulamericana|champions|europa league|premier league|la liga|laliga|bundesliga|ligue 1|""" +
             """paulistao|carioca|gaucho|mineiro|estadual|eliminatorias|amistoso|nba|nfl|nhl|mlb|ufc|mma|boxe|boxing|""" +
             """formula 1|formula1|f1|grande premio|gp de|motogp|stock car|indy|tenis|wimbledon|roland garros|us open|""" +
-            """volei|superliga|basquete|nbb|handebol|olimpiada|jogos olimpicos|corrida|maratona|surf|wwe|luta)(?![a-z])"""
+            """volei|superliga|basquete|nbb|handebol|olimpiada|jogos olimpicos|maratona|surf|wwe)(?![a-z])"""
     )
+    // "corrida" e "luta" sozinhas não são competição ("Corrida Maluca", "Luta pela Vida"):
+    // continuam valendo em canal de esporte / guia marcado esporte (sportWord)
     private val liveWord = Regex("""(?<![a-z])(ao vivo|live|en vivo|em directo|direto)(?![a-z])""")
     /** Palavras de evento para títulos sem confronto ("GP de Abu Dhabi", "UFC 300", "Final"). */
     private val eventWord = Regex(
@@ -49,6 +51,16 @@ object SportsEvents {
             """boletim|plantao|podcast|talk show|central do|resumo|panorama|revista|magazine|almanaque|""" +
             """classicos|memoria|historia|perfil|especial)(?![a-z])"""
     )
+    /**
+     * Programa de estúdio mesmo com confronto no título ("Aquecimento: Flamengo x Vasco",
+     * "Pós-jogo: …", "Mesa Redonda: A x B"): não é o jogo.
+     */
+    private val studioShow = Regex(
+        """(?<![a-z])(aquecimento|pre-jogo|pos-jogo|pre jogo|pos jogo|mesa redonda|resenha|gols da rodada|""" +
+            """bate-papo|bate papo|debate|entrevista|bastidores|analise|comentarios|bate-bola|bate bola|""" +
+            """esquenta|programa|jornal|boletim|melhores momentos)(?![a-z])"""
+    )
+
     /** Modalidades/competições: num canal de esporte (ou programa marcado esporte), é transmissão. */
     private val sportWord = Regex(
         """(?<![a-z])(futebol|futbol|football|soccer|basquete|basketball|nba|wnba|nbb|volei|voleibol|volleyball|""" +
@@ -148,6 +160,11 @@ object SportsEvents {
         val t = Text.normalize(title)
         val vs = versus.containsMatchIn(title)
         if (notEvent.containsMatchIn(t) && !vs) return false
+        if (vs) {
+            // palavra de estúdio antes do confronto ("Aquecimento: A x B") ou de estúdio forte em qualquer lugar
+            val at = versus.find(t)?.range?.first ?: t.length
+            if (notEvent.containsMatchIn(t.substring(0, at)) || studioShow.containsMatchIn(t)) return false
+        }
         val comp = competition.containsMatchIn(t)
         val live = liveFlag || liveWord.containsMatchIn(t)
         val sporty = onSportsChannel || sportCat

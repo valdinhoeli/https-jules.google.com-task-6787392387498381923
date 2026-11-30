@@ -83,7 +83,7 @@ class EpgRepository(private val context: Context) {
         for (url in src) {
             try {
                 val req = Request.Builder().url(url)
-                    .header("User-Agent", p.userAgent.ifBlank { Http.DEFAULT_USER_AGENT }).build()
+                    .header("User-Agent", com.iptv.player4k.util.HeaderText.value(p.userAgent).ifBlank { Http.DEFAULT_USER_AGENT }).build()
                 Http.playlistClient.newCall(req).execute().use { r ->
                     if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
                     val raw = BufferedInputStream(r.body!!.byteStream(), 64 * 1024)
@@ -94,6 +94,7 @@ class EpgRepository(private val context: Context) {
                     val input = if (b1 == 0x1f && b2 == 0x8b) GZIPInputStream(raw, 64 * 1024) else raw
                     val xpp = Xml.newPullParser()
                     xpp.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
+                    runCatching { xpp.setFeature("http://xmlpull.org/v1/doc/features.html#relaxed", true) }
                     xpp.setInput(input, null)
                     XmltvParser.parse(xpp, wantIds, wantNames, now - BEFORE, now + AFTER, builder)
                     ok++
