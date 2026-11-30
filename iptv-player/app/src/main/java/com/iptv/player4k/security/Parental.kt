@@ -22,18 +22,29 @@ object AgeRating {
         return r
     }
 
+    /** Código de classificação no começo do texto ("TV-MA-LV", "Rated R", "L - Livre", "PG-13"). */
+    private val codeRe = Regex(
+        """^(TV-?MA|NC-?17|PG-?13|TV-?14|TV-?PG|TV-?Y7|TV-?Y|TV-?G|LIVRE|PG|AL|ER|XXX|X|R|G|U|L)(?![A-Z0-9])"""
+    )
+
     /** Converte classificações comuns (BR, EUA, TV) para idade. */
     fun parse(raw: String?): Int? {
-        val s = raw?.trim()?.uppercase()?.replace("ANOS", "")?.trim() ?: return null
+        val s = raw?.let { Text.normalize(it) }?.uppercase()
+            ?.replace(Regex("""\b(ANOS|RATED|CLASSIFICACAO|INDICATIVA|IDADE|AGE)\b"""), " ")
+            ?.replace(Regex("""\s+"""), " ")?.trim() ?: return null
         if (s.isEmpty()) return null
-        when (s) {
-            "L", "LIVRE", "AL", "ER", "G", "TV-G", "TV-Y", "U", "0", "0+" -> return 0
-            "TV-Y7", "PG", "TV-PG" -> return 10
-            "PG-13", "TV-14" -> return 14
-            "R", "TV-MA" -> return 16
-            "NC-17", "X", "XXX" -> return 18
+        if (s == "0" || s == "0+") return 0
+        codeRe.find(s)?.let { m ->
+            return when (m.value.replace("-", "")) {
+                "L", "LIVRE", "AL", "ER", "G", "TVG", "TVY", "U" -> 0
+                "TVY7", "PG", "TVPG" -> 10
+                "PG13", "TV14" -> 14
+                "R", "TVMA" -> 16
+                else -> 18 // NC-17, X, XXX
+            }
         }
-        val n = Regex("""(\d{1,2})""").find(s)?.groupValues?.get(1)?.toIntOrNull() ?: return null
+        // 1 ou 2 dígitos soltos ("16", "+16", "A16"); um ano ("2023") não é classificação
+        val n = Regex("""(?<!\d)(\d{1,2})(?!\d)""").find(s)?.groupValues?.get(1)?.toIntOrNull() ?: return null
         return when {
             n <= 0 -> 0
             n <= 10 -> 10

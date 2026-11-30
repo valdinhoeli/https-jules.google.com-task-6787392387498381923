@@ -38,7 +38,7 @@ class PlaylistRepository(private val context: Context) {
             val result = Snapshot.readChannels(context, p.id, fp) ?: run {
                 // o cache contém URLs com usuário/senha: fica cifrado no aparelho
                 val parsed = java.io.BufferedReader(java.io.InputStreamReader(Crypto.decryptingStream(context, file.inputStream()), Charsets.UTF_8), 64 * 1024).use {
-                    M3uParser.parse(it, context.getString(R.string.group_none))
+                    M3uParser.parse(it, context.getString(R.string.group_none), p.url.takeIf { p.type == PlaylistType.URL })
                 }
                 if (parsed.channels.isNotEmpty()) runCatching { Snapshot.writeChannels(context, p.id, fp, parsed) }
                 parsed

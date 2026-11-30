@@ -172,7 +172,7 @@ class XtreamApi(creds: XtreamCreds, userAgent: String = "") {
                     name = title,
                     poster = m["cover"]?.takeIf { it.startsWith("http") },
                     category = cats[m["category_id"]] ?: "Outros",
-                    year = year ?: (m["releaseDate"] ?: m["release_date"])?.take(4)?.takeIf { it.length == 4 && it.all(Char::isDigit) },
+                    year = year ?: yearOf(m["releaseDate"] ?: m["release_date"]),
                     rating = rating(m["rating"]),
                     added = m["last_modified"]?.toLongOrNull() ?: 0L,
                     xtreamId = id.toIntOrNull(),
@@ -228,7 +228,7 @@ class XtreamApi(creds: XtreamCreds, userAgent: String = "") {
                 cast = info?.get("cast").str() ?: info?.get("actors").str(),
                 director = info?.get("director").str(),
                 genre = info?.get("genre").str(),
-                year = (info?.get("releasedate").str() ?: info?.get("release_date").str())?.take(4),
+                year = yearOf(info?.get("releasedate").str() ?: info?.get("release_date").str()),
                 rating = rating(info?.get("rating").str()),
                 durationSecs = durationSecs(info),
                 backdrop = info?.get("backdrop_path").str()?.takeIf { it.startsWith("http") },
@@ -279,7 +279,7 @@ class XtreamApi(creds: XtreamCreds, userAgent: String = "") {
                 cast = info?.get("cast").str(),
                 director = info?.get("director").str(),
                 genre = info?.get("genre").str(),
-                year = (info?.get("releaseDate").str() ?: info?.get("release_date").str())?.take(4),
+                year = yearOf(info?.get("releaseDate").str() ?: info?.get("release_date").str()),
                 rating = rating(info?.get("rating").str()),
                 backdrop = info?.get("backdrop_path").str()?.takeIf { it.startsWith("http") },
                 poster = info?.get("cover").str()?.takeIf { it.startsWith("http") },
@@ -288,5 +288,8 @@ class XtreamApi(creds: XtreamCreds, userAgent: String = "") {
                 age = ageOf(AGE_KEYS.firstNotNullOfOrNull { k -> info?.get(k).str()?.takeIf { it.isNotBlank() } }),
             )
         }
+
+        /** Ano (1900–2099) em "2019-03-01", "15/08/2019" ou "2019"; "N/A" e lixo dão null. */
+        internal fun yearOf(s: String?): String? = s?.let { Regex("""(?<!\d)(19|20)\d{2}(?!\d)""").find(it)?.value }
     }
 }

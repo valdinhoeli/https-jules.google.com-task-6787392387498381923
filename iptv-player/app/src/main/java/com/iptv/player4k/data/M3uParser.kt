@@ -14,13 +14,20 @@ import java.net.URLDecoder
 class M3uResult(val channels: List<Channel>, val tvgUrls: List<String>)
 
 object M3uParser {
-    private val attrRegex = Regex("""([A-Za-z0-9_\-]+)\s*=\s*"([^"]*)"""")
-    private val liveWords = listOf("canais", "canal", "24h", "24 h", "24 horas", "ao vivo", " live ")
+    /** chave="valor", chave='valor' ou chave=valor (listas antigas e painéis variados). */
+    private val attrRegex = Regex("""([A-Za-z0-9_\-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s,"']+))""")
+    private fun MatchResult.attrValue(): String =
+        groups[2]?.value ?: groups[3]?.value ?: groups[4]?.value ?: ""
+    /** Palavras de canal como palavra inteira ("canal" não casa "Canalhas"). */
+    private val liveRe = Regex("""(?<![a-z0-9])(canais|canal|24h|24 h|24 horas|ao vivo|live)(?![a-z0-9])""")
+    /** Entrada relativa à pasta da lista: "canais/1.m3u8", "../vod/filme.mp4". */
+    private val relativeRe = Regex("""^[\w.\-~%+]+(/[\w.\-~%+ ()]+)*\.(m3u8|ts|mp4|mkv|avi|mov|m4v|mpd|webm)(\?.*)?$""", RegexOption.IGNORE_CASE)
     private val seriesWords = listOf("serie", "series", "temporada", "season")
     private val movieWords = listOf("filme", "movie", "vod", "cinema", "lancamento")
     private val vodExt = listOf(".mp4", ".mkv", ".avi", ".mov", ".wmv", ".m4v")
 
-    fun parse(reader: BufferedReader, defaultGroup: String = "Sem grupo"): M3uResult {
+    /** [baseUrl]: endereço da própria lista, para resolver entradas relativas ("canais/1.m3u8"). */
+    fun parse(reader: BufferedReader, defaultGroup: String = "Sem grupo", baseUrl: String? = null): M3uResult {
         val out = ArrayList<Channel>(2048)
         val tvgUrls = LinkedHashSet<String>()
         var title: String? = null
@@ -35,12 +42,17 @@ object M3uParser {
                 line.startsWith("#EXTM3U", ignoreCase = true) -> {
                     attrRegex.findAll(line).forEach { m ->
                         if (m.groupValues[1].lowercase() in setOf("url-tvg", "x-tvg-url", "tvg-url", "url-epg", "epg-url", "x-epg-url")) {
-                            m.groupValues[2].split(',', ' ', ';', '|').map { it.trim() }
+                            m.attrValue().split(',', ' ', ';', '|').map { it.trim() }
                                 .filter { it.startsWith("http", true) }.forEach { tvgUrls += it }
                         }
                     }
                 }
                 line.startsWith("#EXTINF", ignoreCase = true) -> {
+                    if (title != null) {
+                        // o #EXTINF anterior ficou sem URL: grupo e cabeçalhos dele não passam para este
+                        headers.clear()
+                        extGroup = null
+                    }
                     val (t, a) = parseExtInf(line)
                     title = t
                     attrs = a
@@ -65,8 +77,9 @@ object M3uParser {
                 }
                 line.startsWith("#") -> Unit
                 else -> {
-                    val (url, urlHeaders) = splitUrl(line)
-                    if (url.isNotEmpty() && looksLikeUrl(url)) {
+                    val (rawUrl, urlHeaders) = splitUrl(line)
+                    val url = if (rawUrl.isNotEmpty() && !looksLikeUrl(rawUrl) && relativeRe.matches(rawUrl)) resolve(baseUrl, rawUrl) else rawUrl
+                    if (url.isNotEmpty() && (looksLikeUrl(url) || relativeRe.matches(url))) {
                         headers.putAll(urlHeaders)
                         val name = title?.takeIf { it.isNotBlank() }
                             ?: attrs["tvg-name"]?.takeIf { it.isNotBlank() }
@@ -122,33 +135,46 @@ object M3uParser {
         val n = " " + com.iptv.player4k.util.Text.normalize(name) + " "
         val seriesGroup = seriesWords.any { it in g }
         val path = u.substringBefore('?').substringBefore('|').substringBefore('#')
+        val movieGroup = movieWords.any { it in g }
+        val hasYear = LibraryBuilder.splitYear(name).second != null
         if (vodExt.any { path.endsWith(it) }) {
-            return if (LibraryBuilder.hasStrongEpisodeMarker(name) || LibraryBuilder.hasEpisodeWord(name) ||
-                (seriesGroup && movieWords.none { it in g })
+            // "John Wick: Capítulo 4 (2023)" num grupo de filmes continua filme;
+            // "Episódio 3" solto só vira série fora de grupo de filmes e sem ano
+            val looseEpisode = LibraryBuilder.hasEpisodeWord(name) && !movieGroup && !hasYear
+            return if (LibraryBuilder.hasStrongEpisodeMarker(name) || looseEpisode ||
+                (seriesGroup && !movieGroup)
             ) ContentKind.SERIES else ContentKind.MOVIE
         }
         // a partir daqui é transmissão (.ts / .m3u8 / sem extensão)
-        if (liveWords.any { it in g || it in n }) return ContentKind.LIVE
+        if (liveRe.containsMatchIn(g)) return ContentKind.LIVE
+        // ano num grupo de filmes vence palavras de canal no nome ("Live by Night (2016)")
+        if (movieGroup && hasYear && !LibraryBuilder.hasStrongEpisodeMarker(name)) return ContentKind.MOVIE
+        if (liveRe.containsMatchIn(n)) return ContentKind.LIVE
         if (LibraryBuilder.hasStrongEpisodeMarker(name)) return ContentKind.SERIES
         if (seriesGroup && LibraryBuilder.hasEpisodeWord(name)) return ContentKind.SERIES
-        if (movieWords.any { it in g } && LibraryBuilder.splitYear(name).second != null) return ContentKind.MOVIE
         return ContentKind.LIVE
     }
 
     /** Separa os atributos e o título do #EXTINF, respeitando vírgulas entre aspas. */
     internal fun parseExtInf(line: String): Pair<String, Map<String, String>> {
         val body = line.substring(line.indexOf(':') + 1)
-        var inQuotes = false
+        // aspas duplas valem em qualquer lugar; aspas simples só abrem logo depois de "="
+        // (um apóstrofo solto, como em D'Angelo, não "engole" a vírgula do título)
+        var quote = 0.toChar()
         var comma = -1
+        var prev = ' '
         for (i in body.indices) {
             val c = body[i]
-            if (c == '"') inQuotes = !inQuotes
-            else if (c == ',' && !inQuotes) { comma = i; break }
+            if (quote != 0.toChar()) { if (c == quote) quote = 0.toChar() }
+            else if (c == '"') quote = c
+            else if (c == '\'' && prev == '=') quote = c
+            else if (c == ',') { comma = i; break }
+            if (c != ' ') prev = c
         }
         val meta = if (comma >= 0) body.substring(0, comma) else body
         val title = if (comma >= 0) body.substring(comma + 1).trim() else ""
         val attrs = HashMap<String, String>()
-        attrRegex.findAll(meta).forEach { attrs[it.groupValues[1].lowercase()] = it.groupValues[2] }
+        attrRegex.findAll(meta).forEach { attrs[it.groupValues[1].lowercase()] = it.attrValue() }
         return title to attrs
     }
 
@@ -179,6 +205,12 @@ object M3uParser {
     private fun looksLikeUrl(s: String): Boolean {
         val i = s.indexOf("://")
         return i in 2..12 || s.startsWith("/")
+    }
+
+    /** Resolve uma entrada relativa pela URL da lista; sem base, fica como veio. */
+    private fun resolve(base: String?, rel: String): String {
+        if (base.isNullOrBlank() || !base.startsWith("http", true)) return rel
+        return runCatching { java.net.URI(base.substringBefore('|')).resolve(rel.replace(" ", "%20")).toString() }.getOrDefault(rel)
     }
 
     private fun nameFromUrl(url: String): String =
