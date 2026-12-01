@@ -314,6 +314,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val channels = live
+        // canais ainda carregando/filtrando: fica em "carregando" (antes dizia "nenhum evento" por ~20 s)
+        if (channels.isEmpty() && (state.value.loading || state.value.totalCount > 0)) return
         val cached = sportsIndex
         sportsJob?.cancel()
         sportsJob = viewModelScope.launch {

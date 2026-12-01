@@ -225,7 +225,11 @@ object VodRows {
         if (episodes.isEmpty()) return
         val list = episodes.map { e ->
             Channel(
-                name = ctx.getString(R.string.ep_label, e.season, e.number, e.title).let { "${s.name} · $it" },
+                // título do episódio sem repetir o nome da série ("Dark · T1:E2 · Dark S01E02" -> "Dark · T1:E2")
+                name = episodeTitle(s.name, e.title).let { t ->
+                    if (t.isEmpty()) "${s.name} · T${e.season}:E${e.number}"
+                    else ctx.getString(R.string.ep_label, e.season, e.number, t).let { "${s.name} · $it" }
+                },
                 url = e.url, logo = e.image ?: s.poster, group = s.name,
                 headers = e.headers, kind = ContentKind.SERIES, refId = s.id, description = e.plot ?: s.plot, age = s.age,
             )
@@ -234,5 +238,13 @@ object VodRows {
         ctx.startActivity(
             Intent(ctx, PlayerActivity::class.java).putExtra(PlayerActivity.EXTRA_INDEX, index.coerceIn(0, list.lastIndex))
         )
+    }
+
+    /** Tira do título do episódio o nome da série e marcas S01E02/T1:E2 já mostradas no rótulo. */
+    internal fun episodeTitle(series: String, title: String?): String {
+        var t = title?.trim().orEmpty()
+        if (t.startsWith(series, ignoreCase = true)) t = t.substring(series.length)
+        t = t.replace(Regex("""(?i)\b[ST]\d{1,2}\s*[._\-x:]?\s*E[P]?\d{1,4}\b"""), " ")
+        return t.trim(' ', '-', '·', ':', '|', '.', '_').trim()
     }
 }

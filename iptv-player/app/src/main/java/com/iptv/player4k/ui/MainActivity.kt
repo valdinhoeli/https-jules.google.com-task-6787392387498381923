@@ -257,6 +257,9 @@ class MainActivity : AppCompatActivity() {
             b.root.postDelayed(this, 30_000)
         }
     }
+    /** último erro de lista já avisado na tela inicial (avisa uma vez) */
+    private var lastHomeError: String? = null
+
     /** Desbloqueio de 30 min terminou: refiltra listas e menu. */
     private val relock = Runnable {
         if (!ParentalSession.isUnlocked) {
@@ -557,7 +560,13 @@ class MainActivity : AppCompatActivity() {
                 .forEach { it.setText(R.string.home_add_list) }
             return
         }
-        h.tvCountLive.text = if (s.loading && s.totalCount == 0) getString(R.string.home_loading)
+        // lista com erro: a tela inicial avisa (antes só mostrava zeros)
+        if (s.error != null && !s.loading && s.totalCount == 0 && lastHomeError != s.error) {
+            lastHomeError = s.error
+            Toast.makeText(this, getString(R.string.list_load_failed) + ": " + s.error, Toast.LENGTH_LONG).show()
+        }
+        h.tvCountLive.text = if (s.error != null && !s.loading && s.totalCount == 0) getString(R.string.home_list_error)
+        else if (s.loading && s.totalCount == 0) getString(R.string.home_loading)
         else resources.getQuantityString(R.plurals.channel_count, s.totalCount, s.totalCount)
         // contagens e novidades vêm prontas do ViewModel (calculadas em segundo plano)
         val movies = hs.movies
@@ -767,8 +776,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Mostra a tela inicial ou uma seção (Ao vivo + Guia, Filmes, Séries). */
+    /** quando a seção mudou: o 2º toque de um toque duplo não cai na tela que acabou de abrir */
+    private var sectionSwitchedAt = 0L
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN &&
+            android.os.SystemClock.uptimeMillis() - sectionSwitchedAt < 450
+        ) return true
+        return super.dispatchTouchEvent(ev)
+    }
+
     private fun showSection(sec: Int) {
         val previous = vm.section
+        if (previous != sec) sectionSwitchedAt = android.os.SystemClock.uptimeMillis()
         vm.section = sec
         val home = sec == SECTION_HOME
         b.home.homeRoot.isVisible = home
@@ -939,6 +959,7 @@ class MainActivity : AppCompatActivity() {
                 e.tvEmptyText.setText(R.string.empty_text)
                 e.btnEmptyAction.isVisible = true
                 e.btnEmptyAction.setText(R.string.action_add)
+                e.btnEmptyAction.setIconResource(R.drawable.ic_add)
                 b.container.isVisible = false
             }
             s.loading && s.allCount == 0 -> {
@@ -950,10 +971,14 @@ class MainActivity : AppCompatActivity() {
             }
             s.error != null && s.allCount == 0 -> {
                 e.emptyView.isVisible = true
-                e.tvEmptyTitle.setText(R.string.empty_no_channels)
+                // lista vazia × falha de conexão/servidor: títulos diferentes
+                e.tvEmptyTitle.setText(
+                    if (s.error == getString(R.string.err_no_channels)) R.string.empty_no_channels else R.string.list_load_failed
+                )
                 e.tvEmptyText.text = s.error
                 e.btnEmptyAction.isVisible = true
                 e.btnEmptyAction.setText(R.string.retry)
+                e.btnEmptyAction.setIconResource(R.drawable.ic_refresh)
                 b.container.isVisible = false
             }
             else -> {
@@ -985,6 +1010,13 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPrepareOptionsMenu(menu: Menu): Boolean {
         val has = vm.state.value.playlist != null
+        (menu.findItem(R.id.action_search)?.actionView as? SearchView)?.queryHint = getString(
+            when (vm.section) {
+                SECTION_MOVIES -> R.string.search_movie
+                SECTION_SERIES -> R.string.search_series
+                else -> R.string.action_search
+            }
+        )
         listOf(R.id.action_search, R.id.action_refresh, R.id.action_edit, R.id.action_delete, R.id.action_multiview)
             .forEach { menu.findItem(it)?.isVisible = has }
         // KIDS: sem busca (a tela já mostra todo o conteúdo infantil)

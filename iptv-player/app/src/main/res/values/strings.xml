@@ -25,6 +25,10 @@
     <string name="empty_title">Nenhuma lista IPTV</string>
     <string name="empty_text">Adicione uma lista M3U/M3U8 por link, login Xtream Codes ou arquivo do aparelho.</string>
     <string name="empty_no_channels">Nenhum canal encontrado</string>
+    <string name="list_load_failed">Não foi possível carregar a lista</string>
+    <string name="home_list_error">Lista com erro · toque para ver</string>
+    <string name="search_movie">Buscar filme</string>
+    <string name="search_series">Buscar série</string>
     <string name="retry">Tentar novamente</string>
 
     <string name="dlg_add_title">Adicionar lista IPTV</string>
@@ -275,6 +279,9 @@
     <string name="home_add_list">Adicione uma lista</string>
     <string name="home_loading">Carregando…</string>
     <string name="pin_locked">Muitas tentativas erradas. Tente de novo em %1$d s</string>
+    <string name="pin_empty">Digite o PIN</string>
+    <string name="profile_pin_empty">Digite a senha do perfil</string>
+    <string name="profile_pin_wrong">Senha incorreta</string>
     <string name="pin_locked_min">Muitas tentativas erradas. Tente de novo em %1$d min</string>
     <string name="home_kids">KIDS</string>
     <string name="home_sports_tab">ESPORTES</string>

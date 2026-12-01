@@ -78,6 +78,8 @@ class EpgGridView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     private val colCellFocus = c(R.color.epg_cell_focus)
     private val colTextDark = c(R.color.epg_text_dark)
     private val dateFmt = java.text.SimpleDateFormat("EEE, d 'de' MMM  HH:mm", java.util.Locale("pt", "BR"))
+    private val shortDateFmt = java.text.SimpleDateFormat("d/MM  HH:mm", java.util.Locale("pt", "BR"))
+    private val timeFmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale("pt", "BR"))
 
     /** canal tocando na pré-visualização (marcado com ▶) */
     var playingUrl: String? = null
@@ -331,7 +333,12 @@ class EpgGridView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         fill.color = bg
         canvas.drawRect(0f, 0f, chanW, headerH, fill)
         headerPaint.color = colNow
-        val day = TextUtils.ellipsize(dateFmt.format(java.util.Date()), headerPaint, chanW - 16 * dp, TextUtils.TruncateAt.END)
+        // coluna estreita (celular): usa um formato mais curto em vez de cortar com "…"
+        val avail = chanW - 16 * dp
+        val now = java.util.Date()
+        val day = sequenceOf(dateFmt, shortDateFmt, timeFmt).map { it.format(now) }
+            .firstOrNull { headerPaint.measureText(it) <= avail }
+            ?: TextUtils.ellipsize(timeFmt.format(now), headerPaint, avail, TextUtils.TruncateAt.END)
         canvas.drawText(day, 0, day.length, 10 * dp, headerH - 12 * dp, headerPaint)
         fill.color = colNow
         canvas.drawRect(0f, headerH - 1 * dp, width.toFloat(), headerH, fill.apply { alpha = 90 })

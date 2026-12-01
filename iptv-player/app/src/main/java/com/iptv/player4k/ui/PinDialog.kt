@@ -42,12 +42,14 @@ object PinDialog {
         val store = PlaylistStore(activity)
         if (!store.profileLocked(profile.id)) { onOk(); return }
         ask(activity, activity.getString(R.string.profile_pin_title, profile.name), activity.getString(R.string.profile_pin_ask),
-            { store.checkProfilePin(profile.id, it) }, { store.profilePinLockRemainingMs(profile.id) }, onCancel, onOk)
+            { store.checkProfilePin(profile.id, it) }, { store.profilePinLockRemainingMs(profile.id) }, onCancel, onOk,
+            wrongMsg = R.string.profile_pin_wrong, emptyMsg = R.string.profile_pin_empty)
     }
 
     private fun ask(
         activity: Activity, title: String, message: String,
         verify: (String) -> Boolean, remaining: () -> Long, onCancel: (() -> Unit)?, onOk: () -> Unit,
+        wrongMsg: Int = R.string.pin_wrong, emptyMsg: Int = R.string.pin_empty,
     ) {
         val db = DialogPinBinding.inflate(activity.layoutInflater)
         com.iptv.player4k.security.SecureField.protect(db.etPin)
@@ -62,6 +64,8 @@ object PinDialog {
         dialog.setOnDismissListener { if (!passed) onCancel?.invoke() }
         fun check() {
             val pin = db.etPin.text?.toString().orEmpty()
+            // campo vazio não é tentativa errada (não conta para o bloqueio)
+            if (pin.isEmpty()) { db.tilPin.error = activity.getString(emptyMsg); return }
             if (verify(pin)) {
                 passed = true
                 dialog.dismiss()
@@ -69,7 +73,7 @@ object PinDialog {
             } else {
                 val wait = remaining()
                 db.tilPin.error = if (wait > 0) lockText(activity, wait)
-                else activity.getString(R.string.pin_wrong)
+                else activity.getString(wrongMsg)
                 db.etPin.setText("")
             }
         }

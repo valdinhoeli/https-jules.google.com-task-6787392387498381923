@@ -94,6 +94,12 @@ class ProfilesActivity : AppCompatActivity() {
 
     private val startup get() = intent.getBooleanExtra(EXTRA_STARTUP, false)
 
+    /** Girar a tela não recria a tela (o diálogo aberto e o que foi digitado continuam): só refaz a grade. */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        render()
+    }
+
     private fun render() {
         title.setText(if (managing) R.string.profiles_manage_title else R.string.profiles_title)
         manageBtn.setText(if (managing) R.string.profiles_done else R.string.profiles_manage)
@@ -250,11 +256,17 @@ class ProfilesActivity : AppCompatActivity() {
     /** Criar (p == null) ou editar um perfil. */
     private fun edit(p: Profile?) {
         val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(8), dp(24), dp(8)) }
-        val til = TextInputLayout(this).apply { hint = getString(R.string.profile_name) }
+        // contador "7/20" mostra o limite (antes cortava calado) e o erro some ao digitar
+        val til = TextInputLayout(this).apply { hint = getString(R.string.profile_name); isCounterEnabled = true; counterMaxLength = 20 }
         val et = TextInputEditText(til.context).apply {
             setText(p?.name.orEmpty())
             setSingleLine()
             filters = arrayOf(InputFilter.LengthFilter(20))
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun afterTextChanged(s: android.text.Editable?) { if (!s.isNullOrBlank()) til.error = null }
+            })
         }
         til.addView(et)
         v.addView(til)

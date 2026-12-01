@@ -14,7 +14,10 @@ class Profile(
     val color: Int,
     val kids: Boolean,
 ) {
-    val initial: String get() = name.trim().firstOrNull()?.uppercase() ?: "?"
+    /** Primeira "letra" do nome — inteira mesmo quando é emoji (par substituto). */
+    val initial: String get() = name.trim().let { n ->
+        if (n.isEmpty()) "?" else n.substring(0, Character.charCount(n.codePointAt(0))).uppercase()
+    }
 
     fun toJson(): JSONObject = JSONObject().put("id", id).put("n", name).put("c", color).put("k", kids)
 
