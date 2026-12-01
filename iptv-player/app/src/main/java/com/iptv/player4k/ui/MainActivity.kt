@@ -775,6 +775,8 @@ class MainActivity : AppCompatActivity() {
     // ---------------- Perfis ----------------
 
     private val kidsProfile get() = vm.store.currentProfile.kids
+    /** perfil para o qual o aviso "nada liberado" já foi mostrado */
+    private var emptyAccessWarned: String? = null
     private var profileKey: String? = null
     /** Esperando a escolha do perfil na abertura: não abre o último canal antes disso. */
     private var waitingProfile = false
@@ -827,6 +829,15 @@ class MainActivity : AppCompatActivity() {
             waitingProfile = false
             maybeStartLastChannel(vm.state.value)
         }
+        // perfil adicionado sem nada liberado ainda: explica por que está vazio (uma vez por perfil)
+        val plId = vm.state.value.playlist?.id ?: vm.store.selected()?.id
+        if (plId != null && vm.store.currentAccess(plId)?.isEmpty == true && emptyAccessWarned != p.id) {
+            emptyAccessWarned = p.id
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setMessage(R.string.profile_empty_access)
+                .setPositiveButton(R.string.ok, null)
+                .showTracked()
+        } else if (vm.store.currentAccess(plId.orEmpty())?.isEmpty != true) emptyAccessWarned = null
     }
 
     private fun maybeStartLastChannel(s: UiState) {

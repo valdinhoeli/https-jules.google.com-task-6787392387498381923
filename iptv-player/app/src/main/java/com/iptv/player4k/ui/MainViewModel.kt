@@ -135,6 +135,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var liveAll: List<Channel> = emptyList()
     /** canais ao vivo visíveis com as regras do controle dos pais */
     private var live: List<Channel> = emptyList()
+    /** catálogo completo (sem o filtro do perfil); as telas recebem só o que o perfil pode ver */
+    private var rawLibrary: Library = Library.EMPTY
+    /** o catálogo desta lista já chegou (até lá, Filmes/Séries continuam em "carregando") */
+    private var rawLoaded = false
     private var byUrl: Map<String, Channel> = emptyMap()
     private var loadJob: Job? = null
     private var filterJob: Job? = null
@@ -186,6 +190,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun clearData() {
         all = emptyList(); liveAll = emptyList(); live = emptyList(); byUrl = emptyMap(); loadedId = null
+        rawLibrary = Library.EMPTY; rawLoaded = false; Session.rawLibrary = Library.EMPTY; Session.allLive = emptyList()
         libJob?.cancel(); epgJob?.cancel()
         _library.value = LibraryState()
         _epg.value = EpgState()
@@ -285,8 +290,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun publishLibrary(lib: Library) {
-        Session.library = lib
-        _library.value = LibraryState(loading = false, library = lib)
+        // o catálogo completo fica guardado; applyParental publica a versão do perfil em uso
+        // (nada da lista completa aparece, nem por um instante, num perfil restrito)
+        rawLibrary = lib
+        rawLoaded = true
+        Session.rawLibrary = lib
         applyParental()
     }
 
@@ -399,19 +407,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private suspend fun applyParental() {
         val r = rules()
-        // perfil KIDS: só canais infantis (também no painel de canais do player e na multi-tela)
-        val kidsOnly = store.currentProfile.kids
+        // perfis adicionados (inclusive KIDS): só o conteúdo que o responsável liberou; o Principal vê tudo.
+        // Vale para tudo o que vem daqui: listas, guia, busca, temas, novidades, painel do player, multi-tela.
+        val access = state.value.playlist?.id?.let { store.currentAccess(it) }
         val src = liveAll
         val everything = all
-        val lib = _library.value.library
+        val raw = rawLibrary
+        Session.allLive = src
         val (filtered, index, groups) = withContext(Dispatchers.Default) {
-            val f = src.filter { !r.isBlocked(it.age, it.group, it.name) && (!kidsOnly || com.iptv.player4k.data.Kids.isKidsChannel(it)) }
+            val f = src.filter { !r.isBlocked(it.age, it.group, it.name) && (access == null || access.allowsChannel(it)) }
             val g = LinkedHashSet<String>().apply {
                 src.forEach { add(it.group) }
                 everything.forEach { if (it.kind != ContentKind.LIVE) add(it.group) }
-                addAll(lib.movieCategories); addAll(lib.seriesCategories)
+                addAll(raw.movieCategories); addAll(raw.seriesCategories)
             }.toList()
             Triple(f, f.associateBy { it.url }, g)
+        }
+        if (rawLoaded) {
+            val visibleLib = if (access == null) raw else withContext(Dispatchers.Default) { access.filterLibrary(raw) }
+            Session.library = visibleLib
+            if (_library.value.library !== visibleLib || _library.value.loading) {
+                _library.value = LibraryState(loading = false, library = visibleLib)
+            }
         }
         live = filtered
         byUrl = index
@@ -432,9 +449,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 t.movies.filter { !r.isBlocked(it.age, it.category, it.name) },
                 t.series.filter { !r.isBlocked(it.age, it.category, it.name) },
             )
+            // perfil KIDS: a seção KIDS mostra tudo o que o responsável liberou (canais, filmes e
+            // séries escolhidos), não a detecção automática — "Desenho 24h" liberado aparece mesmo se o
+            // nome não parecer infantil. As regras do KIDS (até 10 anos, sem adulto) continuam valendo.
+            val kidsProfile = store.currentProfile.kids
             val (k, sp, nv) = withContext(Dispatchers.Default) {
                 Triple(
-                    allowed(com.iptv.player4k.data.Kids.extract(channels, lib)),
+                    allowed(
+                        if (kidsProfile) com.iptv.player4k.data.ThemeContent(channels, lib.movies, lib.series)
+                        else com.iptv.player4k.data.Kids.extract(channels, lib)
+                    ),
                     allowed(com.iptv.player4k.data.Sports.extract(channels, lib)),
                     allowed(com.iptv.player4k.data.Novelas.extract(channels, lib)),
                 )
@@ -473,7 +497,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun onScreenResumed() {
         val pid = state.value.playlist?.id.orEmpty()
         val key = listOf(store.currentProfileId, store.currentProfile.kids, store.hasPin, ParentalSession.isUnlocked,
-            store.maxAge, store.autoLockAdult, store.lockedGroups(pid).hashCode())
+            store.maxAge, store.autoLockAdult, store.lockedGroups(pid).hashCode(), store.currentAccess(pid)?.signature())
             .joinToString("|")
         if (key != lastRulesKey) {
             val first = lastRulesKey == null

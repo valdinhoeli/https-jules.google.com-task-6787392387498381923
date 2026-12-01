@@ -21,8 +21,8 @@ android {
         applicationId = "com.iptv.player4k"
         minSdk = 21
         targetSdk = 35
-        versionCode = 31
-        versionName = "1.14.1"
+        versionCode = 32
+        versionName = "1.15.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -96,5 +96,9 @@ dependencies {
     implementation("androidx.fragment:fragment-ktx:1.8.5")
 
     testImplementation("junit:junit:4.13.2")
+
+    // org.json de verdade nos testes JVM (no aparelho vem do Android)
+
+    testImplementation("org.json:json:20231013")
     testImplementation("net.sf.kxml:kxml2:2.3.0")
 }

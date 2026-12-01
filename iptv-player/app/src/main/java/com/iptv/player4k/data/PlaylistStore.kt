@@ -102,10 +102,17 @@ class PlaylistStore(context: Context) {
     // ---- Perfis ----
     /** Todos os perfis; o principal sempre existe e vem primeiro. */
     fun profiles(): List<Profile> {
+        // a lista é decifrada uma vez e reaproveitada enquanto o dado salvo não muda
+        // (o perfil atual é consultado várias vezes por tela; decifrar toda vez pesava em TV Box)
+        val raw = runCatching { prefs.getString(K_PROFILES, null) }.getOrNull()
+        profilesMemo?.let { (r, list) -> if (r == raw) return list }
         val saved = Profile.listFromJson(getSecure(K_PROFILES))
         val main = saved.firstOrNull { it.id == Profile.MAIN_ID }
             ?: Profile(Profile.MAIN_ID, "Principal", Profile.COLORS[0], false)
-        return listOf(main) + saved.filter { it.id != Profile.MAIN_ID }
+        val list = listOf(main) + saved.filter { it.id != Profile.MAIN_ID }
+        // dado ilegível não entra no cache (o próximo acesso tenta decifrar de novo)
+        if (raw == null || saved.isNotEmpty()) profilesMemo = raw to list
+        return list
     }
 
     fun saveProfile(p: Profile) {
@@ -411,6 +418,29 @@ class PlaylistStore(context: Context) {
 
     fun lockedGroups(playlistId: String): Set<String> = lockedGroupsOf(currentProfileId, playlistId)
 
+    // ---- Conteúdo liberado por perfil (perfis adicionados; o Principal vê tudo) ----
+    /** O que o perfil pode assistir nesta lista (vazio se o responsável ainda não escolheu). */
+    fun accessOf(profileId: String, playlistId: String): ProfileAccess {
+        val key = "pacc_$playlistId~$profileId"
+        val raw = runCatching { prefs.getString(key, null) }.getOrNull() ?: return ProfileAccess.EMPTY
+        // consultado a cada troca de canal no player: decifra só quando o dado salvo muda
+        accessMemo[key]?.let { (r, a) -> if (r == raw) return a }
+        val a = ProfileAccess.fromJson(getSecure(key))
+        accessMemo[key] = raw to a
+        return a
+    }
+
+    fun setAccessOf(profileId: String, playlistId: String, access: ProfileAccess) {
+        if (profileId == Profile.MAIN_ID) return
+        putSecure("pacc_$playlistId~$profileId", access.toJson())
+    }
+
+    /** Restrição do perfil em uso; null = perfil Principal (sem restrição de conteúdo). */
+    fun currentAccess(playlistId: String): ProfileAccess? {
+        val id = currentProfileId
+        return if (id == Profile.MAIN_ID) null else accessOf(id, playlistId)
+    }
+
     fun setLockedGroups(playlistId: String, groups: Set<String>) = setLockedGroupsOf(currentProfileId, playlistId, groups)
 
     // ---- Multi-tela ----
@@ -432,6 +462,9 @@ class PlaylistStore(context: Context) {
         const val PIN_FREE_TRIES = 5
         /** PIN de recuperação (esqueci o PIN): só remove/troca o PIN dos pais. */
         const val RECOVERY_PIN = "8888"
+        /** perfis já decifrados, junto do texto cifrado de onde vieram */
+        @Volatile private var profilesMemo: Pair<String?, List<Profile>>? = null
+        private val accessMemo = java.util.concurrent.ConcurrentHashMap<String, Pair<String, ProfileAccess>>()
         /** Cópia simples (não cifrada) de "o perfil em uso é KIDS", para falhar no lado seguro. */
         private const val K_CUR_KIDS = "profile_cur_kids"
         private const val K_PLAYLISTS = "playlists"

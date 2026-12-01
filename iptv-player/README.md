@@ -35,7 +35,7 @@ em **SD, HD, Full HD e 4K** (incluindo HDR10/HLG/Dolby Vision quando o aparelho 
 
 ## Instalar
 
-1. Baixe o APK `Eli-Player-4K-v1.14.1.apk` (pasta `release/`). Ele atualiza por cima das versões
+1. Baixe o APK `Eli-Player-4K-v1.15.0.apk` (pasta `release/`). Ele atualiza por cima das versões
    anteriores (IPTV Player 4K): o pacote e a assinatura são os mesmos, listas e ajustes são mantidos.
 2. No Android, permita "Instalar apps desconhecidos" para o navegador/gerenciador de arquivos.
 3. Abra o APK e instale. Na Android TV / TV Box, copie o APK via pendrive ou use
@@ -52,6 +52,19 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - Várias listas salvas, atualização manual, User-Agent configurável por lista
 - Parser tolerante: `tvg-logo`, `group-title`, `#EXTGRP`, `#EXTVLCOPT` (user-agent/referrer),
   `#EXTHTTP` e cabeçalhos estilo Kodi (`url|User-Agent=…`)
+
+**1.15.0 — o responsável escolhe o que cada perfil assiste**
+- Perfil **Principal** continua com tudo (todos os menus e todo o conteúdo)
+- **Perfis adicionados** (inclusive KIDS) mostram só o que o responsável liberar em
+  Perfis → Gerenciar perfis → editar → **Conteúdo liberado**: pastas inteiras de canais ou canais soltos,
+  pastas inteiras de filmes/séries ou títulos soltos (com busca e botão "Sugerir infantis")
+- Perfil novo nasce vazio; os perfis que já existiam também ficaram vazios até o responsável escolher
+- Senhas, PIN dos pais, faixa etária, bloqueio de adultos e grupos bloqueados continuam valendo por cima
+- O player confere de novo na hora de tocar (canal, filme e episódio) — nada fora da lista abre
+- KIDS mantém a tela simples, agora com o conteúdo escolhido (não só o detectado automaticamente)
+- TV: edição de perfil sem o teclado "prender" o controle; tela de conteúdo toda navegável pelo controle
+- Perfis/conteúdo liberado decifrados uma vez (mais leve em TV Box)
+- 137 testes automáticos (8 novos), lint sem erros
 
 **1.14.1 — novidades estáveis em qualquer celular**
 - Capas de "Novos filmes/Novas séries" não somem nem piscam mais em celular de tela menor (antes eram

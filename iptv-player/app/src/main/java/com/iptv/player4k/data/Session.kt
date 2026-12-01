@@ -11,6 +11,10 @@ object Session {
     @Volatile var creds: XtreamCreds? = null
     /** canais ao vivo visíveis (respeitando o controle dos pais) */
     @Volatile var live: List<Channel> = emptyList()
+    /** todos os canais ao vivo da lista, sem filtro de perfil (tela "o que o perfil pode assistir") */
+    @Volatile var allLive: List<Channel> = emptyList()
+    /** catálogo completo, sem filtro de perfil */
+    @Volatile var rawLibrary: Library = Library.EMPTY
     /** todos os grupos/categorias da lista (para a tela de bloqueio) */
     @Volatile var allGroups: List<String> = emptyList()
     /** "Quem está assistindo?" já foi mostrado nesta abertura do app */

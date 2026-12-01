@@ -187,8 +187,23 @@ class PlayerActivity : AppCompatActivity() {
      */
     private fun liveBlocked(ch: Channel): Boolean {
         if (ch.kind != ContentKind.LIVE || gateKey(ch) in approved) return false
-        if (store.currentProfile.kids && !com.iptv.player4k.data.Kids.isKidsChannel(ch)) return true
+        // perfil adicionado (inclusive KIDS): só canais que o responsável liberou
+        if (notAllowedForProfile(ch)) return true
         return parentalRules().isBlocked(ch.age, ch.group, ch.name)
+    }
+
+    /**
+     * Conteúdo fora do que o responsável liberou para o perfil em uso (o Principal vê tudo).
+     * Filme/série são conferidos no catálogo completo pela pasta ou pelo próprio título.
+     */
+    private fun notAllowedForProfile(ch: Channel): Boolean {
+        val access = store.currentAccess(PlaybackQueue.playlist?.id.orEmpty()) ?: return false
+        val raw = Session.rawLibrary
+        return when (ch.kind) {
+            ContentKind.LIVE -> !access.allowsChannel(ch)
+            ContentKind.MOVIE -> raw.movie(ch.refId)?.let { !access.allowsMovie(it) } ?: true
+            ContentKind.SERIES -> raw.series(ch.refId)?.let { !access.allowsSeries(it) } ?: true
+        }
     }
 
     /**
@@ -458,6 +473,11 @@ class PlayerActivity : AppCompatActivity() {
         if (ch.kind != ContentKind.LIVE) {
             p.stop()
             p.clearMediaItems()
+            if (notAllowedForProfile(ch)) {
+                android.widget.Toast.makeText(this, R.string.content_not_allowed, android.widget.Toast.LENGTH_LONG).show()
+                finish()
+                return
+            }
             ageGate(ch) {
                 startMedia(ch)
                 resumeSaved(ch)

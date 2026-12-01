@@ -114,6 +114,23 @@ class ProfilesActivity : AppCompatActivity() {
         return dp(fit.coerceIn(56, maxDp))
     }
 
+    /** atualiza o botão "Conteúdo liberado" do diálogo de edição aberto */
+    private var refreshAccess: (() -> Unit)? = null
+
+    override fun onResume() {
+        super.onResume()
+        refreshAccess?.invoke()
+    }
+
+    private fun accessLabel(profileId: String): String {
+        val plId = (com.iptv.player4k.data.Session.playlist ?: store.selected())?.id.orEmpty()
+        val a = store.accessOf(profileId, plId)
+        val folders = a.liveGroups.size + a.movieCategories.size + a.seriesCategories.size
+        val items = a.liveChannels.size + a.movies.size + a.series.size
+        return getString(R.string.access_button,
+            if (a.isEmpty) getString(R.string.access_button_empty) else getString(R.string.access_button_some, folders, items))
+    }
+
     private fun render() {
         title.setText(if (managing) R.string.profiles_manage_title else R.string.profiles_title)
         manageBtn.setText(if (managing) R.string.profiles_done else R.string.profiles_manage)
@@ -408,6 +425,34 @@ class ProfilesActivity : AppCompatActivity() {
                 .setNegativeButton(R.string.cancel, null)
                 .showTracked()
         })
+        // ---- Conteúdo liberado (perfis adicionados começam vazios; o Principal vê tudo) ----
+        v.addView(TextView(this).apply {
+            setText(R.string.access_section)
+            setTextColor(col(R.color.accent))
+            textSize = 13f
+            letterSpacing = 0.08f
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(22), 0, dp(2))
+        })
+        when {
+            p?.id == Profile.MAIN_ID -> v.addView(TextView(this).apply {
+                setText(R.string.access_main_all)
+                setTextColor(col(R.color.text_secondary))
+                textSize = 12f
+            })
+            p == null -> v.addView(TextView(this).apply {
+                setText(R.string.access_new_info)
+                setTextColor(col(R.color.text_secondary))
+                textSize = 12f
+            })
+            else -> {
+                val btn = rowButton(accessLabel(p.id)) { startActivity(ProfileAccessActivity.intent(this, p.id)) }
+                v.addView(btn)
+                // ao voltar da tela de conteúdo, o botão mostra o que ficou liberado
+                refreshAccess = { btn.text = accessLabel(p.id) }
+            }
+        }
+
         val scroll = ScrollView(this).apply { addView(v) }
         val b = MaterialAlertDialogBuilder(this)
             .setTitle(if (p == null) R.string.profile_add else R.string.profile_edit)
@@ -439,8 +484,22 @@ class ProfilesActivity : AppCompatActivity() {
                 if (id == store.currentProfileId) setResult(RESULT_OK)
                 dialog.dismiss()
                 render()
+                // perfil novo nasce vazio: oferece escolher o conteúdo já
+                if (p == null) {
+                    MaterialAlertDialogBuilder(this)
+                        .setMessage(getString(R.string.access_after_create, name))
+                        .setPositiveButton(R.string.access_choose_now) { _, _ -> startActivity(ProfileAccessActivity.intent(this, id)) }
+                        .setNegativeButton(R.string.access_later, null)
+                        .showTracked()
+                }
             }
-            et.requestFocus()
+            // teclado só ao criar perfil no celular; ao editar (ou na TV) ele abria sozinho no nome e
+            // "comia" as setas do controle: o foco começa no interruptor KIDS, com o teclado fechado
+            if (p == null && !TvSafeArea.isTv(this)) et.requestFocus() else kids.requestFocus()
+        }
+        // (antes de mostrar: depois que a janela recebe o foco o teclado já abriu)
+        if (!(p == null && !TvSafeArea.isTv(this))) {
+            dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         }
         dialog.show()
         com.iptv.player4k.ui.DialogTracker.track(dialog)

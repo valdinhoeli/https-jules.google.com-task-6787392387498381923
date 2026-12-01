@@ -29,7 +29,9 @@ object SecureScreen : Application.ActivityLifecycleCallbacks {
      * um perfil com senha sem pedir a senha: volta para a tela inicial, que pede.
      */
     private fun profileGate(activity: Activity) {
-        if (activity is com.iptv.player4k.ui.MainActivity || activity is com.iptv.player4k.ui.profiles.ProfilesActivity) return
+        if (activity is com.iptv.player4k.ui.MainActivity || activity is com.iptv.player4k.ui.profiles.ProfilesActivity ||
+            // aberta só pela tela de perfis, depois do PIN dos pais
+            activity is com.iptv.player4k.ui.profiles.ProfileAccessActivity) return
         val store = PlaylistStore(activity)
         val cur = store.currentProfileId
         if (store.profileLocked(cur) && com.iptv.player4k.data.Session.unlockedProfileId != cur) {

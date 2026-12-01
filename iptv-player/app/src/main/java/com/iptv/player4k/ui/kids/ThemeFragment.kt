@@ -83,7 +83,13 @@ class ThemeFragment : Fragment(R.layout.fragment_theme) {
         b.rvThemeVod.adapter = vodAdapter
         b.rvThemeVod.itemAnimator = null
         b.tvThemeEmpty.setText(
-            when (theme) { Theme.KIDS -> R.string.kids_empty; Theme.SPORTS -> R.string.sports_empty; Theme.NOVELAS -> R.string.novelas_empty }
+            when {
+                // perfil adicionado: o que aparece é o que o responsável liberou (não a busca automática)
+                vm.store.currentProfileId != com.iptv.player4k.data.Profile.MAIN_ID -> R.string.profile_theme_empty
+                theme == Theme.KIDS -> R.string.kids_empty
+                theme == Theme.SPORTS -> R.string.sports_empty
+                else -> R.string.novelas_empty
+            }
         )
         b.ivThemeEmpty.setImageResource(
             when (theme) { Theme.KIDS -> R.drawable.ic_child; Theme.SPORTS -> R.drawable.ic_sports; Theme.NOVELAS -> R.drawable.ic_series }
