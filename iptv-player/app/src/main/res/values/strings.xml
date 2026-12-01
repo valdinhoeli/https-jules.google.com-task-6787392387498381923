@@ -275,6 +275,7 @@
     <string name="home_add_list">Adicione uma lista</string>
     <string name="home_loading">Carregando…</string>
     <string name="pin_locked">Muitas tentativas erradas. Tente de novo em %1$d s</string>
+    <string name="pin_locked_min">Muitas tentativas erradas. Tente de novo em %1$d min</string>
     <string name="home_kids">KIDS</string>
     <string name="home_sports_tab">ESPORTES</string>
     <string name="home_novelas">NOVELAS</string>
@@ -341,6 +342,7 @@
     <string name="profiles_manage">Gerenciar perfis</string>
     <string name="profiles_done">Concluído</string>
     <string name="profile_add">Adicionar perfil</string>
+    <string name="profile_new_tile">Novo perfil</string>
     <string name="profile_edit">Editar perfil</string>
     <string name="profile_name">Nome</string>
     <string name="profile_name_required">Digite um nome</string>
@@ -413,6 +415,7 @@
     <string name="gate_age">classificação %1$s (o limite deste perfil é %2$s)</string>
     <string name="gate_group">grupo bloqueado: %s</string>
     <string name="gate_adult">conteúdo adulto</string>
+    <string name="err_code">Código do erro: %1$d</string>
     <string name="live_blocked">Este canal está bloqueado pelo controle dos pais neste perfil.</string>
     <string name="gate_pin">Bloqueado pelo controle dos pais: %s. Digite o PIN dos pais para assistir.</string>
     <string name="gate_blocked">Bloqueado pelo controle dos pais: %s.</string>

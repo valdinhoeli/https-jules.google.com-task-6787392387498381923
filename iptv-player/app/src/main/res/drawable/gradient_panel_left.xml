@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- fundo do painel de canais: escuro o bastante para ler lista e guia por cima de qualquer vídeo
+     (antes ficava transparente à direita e o texto do guia sumia sobre imagens claras) -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <gradient android:angle="0" android:startColor="#E60B0E14" android:centerColor="#990B0E14" android:centerX="0.55" android:endColor="#000B0E14" />
+    <gradient android:angle="0" android:startColor="#F00B0E14" android:centerColor="#E00B0E14" android:centerX="0.6" android:endColor="#B30B0E14" />
 </shape>

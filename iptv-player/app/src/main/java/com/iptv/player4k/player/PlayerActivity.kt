@@ -624,6 +624,8 @@ class PlayerActivity : AppCompatActivity() {
         b.playerView.hideController()
         handler.removeCallbacks(hideOsd)
         b.osd.isVisible = false
+        // a caixa de erro não fica por cima do painel (dá para escolher outro canal)
+        b.errorView.isVisible = false
         panel.show(channels, index, withGroups)
     }
 
@@ -764,7 +766,10 @@ class PlayerActivity : AppCompatActivity() {
             else -> R.string.err_play_generic
         }
         b.tvError.setText(msg)
-        b.tvErrorCode.text = httpStatus(error)?.let { "${error.errorCodeName} (HTTP $it)" } ?: error.errorCodeName
+        // código numérico para o suporte (o nome técnico em inglês não ajuda quem lê)
+        b.tvErrorCode.text = getString(R.string.err_code, error.errorCode) + (httpStatus(error)?.let { " · HTTP $it" } ?: "")
+        // com o painel de canais aberto, o erro não cobre a lista (aparece ao fechar o painel ou trocar)
+        if (panel.isShowing) return
         b.playerView.hideController()
         b.errorView.isVisible = true
         b.btnRetry.requestFocus()

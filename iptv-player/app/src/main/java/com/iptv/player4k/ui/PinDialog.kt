@@ -68,7 +68,7 @@ object PinDialog {
                 onOk()
             } else {
                 val wait = remaining()
-                db.tilPin.error = if (wait > 0) activity.getString(R.string.pin_locked, ((wait + 999) / 1000).toInt())
+                db.tilPin.error = if (wait > 0) lockText(activity, wait)
                 else activity.getString(R.string.pin_wrong)
                 db.etPin.setText("")
             }
@@ -136,6 +136,13 @@ object PinDialog {
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
         dialog.show()
         com.iptv.player4k.ui.DialogTracker.track(dialog)
+    }
+
+    /** "Tente de novo em 40 s" / "em 15 min" (900 s não diz nada para quem lê). */
+    fun lockText(ctx: android.content.Context, waitMs: Long): String {
+        val secs = ((waitMs + 999) / 1000).toInt()
+        return if (secs < 90) ctx.getString(R.string.pin_locked, secs)
+        else ctx.getString(R.string.pin_locked_min, (secs + 59) / 60)
     }
 }
 

@@ -208,7 +208,7 @@ class ProfilesActivity : AppCompatActivity() {
     }
 
     private fun addTile(): View = baseTile(
-        "add", getString(R.string.profile_add), avatar(col(R.color.surface_variant), "+", 0, R.drawable.ic_add), null,
+        "add", getString(R.string.profile_new_tile), avatar(col(R.color.surface_variant), "+", 0, R.drawable.ic_add), null,
     ) { withPin { edit(null) } }
 
     private fun toggleManage() {

@@ -323,8 +323,13 @@ class PlaylistStore(context: Context) {
         if (ok) {
             prefs.edit().remove(fk).remove(lk).remove(wk).apply()
         } else {
-            val fails = prefs.getInt(fk, 0) + 1
-            val e = prefs.edit().putInt(fk, fails)
+            // erros antigos "esfriam": 1 h sem errar zera a contagem (não pune um engano isolado dias depois)
+            val lastK = K_PIN_FAILS + "_t" + tag
+            val now = System.currentTimeMillis()
+            val last = prefs.getLong(lastK, 0L)
+            val prev = if (last == 0L || now - last !in 0..3_600_000L) 0 else prefs.getInt(fk, 0)
+            val fails = prev + 1
+            val e = prefs.edit().putInt(fk, fails).putLong(lastK, now)
             if (fails >= PIN_FREE_TRIES) {
                 val wait = (30_000L shl (fails - PIN_FREE_TRIES).coerceAtMost(5)).coerceAtMost(15 * 60_000L)
                 e.putLong(lk, android.os.SystemClock.elapsedRealtime() + wait)
