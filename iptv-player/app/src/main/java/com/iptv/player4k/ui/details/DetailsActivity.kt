@@ -50,7 +50,7 @@ class DetailsActivity : AppCompatActivity() {
         b = ActivityDetailsBinding.inflate(layoutInflater)
         setContentView(b.root)
         // TV: conteúdo e botão voltar dentro da área segura
-        com.iptv.player4k.ui.TvSafeArea.pad(b.detailsBody, left = 28, right = 28, bottom = 27)
+        com.iptv.player4k.ui.TvSafeArea.pad(b.detailsBody, left = 48, right = 48, bottom = 27)
         if (com.iptv.player4k.ui.TvSafeArea.isTv(this)) {
             (b.btnBack.layoutParams as android.view.ViewGroup.MarginLayoutParams).apply {
                 val d = resources.displayMetrics.density
@@ -83,6 +83,17 @@ class DetailsActivity : AppCompatActivity() {
         epAdapter = EpisodeAdapter({ series?.poster }) { i -> playEpisode(i) }
         b.rvEpisodes.layoutManager = com.iptv.player4k.ui.FocusLinearLayoutManager(this)
         b.rvEpisodes.adapter = epAdapter
+        // controle: ▲ do 1º episódio vai para a temporada SELECIONADA (não a mais próxima na tela)
+        b.root.viewTreeObserver.addOnGlobalFocusChangeListener { old, new ->
+            if (old == null || new == null || new.parent !== b.chipSeasons) return@addOnGlobalFocusChangeListener
+            var p: android.view.ViewParent? = old.parent
+            var fromEpisodes = false
+            while (p != null) { if (p === b.rvEpisodes) { fromEpisodes = true; break }; p = p.parent }
+            if (!fromEpisodes) return@addOnGlobalFocusChangeListener
+            val checked = (0 until b.chipSeasons.childCount).map { b.chipSeasons.getChildAt(it) }
+                .firstOrNull { (it as? Chip)?.isChecked == true }
+            if (checked != null && checked !== new) checked.post { checked.requestFocus() }
+        }
 
         b.btnPlay.setOnClickListener { playMain() }
         b.btnTrailer.setOnClickListener {
@@ -249,9 +260,18 @@ class DetailsActivity : AppCompatActivity() {
                 isCheckable = true
                 isChecked = s == initial
                 setOnClickListener { showSeason(s) }
+                // foco bem visível no controle (contorno branco grosso; "marcado" continua preenchido)
+                chipStrokeColor = android.content.res.ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
+                    intArrayOf(android.graphics.Color.WHITE, android.graphics.Color.TRANSPARENT),
+                )
+                chipStrokeWidth = resources.displayMetrics.density * 3
             }
             b.chipSeasons.addView(chip)
         }
+        // controle: ▶ na última temporada não sobe para "Minha lista"; ◀ na primeira fica nela
+        (b.chipSeasons.getChildAt(b.chipSeasons.childCount - 1))?.let { it.nextFocusRightId = it.id }
+        (b.chipSeasons.getChildAt(0))?.let { it.nextFocusLeftId = it.id }
         b.tvNoEpisodes.isVisible = list.isEmpty()
         showSeason(initial)
         bindResume()

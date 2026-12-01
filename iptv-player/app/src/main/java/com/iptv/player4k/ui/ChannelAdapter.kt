@@ -25,6 +25,29 @@ class ChannelAdapter(
     private val onLongClick: (Channel) -> Unit,
 ) : RecyclerView.Adapter<ChannelAdapter.VH>() {
 
+    init {
+        // ids estáveis (endereço do canal): ao redesenhar a lista (favoritar, guia, relógio) o
+        // RecyclerView mantém o foco do controle no mesmo canal
+        setHasStableIds(true)
+    }
+
+    /** ids calculados no submit: canal repetido na lista (comum) ganha id próprio por ocorrência */
+    private var ids = LongArray(0)
+
+    override fun getItemId(position: Int): Long = ids.getOrElse(position) { position.toLong() }
+
+    private fun computeIds(list: List<Channel>): LongArray {
+        val out = LongArray(list.size)
+        val seen = HashMap<Long, Int>(list.size * 2)
+        list.forEachIndexed { i, ch ->
+            val base = ch.url.hashCode().toLong() shl 32 or (ch.name.hashCode().toLong() and 0xffffffffL)
+            val n = seen[base] ?: 0
+            seen[base] = n + 1
+            out[i] = base + n * 0x9E3779B97F4A7C15uL.toLong()
+        }
+        return out
+    }
+
     var items: List<Channel> = emptyList()
         private set
     private var favorites: Set<String> = emptySet()
@@ -32,6 +55,7 @@ class ChannelAdapter(
 
     fun submit(newItems: List<Channel>, favs: Set<String>) {
         if (newItems === items && favs == favorites) return
+        if (newItems !== items) ids = computeIds(newItems)
         items = newItems
         favorites = favs
         notifyDataSetChanged()

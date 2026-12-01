@@ -35,7 +35,7 @@ em **SD, HD, Full HD e 4K** (incluindo HDR10/HLG/Dolby Vision quando o aparelho 
 
 ## Instalar
 
-1. Baixe o APK `Eli-Player-4K-v1.13.2.apk` (pasta `release/`). Ele atualiza por cima das versões
+1. Baixe o APK `Eli-Player-4K-v1.14.0.apk` (pasta `release/`). Ele atualiza por cima das versões
    anteriores (IPTV Player 4K): o pacote e a assinatura são os mesmos, listas e ajustes são mantidos.
 2. No Android, permita "Instalar apps desconhecidos" para o navegador/gerenciador de arquivos.
 3. Abra o APK e instale. Na Android TV / TV Box, copie o APK via pendrive ou use
@@ -52,6 +52,16 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - Várias listas salvas, atualização manual, User-Agent configurável por lista
 - Parser tolerante: `tvg-logo`, `group-title`, `#EXTGRP`, `#EXTVLCOPT` (user-agent/referrer),
   `#EXTHTTP` e cabeçalhos estilo Kodi (`url|User-Agent=…`)
+
+**1.14.0 — testado por 5 personas: 64 correções** ([relatório](docs/QA-PERSONAS-1.14.0.md))
+- 5 agentes de teste com personas (técnico de listas, mãe auditora do controle dos pais, pentester,
+  Dona Maria no celular, Seu João na TV com controle): 309 casos, 68 defeitos encontrados, 64 corrigidos
+- Controle dos pais: adulto pelo nome e grupos "Hot/Privê"; idade escrita no nome vale em tudo; player
+  confere cada canal ao vivo; KIDS sem YouTube/multi-tela; matriz de 69.120 combinações 100% correta
+- Listas mais robustas (aspas simples, URL relativa, guia com `&nbsp;`/sem fim, "Capítulo 4" em Filmes)
+- Segurança: JSON malicioso, linhas gigantes, senha com `#`/`?`, cabeçalhos inválidos, Keystore com defeito
+- Celular e TV: dezenas de ajustes de uso e de foco do controle remoto
+- 129 testes automáticos (80 novos), lint sem erros
 
 **1.13.2 — capas maiores na tela inicial**
 - Rodapé "Esporte ao vivo" mais compacto (cabeçalho menor, cartões de uma linha com selo e canal juntos)

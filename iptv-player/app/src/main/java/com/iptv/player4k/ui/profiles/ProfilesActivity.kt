@@ -81,7 +81,7 @@ class ProfilesActivity : AppCompatActivity() {
         col.addView(title); col.addView(sub); col.addView(grid); col.addView(manageBtn)
         root.addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         setContentView(root)
-        TvSafeArea.pad(root, left = 40, top = 27, right = 40, bottom = 27)
+        TvSafeArea.pad(root, left = 56, top = 27, right = 56, bottom = 27)
         // abertura do app num perfil com senha: voltar fecha o app (não entra sem a senha)
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {

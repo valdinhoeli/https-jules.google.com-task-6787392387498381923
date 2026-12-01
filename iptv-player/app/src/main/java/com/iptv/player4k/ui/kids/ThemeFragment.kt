@@ -79,7 +79,7 @@ class ThemeFragment : Fragment(R.layout.fragment_theme) {
         horizontal(b.rvThemeNow, nowAdapter)
         horizontal(b.rvThemeChannels, channelAdapter)
         vodAdapter = VodHomeAdapter(onOpen = ::open, onPlay = ::play)
-        b.rvThemeVod.layoutManager = LinearLayoutManager(requireContext())
+        b.rvThemeVod.layoutManager = com.iptv.player4k.ui.FocusLinearLayoutManager(requireContext())
         b.rvThemeVod.adapter = vodAdapter
         b.rvThemeVod.itemAnimator = null
         b.tvThemeEmpty.setText(

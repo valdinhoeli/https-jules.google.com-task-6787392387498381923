@@ -47,7 +47,8 @@ class VodFragment : Fragment(R.layout.fragment_vod) {
         val b = FragmentVodBinding.bind(view).also { this.b = it }
         savedInstanceState?.getString(KEY_GROUP)?.let { group.value = it }
         homeAdapter = VodHomeAdapter(onOpen = ::open, onPlay = ::play, plotFor = ::loadPlot)
-        b.rvHome.layoutManager = LinearLayoutManager(requireContext())
+        // controle: ▼ na última fileira não foge para a coluna de grupos
+        b.rvHome.layoutManager = com.iptv.player4k.ui.FocusLinearLayoutManager(requireContext())
         b.rvHome.adapter = homeAdapter
         b.rvHome.itemAnimator = null
         b.rvHome.setItemViewCacheSize(6)
@@ -147,11 +148,13 @@ class VodFragment : Fragment(R.layout.fragment_vod) {
                 searching -> {
                     val res = withContext(Dispatchers.Default) { VodRows.search(lib, kind, query, rules) }
                     gridAdapter.submit(res)
+                    gridFocusable(res.isNotEmpty())
                     b.tvSearchTitle.text = if (res.isEmpty()) getString(R.string.no_results) else getString(R.string.search_results)
                 }
                 sel != VodRows.GROUP_HOME -> {
                     val items = withContext(Dispatchers.Default) { VodRows.groupItems(lib, kind, sel, rules, mine) }
                     gridAdapter.submit(items)
+                    gridFocusable(items.isNotEmpty())
                     val label = groups.firstOrNull { it.key == sel }?.label ?: sel
                     b.tvSearchTitle.text = getString(R.string.group_items_count, label, items.size)
                     b.rvSearch.scrollToPosition(0)
@@ -199,5 +202,12 @@ class VodFragment : Fragment(R.layout.fragment_vod) {
         private const val ARG_KIND = "kind"
         private const val KEY_GROUP = "group"
         fun newInstance(kind: ContentKind) = VodFragment().apply { arguments = bundleOf(ARG_KIND to kind.name) }
+    }
+
+    /** Grade vazia (Minha lista 0, busca sem resultado) não recebe o foco "invisível" do controle. */
+    private fun gridFocusable(has: Boolean) {
+        val rv = b?.rvSearch ?: return
+        rv.isFocusable = has
+        rv.descendantFocusability = if (has) android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS else android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
     }
 }

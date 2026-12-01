@@ -95,6 +95,17 @@ class MultiViewActivity : AppCompatActivity() {
             s.b.root.setOnFocusChangeListener { _, has -> if (has) showHelp() }
             bindLabel(s)
         }
+        // TV: barra e ajuda dentro da área segura (as bordas da imagem podem ser cortadas)
+        com.iptv.player4k.ui.TvSafeArea.pad(b.root, left = 24, top = 14, right = 24, bottom = 14)
+        // controle remoto: ▲ nos quadros de cima chega à barra "2 telas / 4 telas / Sair"; ▼ volta
+        slots[0].b.root.nextFocusUpId = b.btnMode2.id
+        slots[1].b.root.nextFocusUpId = b.btnMode4.id
+        listOf(b.btnMode2, b.btnMode4, b.btnMvClose).forEach { btn ->
+            btn.nextFocusDownId = slots[0].b.root.id
+            btn.setOnFocusChangeListener { _, has -> if (has) showHelp() }
+        }
+        b.btnMode2.nextFocusLeftId = b.btnMode2.id
+        b.btnMvClose.nextFocusRightId = b.btnMvClose.id
         b.btnMode2.setOnClickListener { setMode(2) }
         b.btnMode4.setOnClickListener { setMode(4) }
         b.btnMvClose.setOnClickListener { finish() }

@@ -49,8 +49,8 @@ class SettingsActivity : AppCompatActivity() {
             insets
         }
         // TV: área segura (48dp nas laterais, 27dp em cima/embaixo)
-        com.iptv.player4k.ui.TvSafeArea.pad(b.toolbar, left = 24, top = 18, right = 24)
-        com.iptv.player4k.ui.TvSafeArea.pad(b.container, left = 32, right = 32, bottom = 27)
+        com.iptv.player4k.ui.TvSafeArea.pad(b.toolbar, left = 48, top = 27, right = 48)
+        com.iptv.player4k.ui.TvSafeArea.pad(b.container, left = 56, right = 56, bottom = 27)
         b.toolbar.setTitle(R.string.settings_title)
         b.toolbar.setNavigationIcon(R.drawable.ic_arrow_back)
         b.toolbar.setNavigationOnClickListener { finish() }

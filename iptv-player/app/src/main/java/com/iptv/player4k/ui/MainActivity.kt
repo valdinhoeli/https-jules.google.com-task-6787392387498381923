@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -167,8 +168,97 @@ class MainActivity : AppCompatActivity() {
         tx.commitAllowingStateLoss()
     }
 
+    /**
+     * Foco do controle ao sair para outra tela (detalhes, player): caminho de listas aninhadas
+     * (id da lista de fora + posições). Ao voltar, as listas são redesenhadas e o foco caía na
+     * lupa da barra; aqui ele volta para o mesmo pôster/canal.
+     */
+    private var savedFocus: Pair<java.lang.ref.WeakReference<androidx.recyclerview.widget.RecyclerView>, List<Int>>? = null
+
+    override fun onPause() {
+        savedFocus = currentFocus?.let { f ->
+            val path = ArrayList<Int>()
+            var child: View = f
+            // (referência à própria lista de fora: Filmes e Séries têm listas com o mesmo id)
+            var outer: androidx.recyclerview.widget.RecyclerView? = null
+            var p = f.parent
+            while (p is View) {
+                if (p is androidx.recyclerview.widget.RecyclerView) {
+                    val item = p.findContainingItemView(child) ?: break
+                    path.add(0, p.getChildAdapterPosition(item))
+                    outer = p
+                    child = p
+                } else child = p
+                p = p.parent
+            }
+            if (outer != null && path.isNotEmpty() && path.none { it < 0 }) java.lang.ref.WeakReference(outer) to path else null
+        }
+        super.onPause()
+    }
+
+    /** até quando (após voltar) o foco que "cair" sozinho na barra de cima é devolvido */
+    private var restoreUntil = 0L
+
+    /**
+     * As listas são refeitas ao voltar (no aparelho lento, segundos depois): o item focado some e
+     * o Android põe o foco no primeiro botão (a lupa). Se isso acontecer sozinho — o item antigo
+     * saiu da tela, não foi o usuário que subiu —, o foco volta para o mesmo pôster/canal.
+     */
+    private val focusFallback = android.view.ViewTreeObserver.OnGlobalFocusChangeListener { old, new ->
+        if (savedFocus == null || android.os.SystemClock.uptimeMillis() > restoreUntil) return@OnGlobalFocusChangeListener
+        if (new == null || !isInsideView(new, b.appBar)) return@OnGlobalFocusChangeListener
+        if (old != null && old.isAttachedToWindow && old.isShown && !isInsideView(old, b.appBar)) {
+            // o usuário subiu de propósito: não mexe mais
+            savedFocus = null; return@OnGlobalFocusChangeListener
+        }
+        b.root.post { restoreFocus(true) }
+    }
+
+    private fun restoreFocus(last: Boolean) {
+        val (ref, path) = savedFocus ?: return
+        if (last) savedFocus = null
+        val cur = currentFocus
+        // só corrige se o foco se perdeu (nenhum, ou foi parar na barra de cima)
+        if (cur != null && !isInsideView(cur, b.appBar)) return
+        val outer = ref.get() ?: return
+        if (!outer.isShown || !outer.isAttachedToWindow) return
+        fun focusIn(rv: androidx.recyclerview.widget.RecyclerView, level: Int) {
+            val pos = path[level]
+            if (pos >= (rv.adapter?.itemCount ?: 0)) return
+            val item = rv.layoutManager?.findViewByPosition(pos)
+            if (item == null) {
+                rv.scrollToPosition(pos)
+                rv.post { rv.layoutManager?.findViewByPosition(pos)?.let { step(it, rv, level) } }
+            } else step(item, rv, level)
+        }
+        step = { item, _, level ->
+            if (level == path.lastIndex) item.requestFocus()
+            else findInnerList(item)?.let { focusIn(it, level + 1) } ?: item.requestFocus()
+        }
+        focusIn(outer, 0)
+    }
+
+    private var step: (View, androidx.recyclerview.widget.RecyclerView, Int) -> Unit = { _, _, _ -> }
+
+    private fun findInnerList(v: View): androidx.recyclerview.widget.RecyclerView? {
+        if (v is androidx.recyclerview.widget.RecyclerView) return v
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) findInnerList(v.getChildAt(i))?.let { return it }
+        return null
+    }
+
+    private fun isInsideView(v: View, parent: View): Boolean {
+        var p: android.view.ViewParent? = v.parent
+        while (p != null) { if (p === parent) return true; p = p.parent }
+        return false
+    }
+
     override fun onResume() {
         super.onResume()
+        // as listas e a barra de cima são refeitas depois de voltar: tenta já e vigia por 8 s
+        restoreUntil = android.os.SystemClock.uptimeMillis() + 8_000
+        b.root.viewTreeObserver.removeOnGlobalFocusChangeListener(focusFallback)
+        b.root.viewTreeObserver.addOnGlobalFocusChangeListener(focusFallback)
+        b.root.postDelayed({ restoreFocus(last = false) }, 400)
         SecureScreen.apply(this)
         // perfil pode ter mudado (tela "Quem está assistindo?")
         applyProfile()
@@ -203,13 +293,11 @@ class MainActivity : AppCompatActivity() {
         b.appBar.touchscreenBlocksFocus = false
         if (android.os.Build.VERSION.SDK_INT >= 26) b.appBar.isKeyboardNavigationCluster = false
         b.tabs.isFocusable = false
-        // controle remoto: a aba abre ao receber o foco (sem precisar apertar OK)
+        // controle remoto: a aba recebe o foco e abre com OK (abrir só por passar o foco trocava a
+        // tela sem querer ao subir/descer pela barra de cima)
         for (i in 0 until b.tabs.tabCount) {
             val tab = b.tabs.getTabAt(i) ?: continue
             tab.view.isFocusable = true
-            tab.view.setOnFocusChangeListener { _, has ->
-                if (has && !tab.isSelected && vm.section == SECTION_LIVE) tab.select()
-            }
         }
         b.tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             // ao abrir na tela inicial, a aba é só marcada: a tela da seção é criada quando o usuário entrar nela

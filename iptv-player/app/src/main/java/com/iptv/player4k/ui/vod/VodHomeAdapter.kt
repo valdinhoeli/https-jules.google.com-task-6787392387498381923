@@ -157,6 +157,8 @@ class VodHomeAdapter(
             else b.ivHeroPoster.load(item.poster) { crossfade(500); error(cover) }
             b.btnHeroPlay.setOnClickListener { onPlay(item) }
             b.btnHeroInfo.setOnClickListener { onOpen(item) }
+            // controle: ▶ no último botão do destaque fica nele (não pula para a fileira de baixo)
+            b.btnHeroInfo.nextFocusRightId = b.btnHeroInfo.id
             b.ivHeroPoster.setOnClickListener { onOpen(item) }
         }
     }
