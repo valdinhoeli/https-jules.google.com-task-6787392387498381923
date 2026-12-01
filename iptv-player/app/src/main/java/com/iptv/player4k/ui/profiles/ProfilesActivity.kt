@@ -100,6 +100,20 @@ class ProfilesActivity : AppCompatActivity() {
         render()
     }
 
+    /**
+     * Avatar que cabe na largura: 3 por linha no celular (4 no tablet/TV). Em celular estreito o
+     * tamanho fixo de 88dp não cabia e o último perfil da linha ficava espremido/cortado.
+     */
+    private fun avatarSizePx(): Int {
+        val wDp = resources.configuration.screenWidthDp
+        val perRow = if (wDp >= 600) 4 else 3
+        val maxDp = if (wDp >= 600) 112 else 88
+        // largura útil (margens da tela e da área segura da TV) ÷ por linha − (respiro + margens do cartão)
+        val usable = wDp - 32 - if (TvSafeArea.isTv(this)) 112 else 0
+        val fit = usable / perRow - 44
+        return dp(fit.coerceIn(56, maxDp))
+    }
+
     private fun render() {
         title.setText(if (managing) R.string.profiles_manage_title else R.string.profiles_title)
         manageBtn.setText(if (managing) R.string.profiles_done else R.string.profiles_manage)
@@ -143,7 +157,7 @@ class ProfilesActivity : AppCompatActivity() {
     }
 
     private fun baseTile(tag: String, name: String, av: FrameLayout, badge: String?, onClick: () -> Unit): View {
-        val size = dp(if (resources.configuration.screenWidthDp >= 600) 112 else 88)
+        val size = avatarSizePx()
         val t = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -168,7 +182,7 @@ class ProfilesActivity : AppCompatActivity() {
             gravity = Gravity.CENTER
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
-            maxWidth = size + dp(24)
+            maxWidth = size + dp(8)
             setPadding(0, dp(8), 0, 0)
         })
         t.addView(TextView(this).apply {

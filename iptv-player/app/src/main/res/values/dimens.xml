@@ -6,4 +6,6 @@
     <dimen name="hero_poster_h">300dp</dimen>
     <dimen name="details_backdrop_h">250dp</dimen>
     <dimen name="epg_header_h">190dp</dimen>
+    <!-- botões redondos do topo da tela inicial: menores em celular estreito (o título precisa de espaço) -->
+    <dimen name="home_btn">40dp</dimen>
 </resources>

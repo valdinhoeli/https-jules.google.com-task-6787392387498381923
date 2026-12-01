@@ -55,8 +55,8 @@
 
     <!-- botões só com ícone no topo da tela inicial (Listas, Atualizar, Ajustes) -->
     <style name="HomeIconButton" parent="GhostButton">
-        <item name="android:layout_width">48dp</item>
-        <item name="android:layout_height">48dp</item>
+        <item name="android:layout_width">@dimen/home_btn</item>
+        <item name="android:layout_height">@dimen/home_btn</item>
         <item name="android:minWidth">0dp</item>
         <item name="android:minHeight">0dp</item>
         <item name="android:padding">0dp</item>

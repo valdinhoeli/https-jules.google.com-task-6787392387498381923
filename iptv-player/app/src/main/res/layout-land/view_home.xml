@@ -166,7 +166,7 @@
                 android:foreground="@drawable/fg_home_card">
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
                     android:gravity="center"
@@ -192,8 +192,11 @@
 
                     <TextView
                         android:id="@+id/tvCountLive"
-                        android:layout_width="wrap_content"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:paddingHorizontal="6dp"
+                        android:ellipsize="end"
                         android:maxLines="1"
                         android:textColor="#E6FFFFFF"
                         android:textSize="13sp" />
@@ -212,7 +215,7 @@
                 android:foreground="@drawable/fg_home_card">
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
                     android:gravity="center"
@@ -238,8 +241,11 @@
 
                     <TextView
                         android:id="@+id/tvCountMovies"
-                        android:layout_width="wrap_content"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:paddingHorizontal="6dp"
+                        android:ellipsize="end"
                         android:maxLines="1"
                         android:textColor="#E6FFFFFF"
                         android:textSize="13sp" />
@@ -259,7 +265,7 @@
                 android:foreground="@drawable/fg_home_card">
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
                     android:gravity="center"
@@ -285,8 +291,11 @@
 
                     <TextView
                         android:id="@+id/tvCountSeries"
-                        android:layout_width="wrap_content"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:paddingHorizontal="6dp"
+                        android:ellipsize="end"
                         android:maxLines="1"
                         android:textColor="#E6FFFFFF"
                         android:textSize="13sp" />
@@ -312,7 +321,7 @@
                 android:foreground="@drawable/fg_home_card">
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
                     android:gravity="center"
@@ -338,8 +347,11 @@
 
                     <TextView
                         android:id="@+id/tvCountKids"
-                        android:layout_width="wrap_content"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:paddingHorizontal="6dp"
+                        android:ellipsize="end"
                         android:maxLines="1"
                         android:textColor="#E6FFFFFF"
                         android:textSize="13sp" />
@@ -358,7 +370,7 @@
                 android:foreground="@drawable/fg_home_card">
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
                     android:gravity="center"
@@ -384,8 +396,11 @@
 
                     <TextView
                         android:id="@+id/tvCountSports"
-                        android:layout_width="wrap_content"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:paddingHorizontal="6dp"
+                        android:ellipsize="end"
                         android:maxLines="1"
                         android:textColor="#E6FFFFFF"
                         android:textSize="13sp" />
@@ -405,7 +420,7 @@
                 android:foreground="@drawable/fg_home_card">
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
                     android:gravity="center"
@@ -431,8 +446,11 @@
 
                     <TextView
                         android:id="@+id/tvCountNovelas"
-                        android:layout_width="wrap_content"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:paddingHorizontal="6dp"
+                        android:ellipsize="end"
                         android:maxLines="1"
                         android:textColor="#E6FFFFFF"
                         android:textSize="13sp" />
@@ -500,7 +518,10 @@
 
             <TextView
                 android:id="@+id/tvSportsSummary"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="10dp"
                 android:textColor="@color/text_secondary"

@@ -335,11 +335,14 @@ class MainActivity : AppCompatActivity() {
     // ---------------- Tela inicial: TV AO VIVO / FILMES / SÉRIES ----------------
 
     private val clockFmt = java.text.SimpleDateFormat("EEE, d 'de' MMM  ·  HH:mm", java.util.Locale("pt", "BR"))
+    private val shortClockFmt = java.text.SimpleDateFormat("EEE, d/MM", java.util.Locale("pt", "BR"))
     private val dateFmt = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale("pt", "BR"))
     private var clockTicks = 0
     private val clockTick = object : Runnable {
         override fun run() {
-            b.home.tvHomeClock.text = clockFmt.format(java.util.Date())
+            // celular estreito: data curta (o relógio já está na barra do sistema)
+            val narrow = resources.configuration.screenWidthDp < 400 && !resources.getBoolean(R.bool.wide_layout)
+            b.home.tvHomeClock.text = (if (narrow) shortClockFmt else clockFmt).format(java.util.Date())
             // a cada minuto: eventos que começaram/acabaram e o progresso dos que estão ao vivo
             if (clockTicks++ % 2 == 1 && vm.section == SECTION_HOME) vm.refreshSports()
             b.root.postDelayed(this, 30_000)
@@ -414,6 +417,11 @@ class MainActivity : AppCompatActivity() {
         h.rvHomeSports.itemAnimator = null
         // TV: textos e botões dentro da área segura (48dp nas laterais, 27dp em cima/embaixo)
         TvSafeArea.pad(h.homeHeader, left = 20, top = 13, right = 20)
+        // contadores dos cartões ("300 títulos · 120 canais"): uma linha, letra diminui para caber
+        listOf(h.tvCountLive, h.tvCountMovies, h.tvCountSeries, h.tvCountKids, h.tvCountSports, h.tvCountNovelas)
+            .forEach { com.iptv.player4k.util.FitText.oneLine(it, if (resources.getBoolean(R.bool.wide_layout)) 11.5f else 10.5f, 7.5f) }
+        // celular muito estreito: o logo cede espaço para o nome "Eli Player 4K" caber inteiro
+        h.ivHomeBrand?.isVisible = resources.configuration.screenWidthDp >= 360
         TvSafeArea.pad(h.homeScrollContent, left = 20, right = 20)
         TvSafeArea.pad(h.homeSports, left = 20, right = 20, bottom = 17)
         h.btnHomeProfile.setOnClickListener { openProfiles() }
@@ -453,7 +461,8 @@ class MainActivity : AppCompatActivity() {
                             v.textSize = if (wide) 16f else 13.5f
                         } else {
                             v.textSize = if (wide) 11.5f else 10.5f
-                            v.maxLines = 2
+                            // uma linha: a letra diminui para caber (FitText), o cartão não cresce
+                            v.maxLines = 1
                             v.gravity = android.view.Gravity.CENTER
                             v.ellipsize = android.text.TextUtils.TruncateAt.END
                         }
@@ -560,16 +569,14 @@ class MainActivity : AppCompatActivity() {
         val key = "${h.homeScroll.height}|${h.homeCards.height}|$showM|$showS"
         if (key != homeCorrKey) { homeCorrKey = key; homePosterCorr = 0 }
         val posterH = (free / shelves - titleH - rvPad - (d * 40).toInt()) + homePosterCorr
-        val minH = (d * 64).toInt()
         val maxH = (d * 240).toInt()
-        if (posterH < minH) {
-            // tela muito baixa: as novidades saem (o resto continua sem rolar)
-            shelfMovies.isVisible = false
-            shelfSeries.isVisible = false
-            return
-        }
-        setHomePosterHeight(posterH.coerceAtMost(maxH))
+        // tela baixa: as capas ficam no tamanho mínimo legível e a tela inicial rola.
+        // (antes as novidades eram escondidas aqui e voltavam a cada atualização: piscavam)
+        setHomePosterHeight(posterH.coerceIn(homeMinPosterH(), maxH))
     }
+
+    /** Menor capa aceitável na tela inicial (abaixo disso não dá para reconhecer o filme). */
+    private fun homeMinPosterH() = (resources.displayMetrics.density * 120).toInt()
 
     /** Altura atual das capas da tela inicial (0 = ainda não calculada). */
     private var homePosterH = 0
@@ -631,7 +638,7 @@ class MainActivity : AppCompatActivity() {
         // altura visível (o conteúdo pode estar maior que a tela quando as capas passaram do ponto)
         val spare = h.homeScroll.height - content.paddingBottom - bottom - (d * 16).toInt()
         val shownH = (w * 1.5f).toInt()
-        val target = (shownH + spare / rows).coerceIn((d * 64).toInt(), (d * 240).toInt())
+        val target = (shownH + spare / rows).coerceIn(homeMinPosterH(), (d * 240).toInt())
         if (kotlin.math.abs(target - homePosterH) < d * 4) return
         homePosterCorr += target - homePosterH
         homePosterH = target

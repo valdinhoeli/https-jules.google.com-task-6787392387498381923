@@ -35,7 +35,7 @@ em **SD, HD, Full HD e 4K** (incluindo HDR10/HLG/Dolby Vision quando o aparelho 
 
 ## Instalar
 
-1. Baixe o APK `Eli-Player-4K-v1.14.0.apk` (pasta `release/`). Ele atualiza por cima das versões
+1. Baixe o APK `Eli-Player-4K-v1.14.1.apk` (pasta `release/`). Ele atualiza por cima das versões
    anteriores (IPTV Player 4K): o pacote e a assinatura são os mesmos, listas e ajustes são mantidos.
 2. No Android, permita "Instalar apps desconhecidos" para o navegador/gerenciador de arquivos.
 3. Abra o APK e instale. Na Android TV / TV Box, copie o APK via pendrive ou use
@@ -52,6 +52,14 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - Várias listas salvas, atualização manual, User-Agent configurável por lista
 - Parser tolerante: `tvg-logo`, `group-title`, `#EXTGRP`, `#EXTVLCOPT` (user-agent/referrer),
   `#EXTHTTP` e cabeçalhos estilo Kodi (`url|User-Agent=…`)
+
+**1.14.1 — novidades estáveis em qualquer celular**
+- Capas de "Novos filmes/Novas séries" não somem nem piscam mais em celular de tela menor (antes eram
+  escondidas quando não cabiam e voltavam a cada atualização); agora ficam em tamanho legível e a tela rola
+- Cabeçalho em celular estreito: "Eli Player 4K" inteiro, data curta, botões menores
+- Contadores dos cartões ("300 títulos · 120 canais") em uma linha, sem vazar do cartão
+- Tela de perfis: avatares não ficam espremidos/cortados em tela estreita
+- Testado em 3 tamanhos de tela de celular e na TV
 
 **1.14.0 — testado por 5 personas: 64 correções** ([relatório](docs/QA-PERSONAS-1.14.0.md))
 - 5 agentes de teste com personas (técnico de listas, mãe auditora do controle dos pais, pentester,
