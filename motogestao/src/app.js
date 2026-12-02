@@ -1,0 +1,2567 @@
+/* =====================================================
+   MotoGestão PRO v7.0 — manutenção e gastos da moto
+   ===================================================== */
+const APP_VERSION = '7.0';
+const SCHEMA = 7;
+const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
+
+const DEFAULT_SETTINGS = {
+  fuelPrice: 6.00, consumption: 35, currentKm: 0,
+  monthlyBudget: 0, tank: 0,
+  model: '', plate: '', year: '',
+  reminders: true
+};
+
+const APP = {
+  user: null,
+  schema: SCHEMA,
+  settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+  fuel: [],
+  maintenance: [],
+  maintenanceItems: [],
+  expenses: [],
+  documents: [],
+  fines: [],
+  goals: [],
+  epis: [],
+  kmLog: [],
+  checklist: [],
+  checklistDate: '',
+  checklistLog: [],
+  dashPeriod: 'month',
+  theme: 'light',
+  autoNight: true,
+  oneHandMode: false,
+  autoBackup: false,
+  lastAutoBackup: '',
+  folder: null
+};
+const TRANSIENT_KEYS = ['user', 'folder'];
+const COLLECTIONS = ['fuel', 'maintenance', 'maintenanceItems', 'expenses', 'documents', 'fines', 'goals', 'epis', 'kmLog', 'checklist', 'checklistLog'];
+const LEGACY_KEYS = ['trips', 'workSessions', 'clients', 'privateTrips', 'meiDas', 'communityPosts', 'health', 'vacation', 'calcApp'];
+
+const DEFAULT_ITEMS = [
+  { id: 1, name: 'Troca de Óleo', icon: '🛢️', category: 'motor', kmInterval: 3000, dayInterval: 180, avgCost: 60 },
+  { id: 2, name: 'Pneus', icon: '🛞', category: 'rodagem', kmInterval: 15000, dayInterval: 1095, avgCost: 350 },
+  { id: 3, name: 'Relação', icon: '⛓️', category: 'rodagem', kmInterval: 12000, dayInterval: 0, avgCost: 180 },
+  { id: 4, name: 'Freios', icon: '🛑', category: 'freios', kmInterval: 8000, dayInterval: 365, avgCost: 80 },
+  { id: 5, name: 'Bateria', icon: '🔋', category: 'eletrica', kmInterval: 0, dayInterval: 730, avgCost: 220 },
+  { id: 6, name: 'Revisão Geral', icon: '🧰', category: 'geral', kmInterval: 6000, dayInterval: 365, avgCost: 250 },
+  { id: 7, name: 'Filtro de Ar', icon: '🌬️', category: 'motor', kmInterval: 6000, dayInterval: 365, avgCost: 40 },
+  { id: 8, name: 'Vela de Ignição', icon: '⚡', category: 'eletrica', kmInterval: 10000, dayInterval: 0, avgCost: 30 }
+];
+
+const CHECKLIST_ITEMS = [
+  '🛞 Pneus calibrados e sem cortes', '🛑 Freios dianteiro e traseiro', '💡 Farol, lanterna e setas',
+  '🔊 Buzina', '🪞 Retrovisores ajustados', '⛓️ Corrente lubrificada e esticada',
+  '🛢️ Nível de óleo', '💧 Sem vazamentos', '🪖 Capacete e equipamentos', '📄 Documento da moto (CRLV)'
+];
+
+const CAT_INFO = {
+  fuel: { name: 'Combustível', icon: '⛽', color: '#f59e0b' },
+  maint: { name: 'Manutenção', icon: '🔧', color: '#6366f1' },
+  docs: { name: 'Docs e multas', icon: '📄', color: '#ef4444' },
+  other: { name: 'Outras', icon: '🧾', color: '#10b981' }
+};
+
+const EXP_ICONS = { pecas: '⚙️', acessorios: '🎒', seguro: '🛡️', financiamento: '🏦', estacionamento: '🅿️', pedagio: '🛣️', lavagem: '🧽', outros: '📦', celular: '📱', alimentacao: '🍔', aluguel: '🏦', epi: '🦺' };
+const EXP_NAMES = { pecas: 'Peças', acessorios: 'Acessórios', seguro: 'Seguro', financiamento: 'Financiamento', estacionamento: 'Estacionamento', pedagio: 'Pedágio', lavagem: 'Lavagem', outros: 'Outros', celular: 'Celular', alimentacao: 'Alimentação', aluguel: 'Aluguel/Prestação', epi: 'Equipamento' };
+const DOC_ICONS = { ipva: '🚗', licenciamento: '📜', seguro: '🛡️', cnh: '🪪', documento: '📄' };
+const FUEL_NAMES = { gasolina: 'Gasolina', aditivada: 'Aditivada', etanol: 'Etanol' };
+const EPI_ICONS = { helmet: '🪖', gloves: '🧤', jacket: '🧥', boots: '🥾', rain: '🌧️', vest: '🦺' };
+const EPI_NAMES = { helmet: 'Capacete', gloves: 'Luvas', jacket: 'Jaqueta', boots: 'Botas', rain: 'Capa de Chuva', vest: 'Colete refletivo' };
+const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+const ACHIEVEMENTS = [
+  { id: 'first_fuel', name: 'Tanque Cheio', desc: '1º abastecimento', icon: '⛽', check: s => s.fuel.length >= 1 },
+  { id: 'ten_fuel', name: 'Frequentador', desc: '10 abastecimentos', icon: '🏪', check: s => s.fuel.length >= 10 },
+  { id: 'first_maint', name: 'Moto Cuidada', desc: '1ª manutenção', icon: '🔧', check: s => s.maintenance.length >= 1 },
+  { id: 'all_ok', name: 'Tudo em Dia', desc: 'Todos os itens em dia', icon: '💯', check: s => s.maintenanceItems.length > 0 && s.maintenanceItems.every(i => maintStatus(i).status === 'ok') },
+  { id: 'budget', name: 'Na Linha', desc: 'Fechar um mês dentro do orçamento', icon: '💰', check: () => monthWithinBudget() },
+  { id: 'km_1000', name: 'Estradeiro', desc: '1.000 km registrados', icon: '🛣️', check: () => trackedKm() >= 1000 },
+  { id: 'km_10000', name: 'Rei da Estrada', desc: '10.000 km registrados', icon: '👑', check: () => trackedKm() >= 10000 },
+  { id: 'docs_paid', name: 'Documento em Dia', desc: 'Pagar um documento', icon: '📄', check: s => s.documents.some(d => d.paid) },
+  { id: 'goal_setter', name: 'Planejador', desc: '1ª reserva', icon: '🎯', check: s => s.goals.length >= 1 },
+  { id: 'goal_done', name: 'Reserva Completa', desc: 'Concluir uma reserva', icon: '🥇', check: s => s.goals.some(g => g.target > 0 && g.current >= g.target) },
+  { id: 'safety', name: 'Seguro', desc: 'Checklist completo', icon: '🦺', check: s => (s.checklistLog || []).some(c => c.done >= c.total) },
+  { id: 'equipped', name: 'Equipado', desc: 'Cadastrar um equipamento', icon: '🪖', check: s => s.epis.length >= 1 }
+];
+
+/* =====================================================
+   UTILS
+   ===================================================== */
+const pad = n => String(n).padStart(2, '0');
+const $ = id => document.getElementById(id);
+
+function todayStr(d = new Date()) {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+function parseDate(s) {
+  if (!s || typeof s !== 'string') return new Date(NaN);
+  const [y, m, d] = s.split('T')[0].split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+}
+function addDays(dateStr, n) {
+  const d = parseDate(dateStr);
+  d.setDate(d.getDate() + n);
+  return todayStr(d);
+}
+function addMonths(dateStr, n) {
+  const d = parseDate(dateStr);
+  d.setDate(1);
+  d.setMonth(d.getMonth() + n);
+  return todayStr(d);
+}
+function daysBetween(a, b) { // b - a, em dias
+  return Math.round((parseDate(b) - parseDate(a)) / 86400000);
+}
+function monthKey(dateStr) { return (dateStr || '').slice(0, 7); }
+function monthLabel(key) { return MONTHS[parseInt(key.slice(5, 7), 10) - 1] + '/' + key.slice(2, 4); }
+function fmtDate(s) {
+  const d = parseDate(s);
+  return isNaN(d) ? (s || '') : d.toLocaleDateString('pt-BR');
+}
+function fmt(v) {
+  const n = Number(v) || 0;
+  const neg = n < 0;
+  const s = Math.abs(n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return (neg ? '- ' : '') + 'R$ ' + s;
+}
+function fmtShort(v) {
+  if (Math.abs(v) >= 1000) return 'R$' + (v / 1000).toFixed(1).replace('.', ',') + 'k';
+  return 'R$' + Math.round(v);
+}
+function fmtNum(v, dec = 1) {
+  return (Number(v) || 0).toFixed(dec).replace('.', ',');
+}
+function fmtKm(v) {
+  return Math.round(Number(v) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+function escapeHtml(text) {
+  if (text === null || text === undefined) return '';
+  return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function uid() { return Date.now() * 1000 + Math.floor(Math.random() * 1000); }
+function num(id) { return parseFloat(($(id) || {}).value) || 0; }
+function sum(arr, f) { return arr.reduce((s, x) => s + (Number(f ? f(x) : x) || 0), 0); }
+function sortByDateDesc(arr) {
+  return arr.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || ((b.km || 0) - (a.km || 0)) || (b.id - a.id));
+}
+
+function vibrate(pattern) {
+  try {
+    if (IS_ANDROID && window.AndroidBridge.vibrate) {
+      window.AndroidBridge.vibrate(Array.isArray(pattern) ? pattern.join(',') : String(pattern));
+    } else if (navigator.vibrate) navigator.vibrate(pattern);
+  } catch (e) {}
+}
+
+/* Períodos: retorna [início, fim] em AAAA-MM-DD */
+function periodRange(p) {
+  const today = todayStr();
+  if (p === 'month') return [today.slice(0, 8) + '01', today];
+  if (p === '3months') return [addMonths(today.slice(0, 8) + '01', -2), today];
+  if (p === 'year') return [today.slice(0, 4) + '-01-01', today];
+  return ['0000-01-01', '9999-12-31'];
+}
+function inRange(dateStr, r) { return !!dateStr && dateStr >= r[0] && dateStr <= r[1]; }
+
+/* =====================================================
+   STORAGE
+   ===================================================== */
+function getStateData() {
+  const data = {};
+  Object.keys(APP).forEach(k => { if (!TRANSIENT_KEYS.includes(k)) data[k] = APP[k]; });
+  return data;
+}
+
+let folderSaveTimer = null;
+function persist() {
+  try {
+    localStorage.setItem('mg5_state', JSON.stringify(getStateData()));
+  } catch (e) {
+    console.warn('Erro ao salvar:', e);
+    showToast('❌ Armazenamento cheio! Faça backup.', 'error');
+  }
+  if (APP.autoBackup && APP.folder) {
+    clearTimeout(folderSaveTimer);
+    folderSaveTimer = setTimeout(() => saveToFolder(true), 3000);
+  }
+}
+
+/* Dados das versões antigas (corridas, MEI, jornada...) não são descartados:
+   ficam guardados em mg5_legacy_v6 caso o usuário precise deles. */
+function stashLegacy(data) {
+  const legacy = {};
+  LEGACY_KEYS.forEach(k => {
+    const v = data[k];
+    if (Array.isArray(v) ? v.length : (v && typeof v === 'object' ? Object.keys(v).length : false)) legacy[k] = v;
+  });
+  const food = (Array.isArray(data.maintenance) ? data.maintenance : []).filter(m => m && m.type === 'Alimentação');
+  if (food.length) legacy.foodMaintenance = food;
+  if (data.settings && (data.settings.fees || data.settings.dailyGoal)) {
+    legacy.settings = { fees: data.settings.fees, dailyGoal: data.settings.dailyGoal, minPerKm: data.settings.minPerKm, dasValue: data.settings.dasValue, meiLimit: data.settings.meiLimit, maintCost: data.settings.maintCost, deprecCost: data.settings.deprecCost };
+  }
+  if (!Object.keys(legacy).length) return 0;
+  try {
+    const prev = JSON.parse(localStorage.getItem('mg5_legacy_v6') || 'null');
+    if (!prev || (legacy.trips || []).length >= ((prev.trips || []).length)) {
+      localStorage.setItem('mg5_legacy_v6', JSON.stringify({ savedAt: new Date().toISOString(), ...legacy }));
+    }
+  } catch (e) {}
+  return (legacy.trips || []).length;
+}
+
+function applyData(data) {
+  stashLegacy(data);
+  Object.keys(data).forEach(k => {
+    if (k in APP && !TRANSIENT_KEYS.includes(k)) APP[k] = data[k];
+  });
+  if (!data.schema || data.schema < SCHEMA) APP.schema = data.schema || 6;
+  normalizeState();
+}
+
+function normalizeState() {
+  COLLECTIONS.forEach(k => { if (!Array.isArray(APP[k])) APP[k] = []; });
+  const s = Object.assign({}, DEFAULT_SETTINGS, APP.settings || {});
+  APP.settings = {};
+  Object.keys(DEFAULT_SETTINGS).forEach(k => { APP.settings[k] = s[k]; });
+  ['fuelPrice', 'consumption', 'currentKm', 'monthlyBudget', 'tank'].forEach(k => { APP.settings[k] = +APP.settings[k] || 0; });
+  if (!APP.settings.consumption) APP.settings.consumption = DEFAULT_SETTINGS.consumption;
+  if (!['month', '3months', 'year', 'all'].includes(APP.dashPeriod)) APP.dashPeriod = 'month';
+
+  // Migração da v6 (app de corridas) para a v7 (manutenção e gastos)
+  if ((APP.schema || 0) < 7) {
+    APP.maintenanceItems = APP.maintenanceItems.filter(i => i && i.type !== 'daily' && i.category !== 'fixas');
+    APP.maintenance = APP.maintenance.filter(m => m && m.type !== 'Alimentação');
+    if (APP.maintenanceItems.length) {
+      DEFAULT_ITEMS.forEach(d => {
+        if (!APP.maintenanceItems.some(i => i.name === d.name)) APP.maintenanceItems.push({ ...d, id: uid() + d.id });
+      });
+    }
+    APP.schema = SCHEMA;
+  }
+  if (!APP.maintenanceItems.length) APP.maintenanceItems = DEFAULT_ITEMS.map(i => ({ ...i }));
+
+  APP.fuel.forEach(f => { f.value = +f.value || 0; f.liters = +f.liters || 0; f.km = +f.km || 0; if (f.full === undefined) f.full = true; });
+  APP.maintenance.forEach(m => { m.value = +m.value || 0; m.km = +m.km || 0; });
+  APP.expenses.forEach(e => { e.value = +e.value || 0; });
+  [...APP.documents, ...APP.fines].forEach(d => { d.value = +d.value || 0; if (d.paid && !d.paidDate) d.paidDate = d.dueDate || todayStr(); });
+  APP.epis.forEach(e => { e.value = +e.value || 0; });
+  APP.kmLog.forEach(k => { k.km = +k.km || 0; });
+  APP.goals.forEach(g => { g.current = +g.current || 0; g.target = +g.target || 0; });
+  APP.settings.currentKm = Math.max(APP.settings.currentKm || 0, ...odometerReadings().map(r => r.km));
+  resetDailyCounters();
+}
+
+function resetDailyCounters() {
+  const today = todayStr();
+  if (APP.checklistDate !== today) { APP.checklist = []; APP.checklistDate = today; }
+}
+
+function loadFromStorage() {
+  try {
+    const saved = localStorage.getItem('mg5_state');
+    if (saved) applyData(JSON.parse(saved));
+  } catch (e) {
+    console.warn('Erro ao carregar:', e);
+  }
+  normalizeState();
+  migrateLegacyCredentials();
+  try {
+    const user = localStorage.getItem('mg5_user');
+    if (user) {
+      APP.user = JSON.parse(user);
+      showApp();
+    }
+  } catch (e) {}
+  applyTheme(APP.theme, false);
+  if (APP.oneHandMode) document.body.classList.add('one-hand');
+}
+
+/* =====================================================
+   ODÔMETRO E CUSTOS (núcleo do app)
+   ===================================================== */
+function odometerReadings() {
+  const r = [];
+  APP.fuel.forEach(f => { if (f.km > 0 && f.date) r.push({ date: f.date, km: f.km }); });
+  APP.maintenance.forEach(m => { if (m.km > 0 && m.date) r.push({ date: m.date, km: m.km }); });
+  APP.kmLog.forEach(k => { if (k.km > 0 && k.date) r.push({ date: k.date, km: k.km }); });
+  return r.sort((a, b) => a.date.localeCompare(b.date) || a.km - b.km);
+}
+
+/* km rodados no intervalo: última leitura até o fim menos a leitura base (antes do início) */
+function kmInRange(range) {
+  const r = odometerReadings();
+  if (r.length < 2) return 0;
+  const before = r.filter(x => x.date < range[0]);
+  const inside = r.filter(x => inRange(x.date, range));
+  if (!inside.length) return 0;
+  const base = before.length ? Math.max(...before.map(x => x.km)) : Math.min(...inside.map(x => x.km));
+  const end = Math.max(...inside.map(x => x.km));
+  return Math.max(0, end - base);
+}
+
+function trackedKm() {
+  const r = odometerReadings();
+  if (r.length < 2) return 0;
+  return Math.max(...r.map(x => x.km)) - Math.min(...r.map(x => x.km));
+}
+
+/* Média de km por dia (últimos 180 dias de leituras; mínimo 7 dias de intervalo) */
+function kmPerDay() {
+  const r = odometerReadings();
+  if (r.length < 2) return 0;
+  const last = r[r.length - 1];
+  const from = addDays(last.date, -180);
+  const win = r.filter(x => x.date >= from);
+  const first = win.length >= 2 ? win[0] : r[0];
+  const days = daysBetween(first.date, last.date);
+  if (days < 7 || last.km <= first.km) return 0;
+  return (last.km - first.km) / days;
+}
+
+/* Consumo real pelo método tanque cheio → tanque cheio (com alternativa simples) */
+function realConsumption() {
+  const list = APP.fuel.filter(f => f.km > 0).sort((a, b) => a.km - b.km || (a.date || '').localeCompare(b.date || ''));
+  if (list.length < 2) return 0;
+  let km = 0, liters = 0, lastFull = null, acc = 0;
+  list.forEach(f => {
+    if (lastFull) acc += f.liters;
+    if (f.full) {
+      if (lastFull && f.km > lastFull.km) { km += f.km - lastFull.km; liters += acc; }
+      lastFull = f; acc = 0;
+    }
+  });
+  if (km > 0 && liters > 0) return km / liters;
+  const tKm = list[list.length - 1].km - list[0].km;
+  const tL = sum(list.slice(1), f => f.liters);
+  return tKm > 0 && tL > 0 ? tKm / tL : 0;
+}
+
+function currentConsumption() { return realConsumption() || APP.settings.consumption || 0; }
+
+/* Lista unificada de todos os gastos */
+function allCosts() {
+  const out = [];
+  APP.fuel.forEach(f => out.push({ id: f.id, src: 'fuel', cat: 'fuel', date: f.date, value: f.value, icon: '⛽', label: `Abastecimento • ${fmtNum(f.liters, 2)} L`, sub: [FUEL_NAMES[f.fuelType] || '', f.station || '', f.km ? fmtKm(f.km) + ' km' : ''].filter(Boolean).join(' • ') }));
+  APP.maintenance.forEach(m => {
+    const item = APP.maintenanceItems.find(i => i.name === m.type);
+    out.push({ id: m.id, src: 'maintenance', cat: 'maint', date: m.date, value: m.value, icon: item ? item.icon : '🔧', label: m.type, sub: [m.km ? fmtKm(m.km) + ' km' : '', m.place || '', m.notes || ''].filter(Boolean).join(' • ') });
+  });
+  APP.expenses.forEach(e => out.push({ id: e.id, src: 'expenses', cat: 'other', date: e.date, value: e.value, icon: EXP_ICONS[e.category] || '🧾', label: e.desc, sub: EXP_NAMES[e.category] || e.category || '' }));
+  APP.documents.filter(d => d.paid).forEach(d => out.push({ id: d.id, src: 'documents', cat: 'docs', date: d.paidDate || d.dueDate, value: d.value, icon: DOC_ICONS[d.type] || '📄', label: d.desc, sub: 'Documento pago' }));
+  APP.fines.filter(d => d.paid).forEach(d => out.push({ id: d.id, src: 'fines', cat: 'docs', date: d.paidDate || d.dueDate, value: d.value, icon: '🚨', label: d.desc, sub: 'Multa paga' }));
+  APP.epis.filter(e => e.value > 0).forEach(e => out.push({ id: e.id, src: 'epis', cat: 'other', date: e.date, value: e.value, icon: EPI_ICONS[e.type] || '🦺', label: EPI_NAMES[e.type] || 'Equipamento', sub: 'Equipamento' }));
+  return out.filter(c => c.date).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+}
+
+function costsByCat(costs) {
+  const t = { fuel: 0, maint: 0, docs: 0, other: 0 };
+  costs.forEach(c => { t[c.cat] += c.value; });
+  return t;
+}
+
+function monthTotals(costs) {
+  const m = {};
+  costs.forEach(c => { const k = monthKey(c.date); m[k] = (m[k] || 0) + c.value; });
+  return m;
+}
+
+function monthWithinBudget() {
+  const b = APP.settings.monthlyBudget;
+  if (!b) return false;
+  const cur = monthKey(todayStr());
+  const totals = monthTotals(allCosts());
+  return Object.entries(totals).some(([k, v]) => k < cur && v > 0 && v <= b);
+}
+
+/* Custo de desgaste por km (manutenção + peças dos últimos 12 meses / km rodados) */
+function wearCostPerKm() {
+  const range = [addDays(todayStr(), -365), todayStr()];
+  const km = kmInRange(range);
+  if (km < 300) return 0;
+  const costs = allCosts().filter(c => inRange(c.date, range) && (c.cat === 'maint' || (c.src === 'expenses' && c.sub === EXP_NAMES.pecas)));
+  return sum(costs, c => c.value) / km;
+}
+
+/* =====================================================
+   INIT
+   ===================================================== */
+document.addEventListener('DOMContentLoaded', () => {
+  document.body.classList.toggle('is-android', IS_ANDROID);
+  loadFromStorage();
+  initDateInputs();
+  updateCurrentDate();
+  renderAll();
+  checkCredentials();
+  checkAutoNightMode();
+  initOfflineDetection();
+  setupServiceWorker();
+  setupKeyboardShortcuts();
+  setupResizeObserver();
+  setupAutoSave();
+  setupBackupUI();
+  if (APP.user) handleHashRoute();
+  window.addEventListener('hashchange', handleHashRoute);
+  let lastDay = todayStr();
+  setInterval(() => {
+    if (todayStr() !== lastDay) { lastDay = todayStr(); resetDailyCounters(); updateCurrentDate(); renderAll(); }
+  }, 60000);
+});
+
+function handleHashRoute() {
+  const page = (location.hash || '').replace('#', '');
+  if (page && PAGE_INFO[page] && APP.user) navigateTo(page);
+}
+
+function initDateInputs() {
+  const today = todayStr();
+  document.querySelectorAll('input[type="date"]').forEach(i => {
+    if (!i.value && !i.dataset.noDefault) i.value = today;
+  });
+}
+
+function updateCurrentDate() {
+  const el = $('currentDate');
+  if (el) el.textContent = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+function showApp() {
+  $('authScreen').classList.add('hidden');
+  $('app').classList.add('active');
+  $('fab').classList.add('visible');
+  const name = APP.user?.name || 'M';
+  $('userName').textContent = name;
+  $('drawerUserName').textContent = name;
+  setTimeout(() => { renderAll(); maybeAutoBackup(); syncReminders(); }, 0);
+}
+
+function renderAll() {
+  resetDailyCounters();
+  updateDashboard();
+  renderFuel();
+  renderMaintenanceItems();
+  renderMaintenanceHistory();
+  renderExpenses();
+  renderDocs();
+  renderGoals();
+  renderChecklist();
+  renderEpis();
+  renderAchievements();
+  renderAnnual();
+  renderHistory();
+  loadSettingsForm();
+  prefillCalculator();
+  updateMotoInfo();
+}
+
+/* =====================================================
+   AUTH (contas locais com senha criptografada - SHA-256 + salt)
+   ===================================================== */
+function getAccounts() {
+  try { return JSON.parse(localStorage.getItem('mg5_accounts')) || {}; } catch (e) { return {}; }
+}
+function saveAccounts(acc) { localStorage.setItem('mg5_accounts', JSON.stringify(acc)); }
+function createAccount(name, email, password) {
+  const acc = getAccounts();
+  const salt = randomSalt();
+  acc[email.toLowerCase()] = { name, email, salt, hash: hashPassword(password, salt), created: new Date().toISOString() };
+  saveAccounts(acc);
+  return acc[email.toLowerCase()];
+}
+
+function migrateLegacyCredentials() {
+  // Versões antigas guardavam a senha em texto puro: converte para hash e apaga.
+  try {
+    const cred = localStorage.getItem('mg5_cred');
+    if (cred) {
+      const { email, password } = JSON.parse(cred);
+      if (email && password && !getAccounts()[email.toLowerCase()]) {
+        let name = email.split('@')[0];
+        try { name = JSON.parse(localStorage.getItem('mg5_user'))?.name || name; } catch (e) {}
+        createAccount(name, email, password);
+      }
+      if (email) localStorage.setItem('mg5_last_email', email);
+      localStorage.removeItem('mg5_cred');
+    }
+  } catch (e) { localStorage.removeItem('mg5_cred'); }
+}
+
+function switchAuthTab(idx, el) {
+  document.querySelectorAll('.auth-tab').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  $('loginForm').classList.toggle('hidden', idx !== 0);
+  $('registerForm').classList.toggle('hidden', idx !== 1);
+}
+
+function loginAs(account, remember) {
+  APP.user = { email: account.email, name: account.name };
+  if (remember) {
+    localStorage.setItem('mg5_user', JSON.stringify(APP.user));
+    localStorage.setItem('mg5_last_email', account.email);
+  } else {
+    localStorage.removeItem('mg5_user');
+  }
+  showApp();
+  handleHashRoute();
+}
+
+function handleLogin(e) {
+  e.preventDefault();
+  const email = $('loginEmail').value.trim();
+  const password = $('loginPass').value;
+  const remember = $('rememberMe').checked;
+  const accounts = getAccounts();
+  let account = accounts[email.toLowerCase()];
+  if (!account) {
+    // Primeiro acesso de quem usava uma versão antiga (sem contas): define a senha agora.
+    let legacy = null;
+    try { legacy = JSON.parse(localStorage.getItem('mg5_user')); } catch (err) {}
+    const noAccounts = Object.keys(accounts).length === 0;
+    if (noAccounts && (!legacy || (legacy.email || '').toLowerCase() === email.toLowerCase())) {
+      if (password.length < 6) { showToast('Senha deve ter 6+ caracteres', 'error'); return; }
+      account = createAccount(legacy?.name || email.split('@')[0], email, password);
+      showToast('🔐 Senha definida para esta conta', 'success');
+    } else {
+      showToast('Conta não encontrada. Cadastre-se.', 'error');
+      vibrate(200);
+      return;
+    }
+  } else if (hashPassword(password, account.salt) !== account.hash) {
+    showToast('Senha incorreta', 'error');
+    vibrate(200);
+    return;
+  }
+  $('loginPass').value = '';
+  loginAs(account, remember);
+  showToast('Bem-vindo, ' + account.name + '!', 'success');
+  vibrate([50, 50, 50]);
+}
+
+function handleRegister(e) {
+  e.preventDefault();
+  const name = $('regName').value.trim();
+  const email = $('regEmail').value.trim();
+  const pass = $('regPass').value;
+  if (pass.length < 6) { showToast('Senha deve ter 6+ caracteres', 'error'); return; }
+  if (getAccounts()[email.toLowerCase()]) { showToast('E-mail já cadastrado. Faça login.', 'warning'); return; }
+  const account = createAccount(name, email, pass);
+  e.target.reset();
+  loginAs(account, true);
+  showToast('Conta criada! Cadastre sua moto em Configurações.', 'success');
+  vibrate([50, 50, 50]);
+}
+
+function checkCredentials() {
+  const email = localStorage.getItem('mg5_last_email');
+  if (email) {
+    $('credBox').classList.remove('hidden');
+    $('credEmail').textContent = email;
+    $('loginEmail').value = email;
+  }
+}
+
+function forgetCredentials() {
+  localStorage.removeItem('mg5_last_email');
+  $('credBox').classList.add('hidden');
+  $('loginEmail').value = '';
+  $('loginPass').value = '';
+  showToast('E-mail esquecido', 'warning');
+}
+
+function openResetPassword() {
+  $('rpEmail').value = $('loginEmail').value;
+  openModal('modalResetPass');
+}
+
+function resetPassword(e) {
+  e.preventDefault();
+  const email = $('rpEmail').value.trim();
+  const p1 = $('rpPass').value, p2 = $('rpPass2').value;
+  const acc = getAccounts();
+  const account = acc[email.toLowerCase()];
+  if (!account) { showToast('Conta não encontrada neste aparelho', 'error'); return; }
+  if (p1.length < 6) { showToast('Senha deve ter 6+ caracteres', 'error'); return; }
+  if (p1 !== p2) { showToast('As senhas não conferem', 'error'); return; }
+  account.salt = randomSalt();
+  account.hash = hashPassword(p1, account.salt);
+  saveAccounts(acc);
+  closeModal('modalResetPass');
+  e.target.reset();
+  $('loginEmail').value = email;
+  showToast('🔐 Senha redefinida! Faça login.', 'success');
+}
+
+function handleLogout() {
+  if (confirm('Deseja realmente sair?')) {
+    persist();
+    localStorage.removeItem('mg5_user');
+    location.hash = '';
+    location.reload();
+  }
+}
+
+/* =====================================================
+   NAVIGATION
+   ===================================================== */
+const PAGE_INFO = {
+  dashboard: { title: 'Painel', sub: 'Visão geral' },
+  fuel: { title: 'Combustível', sub: 'Abastecimentos' },
+  maintenance: { title: 'Manutenção', sub: 'Revisões e trocas' },
+  expenses: { title: 'Despesas', sub: 'Outros gastos' },
+  docs: { title: 'Documentos', sub: 'IPVA e multas' },
+  calculator: { title: 'Calculadoras', sub: 'Viagem e combustível' },
+  goals: { title: 'Reservas', sub: 'Guardar dinheiro' },
+  simulator: { title: 'Simulador', sub: 'Trocar de moto' },
+  checklist: { title: 'Checklist', sub: 'Segurança' },
+  epis: { title: 'Equipamentos', sub: 'Validade' },
+  annual: { title: 'Resumo Anual', sub: 'Gastos do ano' },
+  history: { title: 'Histórico', sub: 'Todos os gastos' },
+  pdf: { title: 'PDF', sub: 'Relatório' },
+  achievements: { title: 'Conquistas', sub: 'Progresso' },
+  backup: { title: 'Backup', sub: 'Dados' },
+  settings: { title: 'Configurações', sub: 'Moto e perfil' }
+};
+
+const PAGE_RENDERERS = {
+  dashboard: updateDashboard,
+  fuel: renderFuel,
+  maintenance: () => { renderMaintenanceItems(); renderMaintenanceHistory(); },
+  expenses: renderExpenses,
+  docs: renderDocs,
+  calculator: () => { prefillCalculator(); calcTrip(); calcFlex(); },
+  goals: renderGoals,
+  checklist: renderChecklist,
+  epis: renderEpis,
+  annual: renderAnnual,
+  history: renderHistory,
+  achievements: renderAchievements,
+  settings: loadSettingsForm,
+  pdf: () => { if (!$('pdfStart').dataset.touched) setPdfPeriod('month'); }
+};
+
+let currentPage = 'dashboard';
+function navigateTo(page, tabEl) {
+  if (!PAGE_INFO[page]) page = 'dashboard';
+  currentPage = page;
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  const pageEl = $('page-' + page);
+  if (pageEl) pageEl.classList.add('active');
+  document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+  const tab = tabEl || document.querySelector(`.tab-item[data-page="${page}"]`);
+  if (tab) tab.classList.add('active');
+  document.querySelectorAll('.drawer-nav-item').forEach(b => b.classList.toggle('active', b.dataset.page === page));
+  const info = PAGE_INFO[page];
+  $('headerTitle').textContent = info.title;
+  $('headerSub').textContent = info.sub;
+  $('mainEl').scrollTop = 0;
+  const renderer = PAGE_RENDERERS[page];
+  if (renderer) setTimeout(renderer, 50);
+  vibrate(20);
+}
+
+function toggleDrawer() {
+  $('drawer').classList.toggle('active');
+  $('drawerOverlay').classList.toggle('active');
+}
+
+function applyTheme(theme, save = true) {
+  APP.theme = theme;
+  if (theme === 'light') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', theme);
+  const tt = $('themeText');
+  if (tt) tt.textContent = theme === 'light' ? 'Modo Escuro' : theme === 'dark' ? 'Modo Noturno' : 'Modo Claro';
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', theme === 'light' ? '#6366f1' : theme === 'dark' ? '#151a28' : '#000000');
+  if (IS_ANDROID && window.AndroidBridge.setTheme) {
+    try { window.AndroidBridge.setTheme(theme); } catch (e) {}
+  }
+  if (save) persist();
+}
+
+function toggleTheme() {
+  const themes = ['light', 'dark', 'night'];
+  applyTheme(themes[(themes.indexOf(APP.theme) + 1) % themes.length]);
+  setTimeout(redrawVisibleCharts, 100);
+}
+
+function redrawVisibleCharts() {
+  if ($('page-dashboard').classList.contains('active')) renderMonthChart();
+  if ($('page-maintenance').classList.contains('active') && !$('maintTab2').classList.contains('hidden')) renderMaintChart();
+  if ($('page-annual').classList.contains('active')) renderAnnualChart();
+}
+
+function toggleOneHand() {
+  APP.oneHandMode = !APP.oneHandMode;
+  document.body.classList.toggle('one-hand', APP.oneHandMode);
+  $('oneHandBtn').classList.toggle('active', APP.oneHandMode);
+  showToast(APP.oneHandMode ? '🧤 Modo uma mão ativado' : 'Modo normal', 'success');
+  vibrate([50, 50, 50]);
+  persist();
+}
+
+function checkAutoNightMode() {
+  if (!APP.autoNight) return;
+  const hour = new Date().getHours();
+  const isNight = hour >= 18 || hour < 6;
+  if (isNight && APP.theme === 'light') {
+    // aplica apenas visualmente, sem sobrescrever a preferência salva
+    document.documentElement.setAttribute('data-theme', 'dark');
+    if (IS_ANDROID && window.AndroidBridge.setTheme) { try { window.AndroidBridge.setTheme('dark'); } catch (e) {} }
+    const banner = $('nightBanner');
+    banner.style.display = 'block';
+    setTimeout(() => banner.style.display = 'none', 3000);
+  }
+}
+
+function initOfflineDetection() {
+  if (IS_ANDROID) return; // o app funciona 100% offline
+  const update = () => { $('offlineBanner').style.display = navigator.onLine ? 'none' : 'block'; };
+  window.addEventListener('online', update);
+  window.addEventListener('offline', update);
+  update();
+}
+
+function setupServiceWorker() {
+  if (IS_ANDROID || location.protocol === 'file:' || !('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+function setupKeyboardShortcuts() {
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey && e.key === 'n') { e.preventDefault(); openModal('modalQuickAdd'); }
+    if (e.ctrlKey && e.key === 's') { e.preventDefault(); downloadJSON(); }
+    if (e.key === 'Escape') handleAndroidBack();
+  });
+}
+
+/* Botão "voltar" do Android: fecha modal/menu, depois volta ao Painel, depois sai */
+function handleAndroidBack() {
+  const openModals = document.querySelectorAll('.modal-overlay.active');
+  if (openModals.length) { openModals[openModals.length - 1].classList.remove('active'); return true; }
+  if ($('drawer').classList.contains('active')) { toggleDrawer(); return true; }
+  if (!APP.user) return false;
+  if (currentPage !== 'dashboard') { navigateTo('dashboard'); return true; }
+  return false;
+}
+window.handleAndroidBack = handleAndroidBack;
+window.APP = APP;
+
+function setupResizeObserver() {
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(redrawVisibleCharts, 200);
+  });
+}
+
+function setupAutoSave() {
+  setInterval(() => { if (APP.user) persist(); }, 30000);
+  window.addEventListener('beforeunload', () => { if (APP.user) persist(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && APP.user) persist();
+  });
+}
+
+/* =====================================================
+   MOTO / ODÔMETRO
+   ===================================================== */
+function updateMotoInfo() {
+  const s = APP.settings;
+  const name = s.model || 'Minha moto';
+  if ($('dMotoName')) $('dMotoName').textContent = '🏍️ ' + name;
+  if ($('dMotoPlate')) $('dMotoPlate').textContent = [s.plate, s.year].filter(Boolean).join(' • ') || 'Toque em Configurações para cadastrar';
+  if ($('dOdometer')) $('dOdometer').textContent = fmtKm(s.currentKm);
+  if ($('drawerMoto')) $('drawerMoto').textContent = '🏍️ ' + name + (s.plate ? ' • ' + s.plate : '');
+}
+
+function bumpKm(km) {
+  if (km > (APP.settings.currentKm || 0)) APP.settings.currentKm = km;
+}
+
+function openUpdateKm() {
+  $('ukKm').value = APP.settings.currentKm || '';
+  $('ukDate').value = todayStr();
+  openModal('modalUpdateKm');
+  setTimeout(() => { $('ukKm').focus(); $('ukKm').select(); }, 200);
+}
+
+function saveKmReading(e) {
+  e.preventDefault();
+  const km = num('ukKm');
+  if (km <= 0) { showToast('Informe o km do painel', 'error'); return; }
+  if (km < (APP.settings.currentKm || 0) && !confirm(`O km informado (${fmtKm(km)}) é menor que o atual (${fmtKm(APP.settings.currentKm)}). Corrigir o odômetro mesmo assim?`)) return;
+  const date = $('ukDate').value || todayStr();
+  APP.kmLog.push({ id: uid(), date, km });
+  APP.kmLog = APP.kmLog.slice(-500);
+  if (km < APP.settings.currentKm) APP.settings.currentKm = km; else bumpKm(km);
+  persist();
+  closeModal('modalUpdateKm');
+  afterDataChange();
+  showToast('📏 Odômetro: ' + fmtKm(km) + ' km', 'success');
+  vibrate([50, 50, 50]);
+}
+
+/* =====================================================
+   PAINEL
+   ===================================================== */
+function setDashPeriod(p) {
+  APP.dashPeriod = p;
+  updateDashboard();
+  persist();
+}
+
+function updateDashboard() {
+  if (!$('dTotal')) return;
+  updateMotoInfo();
+  const p = APP.dashPeriod || 'month';
+  document.querySelectorAll('#dashPeriodTabs .tab').forEach(t => t.classList.toggle('active', t.dataset.p === p));
+  const range = periodRange(p);
+  const all = allCosts();
+  const costs = all.filter(c => inRange(c.date, range));
+  const cat = costsByCat(costs);
+  const total = cat.fuel + cat.maint + cat.docs + cat.other;
+  const km = kmInRange(range);
+  const fuels = APP.fuel.filter(f => inRange(f.date, range));
+  const liters = sum(fuels, f => f.liters);
+  const nMaint = APP.maintenance.filter(m => inRange(m.date, range)).length;
+  const subs = { month: 'Neste mês', '3months': 'Últimos 3 meses', year: 'Neste ano', all: 'Desde o início' };
+  $('dTotal').textContent = fmt(total);
+  $('dTotalSub').textContent = subs[p] + ' • ' + costs.length + ' lançamento(s)';
+  $('dKm').textContent = fmtKm(km);
+  $('dCostKm').textContent = km > 0 && total > 0 ? fmt(total / km) : '—';
+  $('dFuel').textContent = fmt(cat.fuel);
+  $('dFuelSub').textContent = fmtNum(liters) + ' L';
+  $('dMaint').textContent = fmt(cat.maint);
+  $('dMaintSub').textContent = nMaint + (nMaint === 1 ? ' serviço' : ' serviços');
+  $('dDocs').textContent = fmt(cat.docs);
+  $('dOther').textContent = fmt(cat.other);
+  const cons = realConsumption();
+  $('dCons').textContent = cons ? fmtNum(cons) + ' km/L' : '—';
+  $('dFuelPrice').textContent = liters > 0 ? fmt(cat.fuel / liters) : '—';
+  renderBudget(all);
+  renderDashAlerts();
+  renderNextMaint();
+  renderRecentCosts(all);
+  setTimeout(renderMonthChart, 30);
+}
+
+function renderBudget(all) {
+  const today = todayStr();
+  const spent = sum(all.filter(c => monthKey(c.date) === monthKey(today)), c => c.value);
+  const budget = APP.settings.monthlyBudget || 0;
+  const d = parseDate(today);
+  const daysInMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  const projection = spent / d.getDate() * daysInMonth;
+  const pct = budget > 0 ? Math.min(100, spent / budget * 100) : 0;
+  $('dBudgetValue').textContent = budget > 0 ? `${fmt(spent)} / ${fmt(budget)}` : fmt(spent);
+  const bar = $('dBudgetBar');
+  bar.style.width = (budget > 0 ? pct : 0) + '%';
+  bar.style.background = spent > budget && budget > 0 ? 'linear-gradient(90deg,var(--c-danger),#dc2626)' : pct >= 80 ? 'linear-gradient(90deg,var(--c-warning),#d97706)' : '';
+  let txt;
+  if (budget <= 0) txt = 'Defina um limite mensal em Configurações para acompanhar o orçamento.';
+  else if (spent > budget) txt = `⚠️ Orçamento estourado em ${fmt(spent - budget)}`;
+  else txt = `Restam ${fmt(budget - spent)} • ${pct.toFixed(0)}% usado`;
+  if (spent > 0 && d.getDate() >= 5 && d.getDate() < daysInMonth) txt += ` • Projeção do mês: ${fmt(projection)}`;
+  $('dBudgetText').textContent = txt;
+}
+
+function getAlerts() {
+  const alerts = [];
+  const today = todayStr();
+  APP.maintenanceItems.forEach(item => {
+    const st = maintStatus(item);
+    if (st.status === 'danger') alerts.push({ level: 'danger', icon: item.icon, text: `${item.name}: ${st.detail || 'manutenção vencida'}`, page: 'maintenance' });
+    else if (st.status === 'warning' && st.last) alerts.push({ level: 'warning', icon: item.icon, text: `${item.name}: ${st.detail}`, page: 'maintenance' });
+  });
+  [...APP.documents.map(d => ({ ...d, kind: 'Documento' })), ...APP.fines.map(f => ({ ...f, kind: 'Multa' }))].forEach(d => {
+    if (d.paid || !d.dueDate) return;
+    const left = daysBetween(today, d.dueDate);
+    if (left < 0) alerts.push({ level: 'danger', icon: d.kind === 'Multa' ? '🚨' : '📄', text: `${d.kind} vencido(a): ${d.desc}`, page: 'docs' });
+    else if (left <= 15) alerts.push({ level: 'warning', icon: d.kind === 'Multa' ? '🚨' : '📄', text: `${d.kind} vence ${left === 0 ? 'hoje' : 'em ' + left + ' dia(s)'}: ${d.desc}`, page: 'docs' });
+  });
+  APP.epis.forEach(ep => {
+    const left = epiMonthsLeft(ep);
+    if (left <= 0) alerts.push({ level: 'danger', icon: '🦺', text: `Equipamento vencido: ${EPI_NAMES[ep.type] || ep.type}`, page: 'epis' });
+    else if (left <= 1) alerts.push({ level: 'warning', icon: '🦺', text: `${EPI_NAMES[ep.type] || ep.type} vence em breve`, page: 'epis' });
+  });
+  const budget = APP.settings.monthlyBudget;
+  if (budget > 0) {
+    const spent = sum(allCosts().filter(c => monthKey(c.date) === monthKey(today)), c => c.value);
+    if (spent > budget) alerts.push({ level: 'danger', icon: '💰', text: `Orçamento do mês estourado (${fmt(spent)})`, page: 'history' });
+  }
+  const lastReading = odometerReadings().pop();
+  if (APP.fuel.length + APP.maintenance.length > 0 && (!lastReading || daysBetween(lastReading.date, today) > 30)) {
+    alerts.push({ level: 'info', icon: '📏', text: 'Atualize o km da moto para melhorar as previsões', action: 'openUpdateKm()' });
+  }
+  return alerts;
+}
+
+function renderDashAlerts() {
+  const c = $('dashAlerts');
+  if (!c) return;
+  const alerts = getAlerts();
+  if (!alerts.length) { c.innerHTML = ''; c.classList.add('hidden'); return; }
+  c.classList.remove('hidden');
+  const order = { danger: 0, warning: 1, info: 2 };
+  alerts.sort((a, b) => order[a.level] - order[b.level]);
+  c.innerHTML = `<div class="card-header"><h3 class="card-title">🔔 Alertas</h3><span class="badge badge-${alerts.some(a => a.level === 'danger') ? 'danger' : 'warning'}">${alerts.length}</span></div>
+    <div class="list">${alerts.slice(0, 6).map(a => `
+      <button class="alert-item alert-${a.level}" onclick="${a.action || `navigateTo('${a.page}')`}">
+        <span class="alert-icon">${a.icon}</span><span class="alert-text">${escapeHtml(a.text)}</span><span>›</span>
+      </button>`).join('')}
+    ${alerts.length > 6 ? `<div class="list-item-subtitle text-center">+${alerts.length - 6} alerta(s)</div>` : ''}</div>`;
+}
+
+function renderMonthChart() {
+  const canvas = $('monthChart');
+  if (!canvas || !canvas.offsetParent) return;
+  const ctx = prepCanvas(canvas);
+  const totals = monthTotals(allCosts());
+  const labels = [], vals = [];
+  const first = todayStr().slice(0, 8) + '01';
+  for (let i = 5; i >= 0; i--) {
+    const k = monthKey(addMonths(first, -i));
+    labels.push(MONTHS[parseInt(k.slice(5, 7), 10) - 1]);
+    vals.push(totals[k] || 0);
+  }
+  if (vals.every(v => v === 0)) { drawEmpty(ctx, canvas, 'Registre gastos para ver o gráfico'); return; }
+  drawBars(ctx, canvas, labels, vals, ['#6366f1'], APP.settings.monthlyBudget, 'limite');
+}
+
+function renderNextMaint() {
+  const c = $('nextMaint');
+  if (!c) return;
+  const order = { danger: 0, warning: 1, ok: 2, none: 3 };
+  const list = APP.maintenanceItems.map(i => ({ i, s: maintStatus(i) }))
+    .sort((a, b) => order[a.s.status] - order[b.s.status] || (a.s.dueDate || '9999').localeCompare(b.s.dueDate || '9999'))
+    .slice(0, 3);
+  c.innerHTML = list.map(({ i, s }) => maintItemRow(i, s, true)).join('');
+}
+
+function costRow(c, opts = {}) {
+  const editable = ['fuel', 'maintenance', 'expenses'].includes(c.src);
+  const actions = opts.actions === false ? '' : `<div class="row-actions">
+      ${editable ? `<button class="icon-btn" onclick="editCost('${c.src}',${c.id})" aria-label="Editar">✏️</button>` : ''}
+      <button class="icon-btn" onclick="deleteRecord('${c.src}',${c.id})" aria-label="Excluir">🗑️</button>
+    </div>`;
+  return `
+    <div class="list-item wrap">
+      <div class="list-item-icon">${escapeHtml(c.icon)}</div>
+      <div class="list-item-content">
+        <div class="list-item-title">${escapeHtml(c.label)}</div>
+        <div class="list-item-subtitle">${fmtDate(c.date)}${c.sub ? ' • ' + escapeHtml(c.sub) : ''}</div>
+      </div>
+      <div class="row-side">
+        <div class="list-item-value" style="color:var(--c-danger)">${fmt(c.value)}</div>
+        ${actions}
+      </div>
+    </div>`;
+}
+
+function renderRecentCosts(all) {
+  const c = $('recentCosts');
+  if (!c) return;
+  const recent = (all || allCosts()).slice(0, 5);
+  c.innerHTML = recent.length ? recent.map(x => costRow(x, { actions: false })).join('')
+    : '<div class="empty-state"><div class="empty-state-icon">🧾</div><div class="empty-state-title">Nenhum gasto ainda</div><div class="empty-state-text">Toque em ➕ para registrar abastecimento, manutenção ou despesa</div></div>';
+}
+
+/* Exclusão / edição genérica */
+const RECORD_LABELS = { fuel: 'abastecimento', maintenance: 'manutenção', expenses: 'despesa', documents: 'documento', fines: 'multa', epis: 'equipamento', goals: 'reserva', kmLog: 'leitura de km' };
+function deleteRecord(collection, id) {
+  if (!confirm(`Excluir ${RECORD_LABELS[collection] || 'registro'}?`)) return;
+  APP[collection] = APP[collection].filter(x => x.id !== id);
+  if (collection === 'fuel' && editingFuelId === id) cancelFuelEdit();
+  persist();
+  afterDataChange();
+  showToast('🗑️ Excluído', 'warning');
+  vibrate(50);
+}
+
+function editCost(src, id) {
+  if (src === 'fuel') editFuel(id);
+  else if (src === 'maintenance') openRegisterMaint(id);
+  else if (src === 'expenses') openNewExpense(id);
+}
+
+function afterDataChange() {
+  updateDashboard();
+  renderFuel();
+  renderMaintenanceItems();
+  renderMaintenanceHistory();
+  renderExpenses();
+  renderDocs();
+  renderEpis();
+  renderGoals();
+  renderAchievements();
+  renderAnnual();
+  renderHistory();
+  loadSettingsForm();
+  syncReminders();
+  if ($('page-maintenance').classList.contains('active') && !$('maintTab2').classList.contains('hidden')) renderMaintChart();
+}
+
+/* =====================================================
+   COMBUSTÍVEL
+   ===================================================== */
+let editingFuelId = null;
+
+function updateFuelPreview() {
+  const el = $('fuelPreview');
+  const l = num('fuelLiters'), v = num('fuelValue');
+  if (!l || !v) { el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  const price = v / l;
+  const last = sortByDateDesc(APP.fuel).find(f => f.id !== editingFuelId && f.liters);
+  let txt = `Preço: <b>${fmt(price)}/L</b>`;
+  if (last) {
+    const diff = price - last.value / last.liters;
+    if (Math.abs(diff) >= 0.01) txt += ` • ${diff > 0 ? '🔺' : '🔻'} ${fmt(Math.abs(diff))} vs. último`;
+  }
+  const cons = currentConsumption();
+  if (cons) txt += ` • rende ~${fmtKm(l * cons)} km`;
+  el.innerHTML = txt;
+}
+
+function registerFuel(e) {
+  e.preventDefault();
+  const liters = num('fuelLiters'), value = num('fuelValue'), km = num('fuelKm');
+  if (liters <= 0 || value <= 0) { showToast('Informe litros e valor', 'error'); return; }
+  const data = {
+    liters, value, km,
+    date: $('fuelDate').value || todayStr(),
+    full: $('fuelFull').checked,
+    fuelType: $('fuelType').value,
+    station: $('fuelStation').value.trim()
+  };
+  const wasEditing = !!editingFuelId;
+  if (editingFuelId) {
+    const f = APP.fuel.find(x => x.id === editingFuelId);
+    if (f) Object.assign(f, data);
+  } else {
+    APP.fuel.push({ id: uid(), ...data });
+    APP.settings.fuelPrice = +(value / liters).toFixed(2);
+  }
+  bumpKm(km);
+  persist();
+  cancelFuelEdit();
+  afterDataChange();
+  showToast(wasEditing ? '✏️ Abastecimento atualizado' : '⛽ Registrado! ' + fmt(value / liters) + '/L', 'success');
+  vibrate([50, 50, 50]);
+}
+
+function editFuel(id) {
+  const f = APP.fuel.find(x => x.id === id);
+  if (!f) return;
+  navigateTo('fuel');
+  editingFuelId = id;
+  $('fuelLiters').value = f.liters;
+  $('fuelValue').value = f.value;
+  $('fuelKm').value = f.km || '';
+  $('fuelDate').value = f.date;
+  $('fuelType').value = f.fuelType || 'gasolina';
+  $('fuelStation').value = f.station || '';
+  $('fuelFull').checked = f.full !== false;
+  $('fuelSubmit').textContent = '💾 Salvar alterações';
+  $('fuelCancelEdit').classList.remove('hidden');
+  updateFuelPreview();
+}
+
+function cancelFuelEdit() {
+  editingFuelId = null;
+  const form = $('fuelForm');
+  if (!form) return;
+  form.reset();
+  $('fuelFull').checked = true;
+  $('fuelSubmit').textContent = '⛽ Registrar Abastecimento';
+  $('fuelCancelEdit').classList.add('hidden');
+  $('fuelPreview').classList.add('hidden');
+  initDateInputs();
+  const last = sortByDateDesc(APP.fuel)[0];
+  if (last && last.fuelType) $('fuelType').value = last.fuelType;
+  $('fuelKm').placeholder = APP.settings.currentKm ? 'Atual: ' + APP.settings.currentKm : '';
+}
+
+function renderFuel() {
+  const c = $('fuelList');
+  if (!c) return;
+  const cons = realConsumption();
+  const month = APP.fuel.filter(f => monthKey(f.date) === monthKey(todayStr()));
+  const last = sortByDateDesc(APP.fuel)[0];
+  $('fuelCons').textContent = cons ? fmtNum(cons) + ' km/L' : '—';
+  const tank = APP.settings.tank;
+  $('fuelConsSub').textContent = cons && tank ? `Autonomia ~${fmtKm(cons * tank)} km` : cons ? 'Tanque cheio a tanque cheio' : 'Precisa de 2 abastecimentos com km';
+  $('fuelPriceLast').textContent = last && last.liters ? fmt(last.value / last.liters) : '—';
+  $('fuelMonth').textContent = fmt(sum(month, f => f.value));
+  $('fuelMonthL').textContent = fmtNum(sum(month, f => f.liters)) + ' L';
+  $('fuelPerKm').textContent = cons && last && last.liters ? fmt((last.value / last.liters) / cons) : '—';
+  if (!editingFuelId && !$('fuelKm').value) $('fuelKm').placeholder = APP.settings.currentKm ? 'Atual: ' + APP.settings.currentKm : '';
+  if (!APP.fuel.length) {
+    c.innerHTML = '<div class="empty-state"><div class="empty-state-icon">⛽</div><div class="empty-state-title">Nenhum abastecimento</div><div class="empty-state-text">Informe o km do odômetro e marque "tanque cheio" para calcular o consumo real</div></div>';
+    return;
+  }
+  // km/L de cada abastecimento (tanque cheio → tanque cheio)
+  const byKm = APP.fuel.filter(f => f.km > 0).sort((a, b) => a.km - b.km);
+  const perFill = {};
+  let lastFull = null, acc = 0;
+  byKm.forEach(f => {
+    if (lastFull) acc += f.liters;
+    if (f.full) {
+      if (lastFull && f.km > lastFull.km && acc > 0) perFill[f.id] = (f.km - lastFull.km) / acc;
+      lastFull = f; acc = 0;
+    }
+  });
+  c.innerHTML = sortByDateDesc(APP.fuel).slice(0, 50).map(f => `
+    <div class="list-item wrap">
+      <div class="list-item-icon">⛽</div>
+      <div class="list-item-content">
+        <div class="list-item-title">${fmtNum(f.liters, 2)} L • ${f.liters ? fmt(f.value / f.liters) + '/L' : ''}${perFill[f.id] ? ` • <span style="color:var(--c-success)">${fmtNum(perFill[f.id])} km/L</span>` : ''}</div>
+        <div class="list-item-subtitle">${fmtDate(f.date)}${f.km ? ' • ' + fmtKm(f.km) + ' km' : ''}${f.fuelType ? ' • ' + (FUEL_NAMES[f.fuelType] || '') : ''}${f.station ? ' • ' + escapeHtml(f.station) : ''}${f.full === false ? ' • parcial' : ''}</div>
+      </div>
+      <div class="row-side">
+        <div class="list-item-value" style="color:var(--c-danger)">${fmt(f.value)}</div>
+        <div class="row-actions">
+          <button class="icon-btn" onclick="editFuel(${f.id})" aria-label="Editar">✏️</button>
+          <button class="icon-btn" onclick="deleteRecord('fuel',${f.id})" aria-label="Excluir">🗑️</button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+/* =====================================================
+   CALCULADORAS
+   ===================================================== */
+function prefillCalculator() {
+  // acompanha os dados reais até o usuário digitar no campo
+  const set = (id, v) => { const el = $(id); if (el && !el.dataset.edited && document.activeElement !== el && v) el.value = v; };
+  set('tripPrice', APP.settings.fuelPrice);
+  set('tripCons', +currentConsumption().toFixed(1));
+  set('flexGas', APP.settings.fuelPrice);
+}
+
+function calcTrip() {
+  if (!$('tripKm')) return;
+  const km = num('tripKm') * ($('tripRound').checked ? 2 : 1);
+  const price = num('tripPrice'), cons = num('tripCons');
+  const liters = cons > 0 ? km / cons : 0;
+  const fuel = liters * price;
+  const wear = wearCostPerKm();
+  $('tripLiters').textContent = fmtNum(liters, 2) + ' L';
+  $('tripFuelCost').textContent = fmt(fuel);
+  $('tripTotalCost').textContent = fmt(fuel + wear * km);
+  $('tripTotalSub').textContent = wear > 0 ? `combustível + desgaste (${fmt(wear)}/km)` : 'desgaste: registre manutenções e km para estimar';
+}
+
+function calcFlex() {
+  if (!$('flexGas')) return;
+  const g = num('flexGas'), e = num('flexEth');
+  const gc = num('flexGasCons'), ec = num('flexEthCons');
+  const v = $('flexVerdict');
+  if (!g || !e) { v.className = 'verdict hidden'; return; }
+  let ratio, limit, better;
+  if (gc > 0 && ec > 0) {
+    const costG = g / gc, costE = e / ec;
+    better = costE < costG ? 'etanol' : 'gasolina';
+    v.className = 'verdict ' + (better === 'etanol' ? 'good' : 'warn');
+    v.textContent = `${better === 'etanol' ? '🌱 Etanol' : '⛽ Gasolina'} compensa: ${fmt(Math.min(costG, costE))}/km contra ${fmt(Math.max(costG, costE))}/km`;
+    return;
+  }
+  ratio = e / g;
+  limit = 0.7;
+  better = ratio <= limit ? 'etanol' : 'gasolina';
+  v.className = 'verdict ' + (better === 'etanol' ? 'good' : 'warn');
+  v.textContent = `${better === 'etanol' ? '🌱 Abasteça com etanol' : '⛽ Abasteça com gasolina'} • etanol custa ${(ratio * 100).toFixed(0)}% da gasolina (limite 70%)`;
+}
+
+/* =====================================================
+   MANUTENÇÃO
+   ===================================================== */
+function switchMaintTab(idx, el) {
+  document.querySelectorAll('#page-maintenance .tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  [0, 1, 2].forEach(i => $('maintTab' + i).classList.toggle('hidden', idx !== i));
+  if (idx === 2) setTimeout(renderMaintChart, 50);
+}
+
+function lastServiceOf(item) {
+  return APP.maintenance
+    .filter(m => m.type === item.name)
+    .sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.km - a.km)[0] || null;
+}
+
+/* Status de um item: prazo por km e/ou por tempo, com previsão de data pela média de km/dia */
+function maintStatus(item) {
+  const last = lastServiceOf(item);
+  if (!last) return { status: 'none', text: 'Sem registro', detail: 'Toque em ✅ e registre a última troca', last: null, dueDate: null };
+  const today = todayStr();
+  const curKm = APP.settings.currentKm || 0;
+  const kmSince = Math.max(0, curKm - (last.km || 0));
+  const daysSince = daysBetween(last.date, today);
+  const kmLeft = item.kmInterval > 0 ? item.kmInterval - kmSince : Infinity;
+  const daysLeft = item.dayInterval > 0 ? item.dayInterval - daysSince : Infinity;
+  const kpd = kmPerDay();
+  const dues = [];
+  if (daysLeft !== Infinity) dues.push(addDays(last.date, item.dayInterval));
+  if (kmLeft !== Infinity && kpd > 0) dues.push(addDays(today, Math.max(0, Math.floor(kmLeft / kpd))));
+  const dueDate = dues.sort()[0] || null;
+  const parts = [];
+  if (kmLeft !== Infinity) parts.push(kmLeft >= 0 ? `faltam ${fmtKm(kmLeft)} km` : `${fmtKm(-kmLeft)} km atrasado`);
+  if (daysLeft !== Infinity) parts.push(daysLeft >= 0 ? `${daysLeft} dias` : `${-daysLeft} dias atrasado`);
+  if (dueDate && kmLeft > 0 && daysLeft > 0) parts.push('previsão ' + fmtDate(dueDate));
+  const detail = parts.join(' • ');
+  if (kmLeft <= 0 || daysLeft <= 0) return { status: 'danger', text: 'Vencido', detail, last, dueDate };
+  const near = (item.kmInterval > 0 && kmSince >= item.kmInterval * 0.85) || (item.dayInterval > 0 && daysSince >= item.dayInterval * 0.85) || (dueDate && daysBetween(today, dueDate) <= 15);
+  if (near) return { status: 'warning', text: 'Atenção', detail, last, dueDate };
+  return { status: 'ok', text: 'Em dia', detail, last, dueDate };
+}
+
+function maintItemRow(item, st, compact) {
+  const intervals = [item.kmInterval ? 'a cada ' + fmtKm(item.kmInterval) + ' km' : '', item.dayInterval ? (item.dayInterval % 365 === 0 ? (item.dayInterval / 365) + ' ano(s)' : item.dayInterval + ' dias') : ''].filter(Boolean).join(' ou ');
+  return `
+    <div class="list-item wrap"${compact ? ` onclick="navigateTo('maintenance')" style="cursor:pointer"` : ''}>
+      <div class="list-item-icon">${escapeHtml(item.icon)}</div>
+      <div class="list-item-content">
+        <div class="list-item-title">${escapeHtml(item.name)}</div>
+        <div class="list-item-subtitle">${st.detail || intervals}${!compact && st.last ? ' • última: ' + fmtDate(st.last.date) : ''}</div>
+      </div>
+      <div class="row-side">
+        <span class="badge badge-${({ ok: 'success', none: 'primary' })[st.status] || st.status}">${st.text}</span>
+        ${compact ? '' : `<div class="row-actions">
+          <button class="icon-btn" onclick="openEditItem(${item.id})" aria-label="Editar">✏️</button>
+          <button class="icon-btn" onclick="openMarkDone(${item.id})" aria-label="Marcar como feito">✅</button>
+        </div>`}
+      </div>
+    </div>`;
+}
+
+function renderMaintenanceItems() {
+  const c = $('maintList');
+  if (!c) return;
+  let ok = 0, warn = 0, danger = 0;
+  c.innerHTML = APP.maintenanceItems.map(item => {
+    const st = maintStatus(item);
+    if (st.status === 'ok') ok++; else if (st.status === 'warning') warn++; else if (st.status === 'danger') danger++;
+    return maintItemRow(item, st, false);
+  }).join('');
+  $('maintOk').textContent = ok;
+  $('maintWarn').textContent = warn;
+  $('maintDanger').textContent = danger;
+  $('maintTotal').textContent = fmtShort(sum(APP.maintenance, m => m.value));
+  const kpd = kmPerDay();
+  $('maintKmInfo').textContent = `📏 Odômetro: ${fmtKm(APP.settings.currentKm)} km${kpd ? ' • média ' + fmtNum(kpd) + ' km/dia' : ''}`;
+  const sel = $('rmType');
+  if (sel) {
+    const cur = sel.value;
+    sel.innerHTML = APP.maintenanceItems.map(i => `<option value="${escapeHtml(i.name)}">${escapeHtml(i.icon)} ${escapeHtml(i.name)}</option>`).join('') + '<option value="Outros">🔧 Outros serviços</option>';
+    if (cur) sel.value = cur;
+  }
+}
+
+function renderMaintenanceHistory() {
+  const c = $('maintHistory');
+  if (!c) return;
+  if (!APP.maintenance.length) {
+    c.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📜</div><div class="empty-state-title">Sem histórico</div><div class="empty-state-text">Registre as manutenções já feitas para o app calcular as próximas</div></div>';
+    return;
+  }
+  c.innerHTML = allCosts().filter(x => x.src === 'maintenance').map(x => costRow(x)).join('');
+}
+
+let editingMaintId = null;
+function openRegisterMaint(id) {
+  renderMaintenanceItems();
+  const m = id ? APP.maintenance.find(x => x.id === id) : null;
+  editingMaintId = m ? m.id : null;
+  $('rmTitle').textContent = m ? '✏️ Editar Manutenção' : '📝 Registrar Manutenção';
+  if (m) {
+    if (![...$('rmType').options].some(o => o.value === m.type)) $('rmType').insertAdjacentHTML('beforeend', `<option value="${escapeHtml(m.type)}">${escapeHtml(m.type)}</option>`);
+    $('rmType').value = m.type;
+    $('rmValue').value = m.value;
+    $('rmKm').value = m.km || '';
+    $('rmDate').value = m.date;
+    $('rmPlace').value = m.place || '';
+    $('rmNotes').value = m.notes || '';
+  } else {
+    $('rmValue').value = '';
+    $('rmKm').value = APP.settings.currentKm || '';
+    $('rmDate').value = todayStr();
+    $('rmPlace').value = '';
+    $('rmNotes').value = '';
+    const item = APP.maintenanceItems.find(i => i.name === $('rmType').value);
+    if (item && item.avgCost) $('rmValue').placeholder = 'Média: ' + item.avgCost;
+  }
+  openModal('modalRegisterMaint');
+}
+
+function registerMaintenance(e) {
+  e.preventDefault();
+  const km = num('rmKm');
+  const data = {
+    type: $('rmType').value,
+    value: num('rmValue'),
+    km,
+    date: $('rmDate').value || todayStr(),
+    place: $('rmPlace').value.trim(),
+    notes: $('rmNotes').value.trim()
+  };
+  if (editingMaintId) {
+    const m = APP.maintenance.find(x => x.id === editingMaintId);
+    if (m) Object.assign(m, data);
+  } else {
+    APP.maintenance.push({ id: uid(), ...data });
+  }
+  bumpKm(km);
+  const wasEditing = !!editingMaintId;
+  editingMaintId = null;
+  persist();
+  closeModal('modalRegisterMaint');
+  afterDataChange();
+  showToast(wasEditing ? '✏️ Manutenção atualizada' : '✅ Manutenção registrada!', 'success');
+  vibrate([50, 50, 50]);
+}
+
+function createNewItem(e) {
+  e.preventDefault();
+  const name = $('niName').value.trim();
+  if (APP.maintenanceItems.some(i => i.name.toLowerCase() === name.toLowerCase())) { showToast('Já existe um item com esse nome', 'warning'); return; }
+  const icon = document.querySelector('#niIcons button.active')?.textContent || '🔧';
+  APP.maintenanceItems.push({
+    id: uid(),
+    name,
+    icon,
+    category: $('niCategory').value,
+    kmInterval: num('niKmInterval'),
+    dayInterval: num('niDayInterval'),
+    avgCost: num('niCost')
+  });
+  persist();
+  afterDataChange();
+  closeModal('modalNewItem');
+  e.target.reset();
+  showToast('➕ Item criado!', 'success');
+  vibrate([50, 50, 50]);
+}
+
+const ITEM_ICONS = ['🔧', '🛢️', '🛞', '🔋', '🛑', '⛓️', '💡', '🌬️', '⚡', '🧰'];
+let currentEditId = null;
+function openEditItem(id) {
+  const item = APP.maintenanceItems.find(i => i.id === id);
+  if (!item) return;
+  currentEditId = id;
+  $('eiName').value = item.name;
+  $('eiCategory').value = item.category;
+  $('eiKm').value = item.kmInterval;
+  $('eiDays').value = item.dayInterval;
+  $('eiCost').value = item.avgCost;
+  const icons = ITEM_ICONS.slice();
+  if (!icons.includes(item.icon)) icons.push(item.icon);
+  $('eiIcons').innerHTML = icons.map(i =>
+    `<button type="button" class="${i === item.icon ? 'active' : ''}" onclick="selectIcon(this)">${escapeHtml(i)}</button>`
+  ).join('');
+  openModal('modalEditItem');
+}
+
+function selectIcon(btn) {
+  btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function saveEditedItem(e) {
+  e.preventDefault();
+  const item = APP.maintenanceItems.find(i => i.id === currentEditId);
+  if (!item) return;
+  const oldName = item.name;
+  item.name = $('eiName').value.trim();
+  item.icon = document.querySelector('#eiIcons button.active')?.textContent || item.icon;
+  item.category = $('eiCategory').value;
+  item.kmInterval = num('eiKm');
+  item.dayInterval = num('eiDays');
+  item.avgCost = num('eiCost');
+  // mantém o histórico ligado ao item renomeado
+  if (oldName !== item.name) APP.maintenance.forEach(m => { if (m.type === oldName) m.type = item.name; });
+  persist();
+  afterDataChange();
+  closeModal('modalEditItem');
+  showToast('✅ Salvo!', 'success');
+  vibrate([50, 50, 50]);
+}
+
+function deleteMaintItem() {
+  const item = APP.maintenanceItems.find(i => i.id === currentEditId);
+  if (!item || !confirm(`Remover o item "${item.name}"? O histórico será mantido.`)) return;
+  APP.maintenanceItems = APP.maintenanceItems.filter(i => i.id !== currentEditId);
+  persist();
+  afterDataChange();
+  closeModal('modalEditItem');
+  showToast('🗑️ Item removido', 'warning');
+}
+
+function restoreDefaultItem() {
+  if (confirm('Restaurar a lista de itens padrão? Itens personalizados serão removidos (o histórico é mantido).')) {
+    APP.maintenanceItems = DEFAULT_ITEMS.map(i => ({ ...i }));
+    persist();
+    afterDataChange();
+    closeModal('modalEditItem');
+    showToast('🔄 Padrão restaurado', 'warning');
+  }
+}
+
+let markDoneItemId = null;
+function openMarkDone(id) {
+  const item = APP.maintenanceItems.find(i => i.id === id);
+  if (!item) return;
+  markDoneItemId = id;
+  $('mdItemName').textContent = item.icon + ' ' + item.name;
+  $('mdValue').value = item.avgCost || '';
+  $('mdKm').value = APP.settings.currentKm || '';
+  $('mdDate').value = todayStr();
+  $('mdPlace').value = '';
+  $('mdNotes').value = '';
+  openModal('modalMarkDone');
+}
+
+function confirmMarkDone(e) {
+  e.preventDefault();
+  const item = APP.maintenanceItems.find(i => i.id === markDoneItemId);
+  if (!item) return;
+  const km = num('mdKm');
+  const value = num('mdValue');
+  APP.maintenance.push({
+    id: uid(),
+    type: item.name,
+    value,
+    km,
+    date: $('mdDate').value || todayStr(),
+    place: $('mdPlace').value.trim(),
+    notes: $('mdNotes').value.trim()
+  });
+  // custo médio acompanha o preço real
+  if (value > 0) {
+    const prices = APP.maintenance.filter(m => m.type === item.name && m.value > 0).slice(-3).map(m => m.value);
+    item.avgCost = +(sum(prices) / prices.length).toFixed(2);
+  }
+  bumpKm(km);
+  persist();
+  closeModal('modalMarkDone');
+  afterDataChange();
+  showToast('✅ ' + item.name + ' registrado!', 'success');
+  vibrate([50, 50, 50]);
+}
+
+/* =====================================================
+   GRÁFICOS (canvas puro, sem bibliotecas)
+   ===================================================== */
+function prepCanvas(canvas) {
+  const ctx = canvas.getContext('2d');
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const w = rect.width, h = Math.max(200, rect.height);
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  canvas.style.width = w + 'px';
+  canvas.style.height = h + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  canvas.cssW = w;
+  canvas.cssH = h;
+  ctx.clearRect(0, 0, w, h);
+  return ctx;
+}
+
+function drawEmpty(ctx, canvas, text) {
+  ctx.fillStyle = getCSS('--text-3');
+  ctx.font = '14px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(text, canvas.cssW / 2, canvas.cssH / 2);
+}
+
+function getCSS(varName) {
+  return getComputedStyle(document.documentElement).getPropertyValue(varName).trim() || '#475569';
+}
+
+const MAINT_CATS = { motor: 'Motor', rodagem: 'Rodagem', freios: 'Freios', eletrica: 'Elétrica', geral: 'Geral' };
+function renderMaintChart() {
+  const canvas = $('maintChart');
+  if (!canvas || !canvas.offsetParent) return;
+  const ctx = prepCanvas(canvas);
+  const cats = { motor: 0, rodagem: 0, freios: 0, eletrica: 0, geral: 0 };
+  APP.maintenance.forEach(m => {
+    const item = APP.maintenanceItems.find(i => i.name === m.type);
+    const cat = item && cats[item.category] !== undefined ? item.category : 'geral';
+    cats[cat] += m.value;
+  });
+  const vals = Object.values(cats);
+  const colors = ['#ef4444', '#f59e0b', '#a855f7', '#3b82f6', '#10b981'];
+  if (sum(vals) === 0) { drawEmpty(ctx, canvas, 'Sem dados de manutenção'); return; }
+  drawDoughnut(ctx, canvas, Object.values(MAINT_CATS), vals, colors);
+}
+
+function drawDoughnut(ctx, canvas, labels, data, colors) {
+  const W = canvas.cssW, H = canvas.cssH;
+  const legendW = 140;
+  const cx = (W - legendW) / 2;
+  const cy = H / 2;
+  const r = Math.max(20, Math.min(cx, cy) - 10);
+  const total = data.reduce((a, b) => a + b, 0) || 1;
+  let angle = -Math.PI / 2;
+  data.forEach((v, i) => {
+    if (v === 0) return;
+    const slice = (v / total) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, angle, angle + slice);
+    ctx.arc(cx, cy, r * 0.6, angle + slice, angle, true);
+    ctx.closePath();
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.fill();
+    angle += slice;
+  });
+  ctx.fillStyle = getCSS('--text');
+  ctx.font = 'bold 13px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(fmtShort(total), cx, cy + 4);
+  ctx.font = '11px sans-serif';
+  ctx.textAlign = 'left';
+  labels.forEach((l, i) => {
+    const y = 20 + i * 20;
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.fillRect(W - legendW + 4, y - 9, 12, 12);
+    ctx.fillStyle = getCSS('--text-2');
+    ctx.fillText(`${l}: ${fmtShort(data[i])}`, W - legendW + 22, y);
+  });
+}
+
+function drawBars(ctx, canvas, labels, data, colors, refLine, refLabel) {
+  const W = canvas.cssW, H = canvas.cssH;
+  const maxPos = Math.max(...data, refLine || 0, 0);
+  const range = maxPos || 1;
+  const padding = { top: 16, right: 12, bottom: 30, left: 48 };
+  const chartW = W - padding.left - padding.right;
+  const chartH = H - padding.top - padding.bottom;
+  const zeroY = padding.top + chartH;
+  const slot = chartW / data.length;
+  const barW = slot * 0.6;
+  ctx.strokeStyle = getCSS('--border');
+  ctx.lineWidth = 1;
+  ctx.fillStyle = getCSS('--text-3');
+  ctx.font = '10px sans-serif';
+  ctx.textAlign = 'right';
+  for (let i = 0; i <= 4; i++) {
+    const val = maxPos - (range / 4) * i;
+    const y = padding.top + (chartH / 4) * i;
+    ctx.globalAlpha = 0.5;
+    ctx.beginPath(); ctx.moveTo(padding.left, y); ctx.lineTo(W - padding.right, y); ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillText(fmtShort(val), padding.left - 6, y + 3);
+  }
+  data.forEach((v, i) => {
+    const h = (Math.max(0, v) / range) * chartH;
+    const x = padding.left + i * slot + (slot - barW) / 2;
+    const over = refLine > 0 && v > refLine;
+    ctx.fillStyle = over ? '#ef4444' : colors[i % colors.length];
+    if (h > 0) { roundRect(ctx, x, zeroY - h, barW, Math.max(h, 2), 4); ctx.fill(); }
+    ctx.fillStyle = getCSS('--text-2');
+    ctx.font = '11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(labels[i], x + barW / 2, H - 10);
+  });
+  if (refLine > 0) {
+    const y = zeroY - (refLine / range) * chartH;
+    ctx.strokeStyle = '#10b981';
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(padding.left, y); ctx.lineTo(W - padding.right, y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#10b981';
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillText(refLabel || 'meta', W - padding.right, y - 4);
+  }
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  if (w < 2 * r) r = w / 2;
+  if (h < 2 * r) r = h / 2;
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/* =====================================================
+   OUTRAS DESPESAS
+   ===================================================== */
+let editingExpenseId = null;
+function openNewExpense(id) {
+  const ex = id ? APP.expenses.find(x => x.id === id) : null;
+  editingExpenseId = ex ? ex.id : null;
+  $('expTitle').textContent = ex ? '✏️ Editar Despesa' : '🧾 Nova Despesa';
+  $('expDesc').value = ex ? ex.desc : '';
+  $('expValue').value = ex ? ex.value : '';
+  $('expDate').value = ex ? ex.date : todayStr();
+  const sel = $('expCategory');
+  if (ex && ![...sel.options].some(o => o.value === ex.category)) {
+    sel.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(ex.category)}">${EXP_ICONS[ex.category] || '📦'} ${escapeHtml(EXP_NAMES[ex.category] || ex.category)}</option>`);
+  }
+  sel.value = ex ? ex.category : 'pecas';
+  openModal('modalNewExpense');
+}
+
+function createExpense(e) {
+  e.preventDefault();
+  const data = {
+    desc: $('expDesc').value.trim(),
+    value: num('expValue'),
+    date: $('expDate').value || todayStr(),
+    category: $('expCategory').value
+  };
+  if (editingExpenseId) {
+    const ex = APP.expenses.find(x => x.id === editingExpenseId);
+    if (ex) Object.assign(ex, data);
+  } else {
+    APP.expenses.push({ id: uid(), ...data });
+  }
+  const wasEditing = !!editingExpenseId;
+  editingExpenseId = null;
+  persist();
+  closeModal('modalNewExpense');
+  afterDataChange();
+  showToast(wasEditing ? '✏️ Despesa atualizada' : '🧾 Despesa registrada!', 'success');
+  vibrate([50, 50, 50]);
+}
+
+function renderExpenses() {
+  const c = $('expensesList');
+  if (!c) return;
+  const month = APP.expenses.filter(e => monthKey(e.date) === monthKey(todayStr()));
+  $('expMonthTotal').textContent = fmt(sum(month, e => e.value));
+  $('expAllTotal').textContent = fmt(sum(APP.expenses, e => e.value));
+  if (!APP.expenses.length) {
+    c.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🧾</div><div class="empty-state-title">Nenhuma despesa</div><div class="empty-state-text">Seguro, peças, acessórios, estacionamento, lavagem...</div></div>';
+    return;
+  }
+  c.innerHTML = allCosts().filter(x => x.src === 'expenses').map(x => costRow(x)).join('');
+}
+
+/* =====================================================
+   DOCUMENTOS E MULTAS
+   ===================================================== */
+function createDocument(e) {
+  e.preventDefault();
+  APP.documents.push({
+    id: uid(),
+    type: $('docType').value,
+    desc: $('docDesc').value.trim(),
+    value: num('docValue'),
+    dueDate: $('docDue').value,
+    date: todayStr(),
+    paid: false
+  });
+  persist();
+  afterDataChange();
+  closeModal('modalNewDoc');
+  e.target.reset();
+  showToast('📄 Salvo!', 'success');
+  vibrate([50, 50, 50]);
+}
+
+function createFine(e) {
+  e.preventDefault();
+  APP.fines.push({
+    id: uid(),
+    desc: $('fineDesc').value.trim(),
+    value: num('fineValue'),
+    dueDate: $('fineDue').value,
+    date: todayStr(),
+    points: num('finePoints'),
+    paid: false
+  });
+  persist();
+  afterDataChange();
+  closeModal('modalNewFine');
+  e.target.reset();
+  showToast('🚨 Registrada!', 'success');
+  vibrate([50, 50, 50]);
+}
+
+function docItem(d, kind) {
+  const daysLeft = daysBetween(todayStr(), d.dueDate);
+  let status = 'success', statusText = 'Em dia';
+  if (d.paid) statusText = '✅ Pago';
+  else if (daysLeft < 0) { status = 'danger'; statusText = 'Vencido'; }
+  else if (daysLeft <= 15) { status = 'warning'; statusText = daysLeft === 0 ? 'Hoje' : `${daysLeft}d`; }
+  const coll = kind === 'fine' ? 'fines' : 'documents';
+  return `
+    <div class="list-item wrap ${d.paid ? 'is-paid' : ''}">
+      <div class="list-item-icon">${kind === 'fine' ? '🚨' : (DOC_ICONS[d.type] || '📄')}</div>
+      <div class="list-item-content">
+        <div class="list-item-title">${escapeHtml(d.desc)}</div>
+        <div class="list-item-subtitle">${fmt(d.value)} • ${d.paid ? 'Pago em ' + fmtDate(d.paidDate) : 'Venc: ' + fmtDate(d.dueDate)}${d.points ? ' • ' + d.points + ' pts' : ''}</div>
+      </div>
+      <div class="row-side">
+        <span class="badge badge-${status}">${statusText}</span>
+        <div class="row-actions">
+          <button class="icon-btn" onclick="markDocPaid(${d.id},'${kind}')" aria-label="${d.paid ? 'Marcar como pendente' : 'Marcar como pago'}">${d.paid ? '↩️' : '✅'}</button>
+          <button class="icon-btn" onclick="deleteRecord('${coll}',${d.id})" aria-label="Excluir">🗑️</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderDocs() {
+  const c = $('docsList');
+  if (!c) return;
+  const byDue = arr => arr.slice().sort((a, b) => (a.paid - b.paid) || (a.paid ? (b.dueDate || '').localeCompare(a.dueDate || '') : (a.dueDate || '').localeCompare(b.dueDate || '')));
+  let html = `<h3 class="section-title">📄 Documentos</h3>`;
+  html += APP.documents.length ? `<div class="list">${byDue(APP.documents).map(d => docItem(d, 'doc')).join('')}</div>`
+    : '<div class="empty-state" style="padding:var(--sp-4)"><div class="empty-state-text">Cadastre IPVA, licenciamento, seguro e a validade da CNH para receber lembretes</div></div>';
+  html += `<h3 class="section-title" style="margin-top:var(--sp-4)">🚨 Multas</h3>`;
+  html += APP.fines.length ? `<div class="list">${byDue(APP.fines).map(f => docItem(f, 'fine')).join('')}</div>`
+    : '<div class="empty-state" style="padding:var(--sp-4)"><div class="empty-state-text">Nenhuma multa 🎉</div></div>';
+  const pending = sum([...APP.documents, ...APP.fines].filter(d => !d.paid), d => d.value);
+  const points = sum(APP.fines.filter(f => (f.date || f.dueDate) ? daysBetween(f.date || f.dueDate, todayStr()) <= 365 : true), f => f.points || 0);
+  $('docsPending').textContent = fmt(pending);
+  $('docsPoints').textContent = points + ' pts';
+  c.innerHTML = html;
+}
+
+function markDocPaid(id, type) {
+  const arr = type === 'doc' ? APP.documents : APP.fines;
+  const d = arr.find(x => x.id === id);
+  if (!d) return;
+  d.paid = !d.paid;
+  d.paidDate = d.paid ? todayStr() : '';
+  persist();
+  afterDataChange();
+  showToast(d.paid ? '✅ Pago! Lançado nos gastos de hoje' : '↩️ Marcado como pendente', 'success');
+  vibrate([50, 50, 50]);
+}
+
+/* =====================================================
+   RESERVAS (metas de economia)
+   ===================================================== */
+function createGoal(e) {
+  e.preventDefault();
+  APP.goals.push({
+    id: uid(),
+    name: $('goalName').value.trim(),
+    target: num('goalValue'),
+    deadline: $('goalDeadline').value,
+    current: num('goalInitial')
+  });
+  persist();
+  renderGoals();
+  renderAchievements();
+  closeModal('modalNewGoal');
+  e.target.reset();
+  showToast('🎯 Reserva criada!', 'success');
+  vibrate([50, 50, 50]);
+}
+
+function renderGoals() {
+  const c = $('goalsList');
+  if (!c) return;
+  if (!APP.goals.length) {
+    c.innerHTML = '<div class="card"><div class="empty-state"><div class="empty-state-icon">🎯</div><div class="empty-state-title">Nenhuma reserva</div><div class="empty-state-text">Ex.: IPVA do ano que vem, jogo de pneus, revisão grande</div></div></div>';
+    return;
+  }
+  const today = todayStr();
+  c.innerHTML = APP.goals.map(g => {
+    const pct = g.target > 0 ? Math.min(100, (g.current / g.target) * 100) : 0;
+    const left = Math.max(0, g.target - g.current);
+    const days = g.deadline ? daysBetween(today, g.deadline) : null;
+    let info = '';
+    if (pct >= 100) info = '🎉 Reserva completa!';
+    else if (days !== null && days > 0) info = `Faltam ${fmt(left)} • guarde ${fmt(left / Math.max(1, days / 30.44))}/mês`;
+    else if (days !== null) info = `⚠️ Prazo encerrado • faltam ${fmt(left)}`;
+    return `
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">${pct >= 100 ? '🏆' : '🎯'} ${escapeHtml(g.name)}</h3>
+          <div class="row-actions">
+            <button class="btn btn-sm btn-outline" onclick="openGoalDeposit(${g.id})">＋ Valor</button>
+            <button class="icon-btn" onclick="deleteRecord('goals',${g.id})" aria-label="Excluir">🗑️</button>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:var(--sp-2)">
+          <span style="color:var(--c-primary);font-weight:700">${fmt(g.current)}</span>
+          <span style="color:var(--text-3)">de ${fmt(g.target)}${g.deadline ? ' • até ' + fmtDate(g.deadline) : ''}</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+        <div style="display:flex;justify-content:space-between;margin-top:var(--sp-2);font-size:12px;color:var(--text-3)">
+          <span>${info}</span><b style="color:var(--c-primary)">${pct.toFixed(0)}%</b>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+let depositGoalId = null;
+function openGoalDeposit(id) {
+  const g = APP.goals.find(x => x.id === id);
+  if (!g) return;
+  depositGoalId = id;
+  $('gdName').textContent = g.name;
+  $('gdValue').value = '';
+  openModal('modalGoalDeposit');
+  setTimeout(() => $('gdValue').focus(), 200);
+}
+
+function confirmGoalDeposit(e) {
+  e.preventDefault();
+  const g = APP.goals.find(x => x.id === depositGoalId);
+  if (!g) return;
+  const v = num('gdValue');
+  const withdraw = e.submitter && e.submitter.dataset.op === 'withdraw';
+  g.current = Math.max(0, +(g.current + (withdraw ? -v : v)).toFixed(2));
+  persist();
+  renderGoals();
+  renderAchievements();
+  closeModal('modalGoalDeposit');
+  showToast(withdraw ? '➖ Valor retirado' : '💰 Valor guardado!', 'success');
+  if (g.current >= g.target && g.target > 0) { showToast('🏆 Reserva "' + g.name + '" completa!', 'success'); vibrate([100, 50, 100, 50, 200]); }
+}
+
+/* =====================================================
+   CONQUISTAS
+   ===================================================== */
+function renderAchievements() {
+  const c = $('achievementsGrid');
+  if (!c) return;
+  let unlocked = 0;
+  c.innerHTML = ACHIEVEMENTS.map(a => {
+    let is = false;
+    try { is = a.check(APP); } catch (e) {}
+    if (is) unlocked++;
+    return `
+      <div class="ach ${is ? 'on' : ''}">
+        <div style="font-size:32px;margin-bottom:var(--sp-1)">${a.icon}</div>
+        <div style="font-weight:700;font-size:13px">${a.name}</div>
+        <div style="font-size:11px;color:var(--text-3)">${a.desc}</div>
+      </div>`;
+  }).join('');
+  $('achCount').textContent = `${unlocked}/${ACHIEVEMENTS.length}`;
+  const levels = ['Iniciante', 'Aprendiz', 'Cuidadoso', 'Organizado', 'Mestre', 'Lenda', 'Lenda'];
+  $('userLevel').textContent = levels[Math.min(levels.length - 1, Math.floor(unlocked / 2))];
+}
+
+/* =====================================================
+   CHECKLIST
+   ===================================================== */
+function renderChecklist() {
+  const c = $('checklistItems');
+  if (!c) return;
+  c.innerHTML = CHECKLIST_ITEMS.map((item, i) => {
+    const on = APP.checklist.includes(i);
+    return `
+      <div class="checklist-item ${on ? 'checked' : ''}" onclick="toggleCheckItem(${i})">
+        <div class="checklist-checkbox">${on ? '✓' : ''}</div>
+        <div class="checklist-text">${item}</div>
+      </div>`;
+  }).join('');
+  const st = $('checklistStatus');
+  st.textContent = `${APP.checklist.length}/${CHECKLIST_ITEMS.length}`;
+  st.className = 'badge ' + (APP.checklist.length === CHECKLIST_ITEMS.length ? 'badge-success' : APP.checklist.length > 0 ? 'badge-warning' : 'badge-danger');
+  const log = (APP.checklistLog || []).slice(-7).reverse();
+  $('checklistLog').innerHTML = log.length ? log.map(l => `
+    <div class="kv"><span>${fmtDate(l.date)}</span><b style="color:${l.done >= l.total ? 'var(--c-success)' : 'var(--c-warning)'}">${l.done}/${l.total}</b></div>`).join('')
+    : '<div class="list-item-subtitle">Nenhum checklist salvo ainda.</div>';
+}
+
+function toggleCheckItem(i) {
+  const idx = APP.checklist.indexOf(i);
+  if (idx >= 0) APP.checklist.splice(idx, 1);
+  else APP.checklist.push(i);
+  APP.checklistDate = todayStr();
+  renderChecklist();
+  persist();
+  vibrate(20);
+}
+
+function checkAllItems() {
+  APP.checklist = CHECKLIST_ITEMS.map((_, i) => i);
+  renderChecklist();
+  vibrate(20);
+}
+
+function saveChecklist() {
+  const today = todayStr();
+  APP.checklistLog = (APP.checklistLog || []).filter(l => l.date !== today);
+  APP.checklistLog.push({ date: today, done: APP.checklist.length, total: CHECKLIST_ITEMS.length });
+  APP.checklistLog = APP.checklistLog.slice(-60);
+  persist();
+  renderChecklist();
+  renderAchievements();
+  const missing = CHECKLIST_ITEMS.length - APP.checklist.length;
+  showToast(missing ? `⚠️ Checklist salvo com ${missing} item(ns) pendente(s)` : '✅ Tudo verificado. Boa viagem!', missing ? 'warning' : 'success');
+  vibrate([50, 50, 50]);
+}
+
+/* =====================================================
+   EQUIPAMENTOS
+   ===================================================== */
+function epiMonthsLeft(ep) {
+  const bought = parseDate(ep.date);
+  if (isNaN(bought)) return ep.validity;
+  const exp = new Date(bought);
+  exp.setMonth(exp.getMonth() + (+ep.validity || 0));
+  return (exp - new Date()) / (30.44 * 86400000);
+}
+function epiExpiry(ep) {
+  const d = parseDate(ep.date);
+  if (isNaN(d)) return null;
+  d.setMonth(d.getMonth() + (+ep.validity || 0));
+  return todayStr(d);
+}
+
+function createEpi(e) {
+  e.preventDefault();
+  APP.epis.push({
+    id: uid(),
+    type: $('epiType').value,
+    date: $('epiDate').value || todayStr(),
+    validity: num('epiValidity') || 12,
+    value: num('epiValue')
+  });
+  persist();
+  afterDataChange();
+  closeModal('modalNewEpi');
+  e.target.reset();
+  $('epiValidity').value = 12;
+  showToast('🦺 Salvo!', 'success');
+  vibrate([50, 50, 50]);
+}
+
+function renderEpis() {
+  const c = $('episGrid');
+  if (!c) return;
+  if (!APP.epis.length) {
+    c.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="empty-state-icon">🪖</div><div class="empty-state-title">Nenhum equipamento</div><div class="empty-state-text">Capacetes devem ser trocados a cada 3-5 anos ou após qualquer queda. O valor pago entra nos gastos.</div></div>';
+    return;
+  }
+  c.innerHTML = APP.epis.map(ep => {
+    const left = epiMonthsLeft(ep);
+    const status = left > 3 ? 'success' : left > 0 ? 'warning' : 'danger';
+    const txt = left > 0 ? Math.ceil(left) + ' meses' : 'Vencido!';
+    return `
+      <div class="epi-card">
+        <button class="icon-btn epi-del" onclick="deleteRecord('epis',${ep.id})" aria-label="Excluir">✕</button>
+        <div style="font-size:32px;margin-bottom:var(--sp-1)">${EPI_ICONS[ep.type] || '🦺'}</div>
+        <div style="font-weight:700;font-size:13px;margin-bottom:4px">${EPI_NAMES[ep.type] || escapeHtml(ep.type)}</div>
+        <div style="font-size:11px;color:var(--text-3);margin-bottom:6px">Desde ${fmtDate(ep.date)}${ep.value ? ' • ' + fmt(ep.value) : ''}</div>
+        <span class="badge badge-${status}">${txt}</span>
+      </div>`;
+  }).join('');
+}
+
+/* =====================================================
+   RESUMO ANUAL
+   ===================================================== */
+let annualYear = new Date().getFullYear();
+function changeAnnualYear(d) {
+  annualYear += d;
+  renderAnnual();
+}
+
+function renderAnnual() {
+  if (!$('annTotal')) return;
+  const ys = String(annualYear);
+  $('annualYear').textContent = annualYear;
+  const costs = allCosts().filter(c => c.date.slice(0, 4) === ys);
+  const total = sum(costs, c => c.value);
+  const isCurrent = annualYear === new Date().getFullYear();
+  const months = isCurrent ? new Date().getMonth() + 1 : 12;
+  const km = kmInRange([ys + '-01-01', ys + '-12-31']);
+  $('annTotal').textContent = fmt(total);
+  $('annAvg').textContent = fmt(total / months);
+  $('annKm').textContent = fmtKm(km);
+  $('annCostKm').textContent = km > 0 && total > 0 ? fmt(total / km) : '—';
+  const md = Array(12).fill(0);
+  costs.forEach(c => { md[parseInt(c.date.slice(5, 7), 10) - 1] += c.value; });
+  const mx = Math.max(...md, 1);
+  const budget = APP.settings.monthlyBudget;
+  $('annualMonths').innerHTML = MONTHS.map((m, i) => `
+    <div class="annual-month">
+      <div class="annual-month-name">${m}</div>
+      <div class="annual-month-bar"><div class="annual-month-fill" style="width:${(md[i] / mx) * 100}%${budget && md[i] > budget ? ';background:var(--c-danger)' : ''}"></div></div>
+      <div class="annual-month-value">${fmt(md[i])}</div>
+    </div>`).join('');
+  setTimeout(renderAnnualChart, 30);
+}
+
+function renderAnnualChart() {
+  const canvas = $('annualChart');
+  if (!canvas || !canvas.offsetParent) return;
+  const ctx = prepCanvas(canvas);
+  const ys = String(annualYear);
+  const cat = costsByCat(allCosts().filter(c => c.date.slice(0, 4) === ys));
+  const keys = Object.keys(CAT_INFO);
+  const vals = keys.map(k => cat[k]);
+  if (sum(vals) === 0) { drawEmpty(ctx, canvas, 'Sem gastos em ' + ys); return; }
+  drawDoughnut(ctx, canvas, keys.map(k => CAT_INFO[k].name), vals, keys.map(k => CAT_INFO[k].color));
+}
+
+/* =====================================================
+   SIMULADOR
+   ===================================================== */
+function fillSimulatorFromData() {
+  const range = [addDays(todayStr(), -365), todayStr()];
+  const costs = allCosts().filter(c => inRange(c.date, range) && c.cat === 'maint');
+  const first = odometerReadings()[0];
+  const monthsSpan = first ? Math.max(1, Math.min(12, daysBetween(first.date, todayStr()) / 30.44)) : 12;
+  const kpd = kmPerDay();
+  $('simCurrentMaint').value = costs.length ? Math.round(sum(costs, c => c.value) / monthsSpan) : '';
+  $('simCurrentCons').value = +currentConsumption().toFixed(1) || '';
+  if (kpd) $('simKmMonth').value = Math.round(kpd * 30);
+  showToast(kpd ? '📥 Dados preenchidos' : '📥 Preenchido (registre km para estimar o uso mensal)', 'success');
+}
+
+function simulateMotoSwap() {
+  const cv = num('simCurrentVal');
+  const cm = num('simCurrentMaint');
+  const cc = num('simCurrentCons');
+  const nv = num('simNewVal');
+  const nm = num('simNewMaint');
+  const nc = num('simNewCons');
+  const kmMonth = num('simKmMonth');
+  const fp = APP.settings.fuelPrice;
+  const fuelCur = cc > 0 ? kmMonth / cc * fp : 0;
+  const fuelNew = nc > 0 ? kmMonth / nc * fp : 0;
+  const invest = nv - cv;
+  const sav = (cm + fuelCur) - (nm + fuelNew);
+  const pay = sav > 0 ? Math.ceil(invest / sav) : Infinity;
+  const r = $('simResult');
+  r.className = 'card mt-4';
+  r.innerHTML = `
+    <div class="card-header"><h3 class="card-title">📊 Resultado</h3></div>
+    <div style="font-size:13px">
+      <div class="kv"><span>Investimento</span><b>${fmt(invest)}</b></div>
+      ${kmMonth ? `<div class="kv"><span>Combustível/mês (atual → nova)</span><b>${fmt(fuelCur)} → ${fmt(fuelNew)}</b></div>` : ''}
+      <div class="kv"><span>Custo mensal (atual → nova)</span><b>${fmt(cm + fuelCur)} → ${fmt(nm + fuelNew)}</b></div>
+      <div class="kv"><span>Economia mensal</span><b style="color:${sav > 0 ? 'var(--c-success)' : 'var(--c-danger)'}">${fmt(sav)}</b></div>
+      <div class="kv"><span>Retorno do investimento</span><b>${invest <= 0 ? 'Imediato' : pay === Infinity ? 'Nunca' : pay + ' meses'}</b></div>
+      <div class="kv"><span>Economia/ano</span><b>${fmt(sav * 12)}</b></div>
+    </div>
+    <div style="margin-top:var(--sp-3);padding:var(--sp-3);background:${invest <= 0 || pay <= 24 ? 'rgba(16,185,129,.1)' : 'rgba(245,158,11,.1)'};border-radius:var(--r-m);font-size:13px">
+      <b>${invest <= 0 ? '✅ Troca sem custo extra!' : pay <= 24 ? '✅ Pode valer a pena' : pay === Infinity ? '❌ Não compensa financeiramente' : '⚠️ Avalie com cuidado'}</b>
+      <div style="color:var(--text-2);margin-top:4px">
+        ${invest <= 0 ? 'A venda da atual cobre a nova.' : pay <= 24 ? 'A economia paga a diferença em até 2 anos.' : pay === Infinity ? 'Os custos mensais da nova não são menores.' : 'Retorno em ' + pay + ' meses.'}
+      </div>
+    </div>`;
+  vibrate([50, 50, 50]);
+}
+
+/* =====================================================
+   HISTÓRICO
+   ===================================================== */
+let histFilter = 'all';
+function setHistFilter(f, el) {
+  histFilter = f;
+  document.querySelectorAll('#histTabs .tab').forEach(t => t.classList.remove('active'));
+  if (el) el.classList.add('active');
+  renderHistory();
+}
+
+function renderHistory() {
+  const c = $('historyList');
+  if (!c) return;
+  const q = ($('histSearch').value || '').trim().toLowerCase();
+  let list = allCosts();
+  if (histFilter !== 'all') list = list.filter(x => x.cat === histFilter);
+  if (q) list = list.filter(x => [x.label, x.sub, fmtDate(x.date), fmt(x.value), CAT_INFO[x.cat].name].join(' ').toLowerCase().includes(q));
+  $('histSummary').textContent = `${list.length} lançamento(s) • total ${fmt(sum(list, x => x.value))}`;
+  if (!list.length) {
+    c.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📜</div><div class="empty-state-title">Nada encontrado</div></div>';
+    return;
+  }
+  let html = '', lastMonth = '';
+  list.slice(0, 300).forEach(x => {
+    const mk = monthKey(x.date);
+    if (mk !== lastMonth) {
+      const mt = sum(list.filter(y => monthKey(y.date) === mk), y => y.value);
+      html += `<div class="section-title" style="display:flex;justify-content:space-between;margin-top:var(--sp-3)"><span>${monthLabel(mk)}</span><span>${fmt(mt)}</span></div>`;
+      lastMonth = mk;
+    }
+    html += costRow(x);
+  });
+  if (list.length > 300) html += '<div class="list-item-subtitle text-center">Mostrando os 300 mais recentes. Use a busca ou exporte o CSV.</div>';
+  c.innerHTML = html;
+}
+
+function csvCell(v) {
+  const s = String(v === undefined || v === null ? '' : v);
+  return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function csvNum(v) { return (Number(v) || 0).toFixed(2).replace('.', ','); }
+
+function exportCSV() {
+  const rows = [['Data', 'Categoria', 'Descrição', 'Detalhes', 'Km', 'Litros', 'Valor (R$)']];
+  allCosts().forEach(x => {
+    const rec = x.src === 'fuel' ? APP.fuel.find(f => f.id === x.id) : x.src === 'maintenance' ? APP.maintenance.find(m => m.id === x.id) : null;
+    rows.push([fmtDate(x.date), CAT_INFO[x.cat].name, x.label, x.sub || '', rec && rec.km ? rec.km : '', x.src === 'fuel' && rec ? fmtNum(rec.liters, 2) : '', csvNum(x.value)]);
+  });
+  const csv = '﻿' + rows.map(r => r.map(csvCell).join(';')).join('\r\n');
+  saveFile(`motogestao_gastos_${todayStr()}.csv`, 'text/csv', csv);
+  vibrate([50, 50, 50]);
+}
+
+/* =====================================================
+   PDF / RELATÓRIO
+   ===================================================== */
+function setPdfPeriod(p) {
+  const today = todayStr();
+  $('pdfStart').dataset.touched = '1';
+  if (p === 'lastmonth') {
+    const start = addMonths(today.slice(0, 8) + '01', -1);
+    $('pdfStart').value = start;
+    $('pdfEnd').value = addDays(today.slice(0, 8) + '01', -1);
+    return;
+  }
+  if (p === 'all') {
+    const first = allCosts().slice(-1)[0];
+    $('pdfStart').value = first ? first.date : today;
+    $('pdfEnd').value = today;
+    return;
+  }
+  $('pdfStart').value = periodRange(p)[0];
+  $('pdfEnd').value = today;
+}
+
+function generatePDF() {
+  const start = $('pdfStart').value;
+  const end = $('pdfEnd').value;
+  if (!start || !end) { showToast('⚠️ Selecione o período', 'warning'); return; }
+  if (start > end) { showToast('⚠️ Data inicial maior que a final', 'warning'); return; }
+  const range = [start, end];
+  const costs = allCosts().filter(c => inRange(c.date, range));
+  if (!costs.length) { showToast('⚠️ Sem gastos no período', 'warning'); return; }
+  const cat = costsByCat(costs);
+  const total = sum(costs, c => c.value);
+  const km = kmInRange(range);
+  const s = APP.settings;
+  const e = escapeHtml;
+  const asc = arr => arr.slice().sort((a, b) => a.date.localeCompare(b.date));
+  const fuel = asc(APP.fuel.filter(f => inRange(f.date, range)));
+  const maint = asc(APP.maintenance.filter(m => inRange(m.date, range)));
+  const docs = asc(costs.filter(c => c.cat === 'docs'));
+  const other = asc(costs.filter(c => c.cat === 'other'));
+  const liters = sum(fuel, f => f.liters);
+  const cons = realConsumption();
+  const moto = [s.model, s.plate, s.year].filter(Boolean).join(' • ');
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Relatório MotoGestão ${fmtDate(start)} a ${fmtDate(end)}</title>
+<style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a;font-size:12px}h1{color:#6366f1;margin:0 0 4px}h2{color:#4f46e5;border-bottom:2px solid #6366f1;padding-bottom:4px;margin-top:24px;font-size:15px}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{padding:6px 8px;text-align:left;border-bottom:1px solid #e2e8f0}th{background:#f1f5f9;font-weight:700}td.r,th.r{text-align:right}.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}.sum-i{background:#f8fafc;padding:12px;border-radius:8px;text-align:center;border-left:4px solid #6366f1}.sum-v{font-size:18px;font-weight:800;color:#6366f1}.sum-l{color:#64748b;font-size:10px;margin-top:4px;text-transform:uppercase}.muted{color:#64748b}@media print{body{padding:0}}</style></head><body>
+<h1>🏍️ Relatório de gastos da moto</h1>
+<div class="muted">${moto ? e(moto) + ' • ' : ''}${e(APP.user?.name || '')} • Período: ${fmtDate(start)} a ${fmtDate(end)} • Odômetro atual: ${fmtKm(s.currentKm)} km • Gerado em ${new Date().toLocaleString('pt-BR')}</div>
+<div class="sum">
+<div class="sum-i"><div class="sum-v">${fmt(total)}</div><div class="sum-l">Gasto total</div></div>
+<div class="sum-i"><div class="sum-v">${fmtKm(km)} km</div><div class="sum-l">Rodados no período</div></div>
+<div class="sum-i"><div class="sum-v">${km > 0 ? fmt(total / km) : '—'}</div><div class="sum-l">Custo por km</div></div>
+</div>
+<h2>📊 Resumo por categoria</h2><table>
+${Object.keys(CAT_INFO).map(k => `<tr><td>${CAT_INFO[k].icon} ${CAT_INFO[k].name}</td><td class="r">${fmt(cat[k])}</td><td class="r muted">${total ? (cat[k] / total * 100).toFixed(0) : 0}%</td></tr>`).join('')}
+<tr><th>Total</th><th class="r">${fmt(total)}</th><th></th></tr>
+<tr><td>Combustível: litros / preço médio</td><td class="r">${fmtNum(liters)} L</td><td class="r">${liters ? fmt(cat.fuel / liters) + '/L' : '—'}</td></tr>
+<tr><td>Consumo médio medido</td><td class="r" colspan="2">${cons ? fmtNum(cons) + ' km/L' : '—'}</td></tr></table>
+${maint.length ? `<h2>🔧 Manutenções (${maint.length})</h2><table><tr><th>Data</th><th>Serviço</th><th>Oficina / obs.</th><th class="r">Km</th><th class="r">Valor</th></tr>${maint.map(m => `<tr><td>${fmtDate(m.date)}</td><td>${e(m.type)}</td><td>${e([m.place, m.notes].filter(Boolean).join(' • '))}</td><td class="r">${m.km ? fmtKm(m.km) : ''}</td><td class="r">${fmt(m.value)}</td></tr>`).join('')}</table>` : ''}
+${fuel.length ? `<h2>⛽ Abastecimentos (${fuel.length})</h2><table><tr><th>Data</th><th>Tipo / posto</th><th class="r">Litros</th><th class="r">R$/L</th><th class="r">Km</th><th class="r">Valor</th></tr>${fuel.map(f => `<tr><td>${fmtDate(f.date)}</td><td>${e([FUEL_NAMES[f.fuelType], f.station].filter(Boolean).join(' • '))}</td><td class="r">${fmtNum(f.liters, 2)}</td><td class="r">${f.liters ? fmt(f.value / f.liters) : ''}</td><td class="r">${f.km ? fmtKm(f.km) : ''}</td><td class="r">${fmt(f.value)}</td></tr>`).join('')}</table>` : ''}
+${docs.length ? `<h2>📄 Documentos e multas pagos (${docs.length})</h2><table><tr><th>Data</th><th>Descrição</th><th class="r">Valor</th></tr>${docs.map(x => `<tr><td>${fmtDate(x.date)}</td><td>${e(x.label)} <span class="muted">${e(x.sub)}</span></td><td class="r">${fmt(x.value)}</td></tr>`).join('')}</table>` : ''}
+${other.length ? `<h2>🧾 Outras despesas (${other.length})</h2><table><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th class="r">Valor</th></tr>${other.map(x => `<tr><td>${fmtDate(x.date)}</td><td>${e(x.label)}</td><td>${e(x.sub)}</td><td class="r">${fmt(x.value)}</td></tr>`).join('')}</table>` : ''}
+</body></html>`;
+  const title = `Relatorio_MotoGestao_${start}_a_${end}`;
+  if (IS_ANDROID && window.AndroidBridge.printHtml) {
+    window.AndroidBridge.printHtml(html, title);
+    showToast('📄 Escolha "Salvar como PDF"', 'success');
+    return;
+  }
+  const w = window.open('', '_blank');
+  if (w) {
+    w.document.write(html.replace('</body>', '<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body>'));
+    w.document.close();
+    showToast('📄 Gerando PDF...', 'success');
+  } else {
+    // pop-up bloqueado: imprime via iframe
+    const f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
+    document.body.appendChild(f);
+    f.contentDocument.write(html);
+    f.contentDocument.close();
+    setTimeout(() => { f.contentWindow.print(); setTimeout(() => f.remove(), 2000); }, 300);
+  }
+}
+
+/* =====================================================
+   LEMBRETES (notificações nativas no Android)
+   ===================================================== */
+function at9(dateStr) {
+  const d = parseDate(dateStr);
+  d.setHours(9, 0, 0, 0);
+  return d.getTime();
+}
+
+function computeReminders() {
+  const out = [];
+  const now = Date.now();
+  const add = (dateStr, title, text) => {
+    if (!dateStr) return;
+    const t = at9(dateStr);
+    if (t > now) out.push({ at: t, title, text });
+  };
+  [...APP.documents.map(d => ({ d, k: 'Documento' })), ...APP.fines.map(d => ({ d, k: 'Multa' }))].forEach(({ d, k }) => {
+    if (d.paid || !d.dueDate) return;
+    add(addDays(d.dueDate, -7), `📄 ${k} vence em 7 dias`, `${d.desc} • ${fmt(d.value)} • vence ${fmtDate(d.dueDate)}`);
+    add(d.dueDate, `🚨 ${k} vence hoje`, `${d.desc} • ${fmt(d.value)}`);
+  });
+  APP.maintenanceItems.forEach(item => {
+    const st = maintStatus(item);
+    if (!st.last || !st.dueDate || st.status === 'danger') return;
+    add(addDays(st.dueDate, -7), `🔧 ${item.name} em breve`, `Previsão para ${fmtDate(st.dueDate)} • ${st.detail.replace(/ • previsão .*$/, '')}`);
+    add(st.dueDate, `🔧 Hora de fazer: ${item.name}`, 'Prazo previsto para hoje. Confira o km no app.');
+  });
+  APP.epis.forEach(ep => {
+    const exp = epiExpiry(ep);
+    add(addDays(exp, -15), `🦺 ${EPI_NAMES[ep.type] || 'Equipamento'} vence em 15 dias`, 'Planeje a troca do equipamento.');
+  });
+  out.sort((a, b) => a.at - b.at);
+  return out.slice(0, 40);
+}
+
+function syncReminders() {
+  if (!IS_ANDROID || !window.AndroidBridge.scheduleReminders || !APP.user) return;
+  try {
+    const list = APP.settings.reminders ? computeReminders() : [];
+    window.AndroidBridge.scheduleReminders(JSON.stringify(list));
+    // pede a permissão de notificação na primeira vez que houver algo a lembrar
+    if (list.length && window.AndroidBridge.requestNotificationPermission && !localStorage.getItem('mg7_notif_asked')) {
+      localStorage.setItem('mg7_notif_asked', '1');
+      window.AndroidBridge.requestNotificationPermission();
+    }
+  } catch (e) { console.warn('lembretes:', e); }
+}
+
+/* =====================================================
+   ARQUIVOS: salvar / compartilhar (Android, navegador)
+   ===================================================== */
+function saveFile(filename, mime, content, silent) {
+  if (IS_ANDROID && window.AndroidBridge.saveFile) {
+    try {
+      const where = String(window.AndroidBridge.saveFile(filename, mime, content));
+      if (where.startsWith('ERRO')) { if (!silent) showToast('❌ ' + where, 'error'); return false; }
+      if (!silent) showToast('💾 Salvo em ' + where, 'success');
+      return true;
+    } catch (e) { if (!silent) showToast('❌ Erro ao salvar arquivo', 'error'); return false; }
+  }
+  const blob = new Blob([content], { type: mime + ';charset=utf-8' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  setTimeout(() => { URL.revokeObjectURL(link.href); link.remove(); }, 1000);
+  if (!silent) showToast('💾 Baixado: ' + filename, 'success');
+  return true;
+}
+
+async function shareFile(filename, mime, content, title) {
+  if (IS_ANDROID && window.AndroidBridge.shareFile) {
+    try { window.AndroidBridge.shareFile(filename, mime, content, title || filename); return; } catch (e) {}
+  }
+  try {
+    const file = new File([content], filename, { type: mime });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: title || filename });
+      return;
+    }
+  } catch (e) { if (e.name === 'AbortError') return; }
+  saveFile(filename, mime, content);
+  showToast('📎 Arquivo baixado: anexe-o no app desejado', 'warning');
+}
+
+/* =====================================================
+   BACKUP
+   ===================================================== */
+function getBackupJSON() {
+  return JSON.stringify({
+    app: 'MotoGestaoPRO',
+    version: APP_VERSION,
+    exportedAt: new Date().toISOString(),
+    user: APP.user ? { name: APP.user.name, email: APP.user.email } : null,
+    data: getStateData()
+  }, null, 2);
+}
+function backupFilename(suffix = '') { return `motogestao_backup${suffix}_${todayStr()}.json`; }
+
+function setupBackupUI() {
+  const folderCard = $('folderCard');
+  if (folderCard && (IS_ANDROID || !('showDirectoryPicker' in window))) folderCard.classList.add('hidden');
+  const ab = $('autoBackup');
+  if (ab) ab.checked = !!APP.autoBackup;
+  const abHint = $('autoBackupHint');
+  if (abHint) abHint.textContent = IS_ANDROID
+    ? 'Salva uma cópia por dia na pasta Downloads/MotoGestao ao abrir o app.'
+    : 'Salva automaticamente na pasta local conectada (Chrome/Edge).';
+  const last = $('lastBackupInfo');
+  if (last) last.textContent = APP.lastAutoBackup ? 'Último backup automático: ' + fmtDate(APP.lastAutoBackup) : '';
+}
+
+function toggleAutoBackup() {
+  APP.autoBackup = $('autoBackup').checked;
+  persist();
+  if (APP.autoBackup) {
+    APP.lastAutoBackup = '';
+    maybeAutoBackup(true);
+  }
+  showToast(APP.autoBackup ? '🔄 Backup automático ativado' : 'Backup automático desativado', 'success');
+}
+
+function maybeAutoBackup(force) {
+  if (!APP.user || !APP.autoBackup) return;
+  const today = todayStr();
+  if (!force && APP.lastAutoBackup === today) return;
+  if (IS_ANDROID) {
+    if (saveFile(backupFilename('_auto'), 'application/json', getBackupJSON(), true)) {
+      APP.lastAutoBackup = today;
+      persist();
+      setupBackupUI();
+    }
+  }
+}
+
+function backupEmail() {
+  shareFile(backupFilename(), 'application/json', getBackupJSON(), 'Backup MotoGestão - ' + new Date().toLocaleDateString('pt-BR'));
+}
+
+function backupDrive(type) {
+  const names = { gdrive: 'Google Drive', onedrive: 'OneDrive', dropbox: 'Dropbox' };
+  showToast(`☁️ Escolha "${names[type] || type}" na lista`, 'info');
+  shareFile(backupFilename(), 'application/json', getBackupJSON(), 'Backup MotoGestão');
+}
+
+async function pickFolder() {
+  if (!('showDirectoryPicker' in window)) {
+    showToast('⚠️ Use Chrome ou Edge no computador para pasta local', 'warning');
+    return;
+  }
+  try {
+    APP.folder = await window.showDirectoryPicker({ mode: 'readwrite' });
+    $('folderStatus').textContent = '📂 ' + APP.folder.name;
+    $('folderStatus').style.color = 'var(--c-success)';
+    showToast('📂 Conectada: ' + APP.folder.name, 'success');
+    vibrate([50, 50, 50]);
+  } catch (e) {
+    if (e.name !== 'AbortError') showToast('❌ Erro', 'error');
+  }
+}
+
+async function saveToFolder(silent) {
+  if (!APP.folder) { if (silent !== true) showToast('⚠️ Escolha uma pasta', 'warning'); return; }
+  try {
+    const name = backupFilename();
+    const fh = await APP.folder.getFileHandle(name, { create: true });
+    const w = await fh.createWritable();
+    await w.write(getBackupJSON());
+    await w.close();
+    if (silent !== true) { showToast('💾 Salvo: ' + name, 'success'); vibrate([50, 50, 50]); }
+  } catch (e) { if (silent !== true) showToast('❌ Erro ao salvar', 'error'); }
+}
+
+async function loadFromFolder() {
+  if (!APP.folder) { showToast('⚠️ Escolha uma pasta', 'warning'); return; }
+  try {
+    const files = [];
+    for await (const entry of APP.folder.values()) {
+      if (entry.kind === 'file' && entry.name.endsWith('.json')) files.push(entry.name);
+    }
+    if (!files.length) { showToast('⚠️ Nenhum backup', 'warning'); return; }
+    files.sort().reverse();
+    const fh = await APP.folder.getFileHandle(files[0]);
+    const text = await (await fh.getFile()).text();
+    if (restoreBackup(text)) showToast('📥 Carregado: ' + files[0], 'success');
+  } catch (e) { showToast('❌ Erro', 'error'); }
+}
+
+function disconnectFolder() {
+  APP.folder = null;
+  $('folderStatus').textContent = '📂 Nenhuma pasta conectada';
+  $('folderStatus').style.color = 'var(--text-3)';
+  showToast('❌ Desconectada', 'warning');
+}
+
+function downloadJSON() {
+  saveFile(backupFilename(), 'application/json', getBackupJSON());
+  vibrate([50, 50, 50]);
+}
+
+function restoreBackup(text) {
+  let parsed;
+  try { parsed = JSON.parse(text); } catch (e) { showToast('❌ Arquivo inválido', 'error'); return false; }
+  const data = parsed && parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+  if (!data || typeof data !== 'object' || (!data.settings && !Array.isArray(data.fuel) && !Array.isArray(data.maintenance))) {
+    showToast('❌ Não é um backup do MotoGestão', 'error');
+    return false;
+  }
+  const n = ['fuel', 'maintenance', 'expenses', 'documents', 'fines'].reduce((s, k) => s + (Array.isArray(data[k]) ? data[k].length : 0), 0);
+  const legacyTrips = Array.isArray(data.trips) ? data.trips.length : 0;
+  let msg = `Restaurar backup com ${n} registro(s) de gastos? Os dados atuais serão substituídos.`;
+  if (legacyTrips) msg += `\n\n(${legacyTrips} corrida(s) da versão antiga ficam guardadas à parte e não aparecem no app.)`;
+  if (!confirm(msg)) return false;
+  // zera coleções antes de aplicar, para não misturar dados
+  COLLECTIONS.forEach(k => { APP[k] = []; });
+  APP.settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+  APP.schema = 0;
+  applyData(data);
+  persist();
+  renderAll();
+  syncReminders();
+  vibrate([50, 50, 50]);
+  return true;
+}
+
+function importJSON(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    if (restoreBackup(ev.target.result)) showToast('✅ Backup restaurado!', 'success');
+    e.target.value = '';
+  };
+  reader.readAsText(file);
+}
+
+function clearAllData() {
+  if (confirm('⚠️ Apagar TODOS os registros?') && confirm('Certeza? Esta ação não pode ser desfeita! (Dica: faça um backup antes)')) {
+    ['fuel', 'maintenance', 'expenses', 'documents', 'fines', 'goals', 'epis', 'kmLog', 'checklist', 'checklistLog'].forEach(k => { APP[k] = []; });
+    APP.maintenanceItems = DEFAULT_ITEMS.map(i => ({ ...i }));
+    APP.settings.currentKm = 0;
+    persist();
+    renderAll();
+    syncReminders();
+    showToast('🗑️ Apagado', 'warning');
+  }
+}
+
+/* =====================================================
+   CONFIGURAÇÕES
+   ===================================================== */
+function saveSettings(e) {
+  e.preventDefault();
+  const newKm = num('setKm');
+  const s = APP.settings;
+  if (newKm > 0 && newKm !== s.currentKm) {
+    APP.kmLog.push({ id: uid(), date: todayStr(), km: newKm });
+    s.currentKm = newKm;
+  }
+  Object.assign(s, {
+    model: $('setModel').value.trim(),
+    plate: $('setPlate').value.trim().toUpperCase(),
+    year: $('setYear').value,
+    tank: num('setTank'),
+    fuelPrice: num('setFuel'),
+    consumption: num('setCons') || DEFAULT_SETTINGS.consumption,
+    monthlyBudget: num('setBudget'),
+    reminders: $('setReminders').checked
+  });
+  APP.autoNight = $('setAutoNight').checked;
+  persist();
+  renderAll();
+  syncReminders();
+  if (s.reminders && IS_ANDROID && window.AndroidBridge.requestNotificationPermission) {
+    try { window.AndroidBridge.requestNotificationPermission(); } catch (err) {}
+  }
+  showToast('💾 Configurações salvas!', 'success');
+  vibrate([50, 50, 50]);
+}
+
+function loadSettingsForm() {
+  const s = APP.settings;
+  const set = (id, v) => { const el = $(id); if (el && document.activeElement !== el) el.value = v === undefined || v === null ? '' : v; };
+  set('setModel', s.model);
+  set('setPlate', s.plate);
+  set('setYear', s.year);
+  set('setKm', s.currentKm || '');
+  set('setTank', s.tank || '');
+  set('setFuel', s.fuelPrice);
+  set('setCons', s.consumption);
+  set('setBudget', s.monthlyBudget || '');
+  if ($('setReminders')) $('setReminders').checked = s.reminders !== false;
+  if ($('setAutoNight')) $('setAutoNight').checked = APP.autoNight !== false;
+  if ($('remindersHint')) $('remindersHint').textContent = IS_ANDROID
+    ? 'Notificação 7 dias antes e no dia (às 9h) para documentos, multas e manutenções previstas.'
+    : 'No app Android você recebe notificações. Aqui no navegador os avisos aparecem no Painel.';
+  if (APP.user) {
+    set('profName', APP.user.name || '');
+    if ($('profEmail')) $('profEmail').textContent = APP.user.email || '';
+  }
+  if ($('appVersion')) $('appVersion').textContent = 'MotoGestão PRO v' + APP_VERSION + (IS_ANDROID ? ' • Android' : ' • Web');
+}
+
+function saveProfile(e) {
+  e.preventDefault();
+  const name = $('profName').value.trim();
+  const cur = $('profCurPass').value, np = $('profNewPass').value;
+  const acc = getAccounts();
+  const account = acc[(APP.user?.email || '').toLowerCase()];
+  if (np) {
+    if (!account) { showToast('Conta não encontrada', 'error'); return; }
+    if (hashPassword(cur, account.salt) !== account.hash) { showToast('Senha atual incorreta', 'error'); return; }
+    if (np.length < 6) { showToast('Nova senha deve ter 6+ caracteres', 'error'); return; }
+    account.salt = randomSalt();
+    account.hash = hashPassword(np, account.salt);
+  }
+  if (name) {
+    APP.user.name = name;
+    if (account) account.name = name;
+    if (localStorage.getItem('mg5_user')) localStorage.setItem('mg5_user', JSON.stringify(APP.user));
+    $('userName').textContent = name;
+    $('drawerUserName').textContent = name;
+  }
+  saveAccounts(acc);
+  $('profCurPass').value = '';
+  $('profNewPass').value = '';
+  showToast(np ? '🔐 Perfil e senha atualizados!' : '👤 Perfil atualizado!', 'success');
+}
+
+/* =====================================================
+   REGISTRO RÁPIDO (botão ➕)
+   ===================================================== */
+function quickAction(kind) {
+  closeModal('modalQuickAdd');
+  if (kind === 'fuel') { navigateTo('fuel'); cancelFuelEdit(); setTimeout(() => $('fuelLiters').focus(), 150); }
+  if (kind === 'maint') openRegisterMaint();
+  if (kind === 'expense') openNewExpense();
+  if (kind === 'km') openUpdateKm();
+  if (kind === 'doc') { navigateTo('docs'); openModal('modalNewDoc'); }
+  if (kind === 'fine') { navigateTo('docs'); openModal('modalNewFine'); }
+}
+
+/* =====================================================
+   MODAIS E AVISOS
+   ===================================================== */
+function openModal(id) {
+  $(id).classList.add('active');
+  initDateInputs();
+}
+
+function closeModal(id) {
+  $(id).classList.remove('active');
+}
+
+document.addEventListener('click', e => {
+  if (e.target.classList && e.target.classList.contains('modal-overlay')) e.target.classList.remove('active');
+});
+
+function showToast(message, type = 'info') {
+  const c = $('toastContainer');
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  const icons = { success: '✅', error: '❌', warning: '⚠️', info: 'ℹ️' };
+  t.innerHTML = `<span>${icons[type] || 'ℹ️'}</span><span class="toast-message">${escapeHtml(message)}</span>`;
+  c.appendChild(t);
+  while (c.children.length > 3) c.firstChild.remove();
+  setTimeout(() => {
+    t.style.animation = 'sd .3s reverse';
+    setTimeout(() => t.remove(), 300);
+  }, 2800);
+}
+
+console.log('%c🏍️ MotoGestão PRO v' + APP_VERSION, 'color:#6366f1;font-size:20px;font-weight:bold');

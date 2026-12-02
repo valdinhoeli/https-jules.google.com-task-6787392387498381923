@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
-    <shortcut android:shortcutId="trip" android:enabled="true" android:icon="@mipmap/ic_launcher"
-        android:shortcutShortLabel="@string/shortcut_trip">
-        <intent android:action="android.intent.action.VIEW"
-            android:targetPackage="com.motogestao.pro" android:targetClass="com.motogestao.pro.MainActivity"
-            android:data="motogestao://page/trips" />
-    </shortcut>
     <shortcut android:shortcutId="fuel" android:enabled="true" android:icon="@mipmap/ic_launcher"
         android:shortcutShortLabel="@string/shortcut_fuel">
         <intent android:action="android.intent.action.VIEW"
             android:targetPackage="com.motogestao.pro" android:targetClass="com.motogestao.pro.MainActivity"
             android:data="motogestao://page/fuel" />
     </shortcut>
-    <shortcut android:shortcutId="timer" android:enabled="true" android:icon="@mipmap/ic_launcher"
-        android:shortcutShortLabel="@string/shortcut_timer">
+    <shortcut android:shortcutId="maintenance" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_maint">
         <intent android:action="android.intent.action.VIEW"
             android:targetPackage="com.motogestao.pro" android:targetClass="com.motogestao.pro.MainActivity"
-            android:data="motogestao://page/timer" />
+            android:data="motogestao://page/maintenance" />
+    </shortcut>
+    <shortcut android:shortcutId="expenses" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_expense">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="com.motogestao.pro" android:targetClass="com.motogestao.pro.MainActivity"
+            android:data="motogestao://page/expenses" />
     </shortcut>
 </shortcuts>

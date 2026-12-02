@@ -1,71 +1,87 @@
-# 🏍️ MotoGestão PRO v6.0
+# 🏍️ MotoGestão PRO v7.0
 
-App de gestão financeira para mototaxistas e entregadores de aplicativo (Uber Moto, 99Moto, iFood...).
-Funciona 100% offline — os dados ficam somente no aparelho.
+App para controlar a **manutenção e os gastos da sua moto**: combustível, revisões e trocas,
+documentos e multas, peças, acessórios, seguro e muito mais.
+Funciona 100% offline: os dados ficam somente no aparelho.
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v6.0.apk`](dist/MotoGestaoPRO-v6.0.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v7.0.apk`](dist/MotoGestaoPRO-v7.0.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
-> Já usava a versão web (v5.2)? Os dados do navegador não passam automaticamente para o app.
-> No navegador, vá em **💾 Backup → Download**, e no app use **💾 Backup → Importar**.
+Quem já tem a v6.0 instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 Novidades da v6.0
+## 🆕 O que mudou na v7.0
 
-**Correções**
-- Datas usavam o fuso UTC: corridas registradas após as 21h caíam no dia seguinte (afetava também Mapa de Calor, MEI e Resumo Anual).
-- Login aceitava qualquer senha e guardava a senha em texto puro. Agora há contas locais com senha criptografada (SHA-256 + salt); senhas antigas são migradas automaticamente.
-- Cronômetro: pausar/retomar perdia o tempo ao reabrir o app; "Encerrar" não parava o contador; ganhos da sessão contavam o dia inteiro.
-- Salvar um documento escondia a lista de multas.
-- Metas nunca avançavam (valor atual sempre zero).
-- Água, pausas e checklist nunca zeravam por dia.
-- Lucro anual era estimado como 70% da receita; agora usa taxas e custos reais.
-- Tema noturno automático sobrescrevia a preferência do usuário.
-- Textos digitados com `<` ou `"` quebravam a tela.
+O app deixou de ser voltado a corridas de aplicativo (Uber, 99, iFood, mototáxi) e passou a ser
+um controle de **manutenção e gastos da moto**.
 
-**Novos recursos**
-- Dashboard com filtro (Hoje / 7 dias / Mês / Tudo), meta diária com barra de progresso, gráfico dos últimos 7 dias e central de **alertas** (manutenção vencida, documentos/multas/DAS a vencer, EPIs vencidos, limite do MEI, checklist do dia).
-- **Editar e excluir** corridas, abastecimentos, manutenções, despesas, documentos, multas, clientes, EPIs, sessões e metas.
-- Corridas com **hora**, prévia de lucro antes de salvar e lista das corridas de hoje.
-- Calculadora diz se a corrida **vale a pena** (com base no seu R$/km mínimo) e registra a corrida com um toque.
-- **Taxas dos apps configuráveis**; ranking de lucro por app.
-- Combustível: histórico, **consumo real** (km/L) pelo odômetro, atualização automática do preço e do km atual.
-- Manutenção mostra "faltam X km / Y dias"; marcar como feito pede o km.
-- Metas com depósitos/retiradas e quanto guardar por dia até o prazo.
-- MEI: barra de uso do limite anual, valor do DAS e limite configuráveis, virada de ano automática.
-- Multas com pontos na CNH; despesas com totais do mês.
-- Histórico com busca e filtros; **CSV para Excel** (ponto e vírgula, acentos corretos).
-- Relatório PDF com resumo financeiro, taxas, lucro por app e despesas; atalhos de período.
-- Clientes com botões de WhatsApp e ligação e total por cliente.
-- Assistente analisa seus melhores horários, apps, meta, consumo e manutenções.
-- Botão ➕ de registro rápido; perfil (alterar nome/senha); redefinição de senha.
+**Removido:** corridas, comparativo de apps e taxas, calculadora de corrida, meta diária de faturamento,
+mapa de calor, previsão de ganhos, ponto de equilíbrio, jornada/cronômetro, MEI/DAS, clientes particulares,
+saúde/descanso, férias, mural de dicas e assistente.
+Os dados dessas funções **não foram apagados**: ficam guardados à parte no aparelho
+(`mg5_legacy_v6`), e os backups antigos continuam podendo ser restaurados.
+
+**Painel**
+- Cartão da moto (modelo, placa, ano) com o **odômetro** e o botão "Atualizar km".
+- **Orçamento mensal** com barra de progresso, alerta de estouro e projeção do mês.
+- Gasto total, **custo por km**, combustível, manutenção, documentos e outras despesas por período
+  (Mês / 3 meses / Ano / Tudo), consumo médio e preço médio do litro.
+- Gráfico dos últimos 6 meses com a linha do orçamento, próximas manutenções e últimos lançamentos.
+- Alertas: manutenção vencida ou próxima, documentos e multas a vencer, equipamentos vencidos, orçamento estourado.
+
+**Combustível**
+- Tipo (comum, aditivada, etanol), posto e "tanque cheio".
+- **Consumo real** pelo método tanque cheio → tanque cheio, km/L de cada abastecimento e autonomia do tanque.
+- Prévia do preço do litro comparado ao último; editar e excluir.
+
+**Manutenção**
+- Itens padrão: troca de óleo, pneus, relação, freios, bateria, revisão geral, filtro de ar e vela.
+  Dá para criar, editar ou remover itens (prazo em km e/ou em dias).
+- **Previsão da data** da próxima troca pela sua média de km por dia.
+- Registro com oficina e observações; o custo médio acompanha o preço real; editar e excluir.
+
+**Outros gastos**
+- Despesas por categoria: peças, acessórios, seguro, financiamento, estacionamento, pedágio, lavagem e outros.
+- Documentos (IPVA, licenciamento, seguro, CNH) e multas com pontos na CNH. Ao marcar como pago,
+  o valor entra nos gastos do dia.
+- Equipamentos (capacete, luvas, jaqueta...) com validade; o valor pago entra nos gastos.
+
+**Ferramentas e relatórios**
+- Calculadoras: **custo de uma viagem** (combustível + desgaste por km) e **etanol ou gasolina** (regra dos 70% ou por consumo).
+- Reservas para juntar dinheiro (IPVA, pneus...) com quanto guardar por mês.
+- Simulador "trocar de moto?" preenchido com seus dados reais.
+- Resumo anual por mês e por categoria, histórico com busca e filtros, **CSV para Excel**
+  e **relatório PDF** com todas as manutenções (útil para mostrar ao vender a moto).
+- Checklist de inspeção antes de rodar, conquistas, backup (arquivo, compartilhar, automático).
 
 **No app Android**
-- Backup é salvo em `Downloads/MotoGestao` ou compartilhado direto para Drive, WhatsApp, e-mail...
-- Backup automático diário (opcional).
-- PDF pela impressão do Android ("Salvar como PDF").
-- Tela fica ligada enquanto a jornada está em andamento.
-- Botão **voltar** fecha janelas/menu e volta ao Dashboard antes de sair.
-- Atalhos no ícone (toque longo): Nova corrida, Abastecer, Jornada.
+- **Lembretes com notificação** às 9h: 7 dias antes e no dia do vencimento de documentos e multas,
+  da manutenção prevista e 15 dias antes de um equipamento vencer. São reagendados após reiniciar o celular.
+  Podem ser desligados em Configurações.
+- Atalhos no ícone (toque longo): Abastecer, Manutenção, Despesa.
+- Backup em `Downloads/MotoGestao` ou compartilhado para Drive, WhatsApp, e-mail; PDF pela impressão do Android.
+- Botão **voltar** fecha janelas/menu e volta ao Painel antes de sair.
 
 ## 🛠️ Estrutura
 
 ```
-www/            App web (index.html único) + manifest/service worker para PWA
-android/        Projeto Android (WebView + ponte nativa em MainActivity.java)
+src/            Código-fonte do app web (styles.css, body.html, app.js, crypto.js)
+www/            App montado (index.html único) + manifest/service worker para PWA
+android/        Projeto Android (WebView + ponte nativa e lembretes)
 dist/           APK pronto para instalar
 tests/          Testes automatizados (Playwright)
-tools/          Geração dos ícones
+tools/          build_html.py (monta www/index.html) e geração dos ícones
 build-apk.sh    Script de build do APK
 ```
 
+Edite os arquivos em `src/` e rode `python3 tools/build_html.py` para gerar `www/index.html`.
 O mesmo `www/index.html` roda no navegador (pode ser instalado como PWA) e dentro do app Android.
 
 ## 🔨 Gerar o APK
 
-Requisitos: JDK 17+, Android SDK com `platforms;android-35` e `build-tools;35.0.0`.
+Requisitos: Python 3, JDK 17+, Android SDK com `platforms;android-35` e `build-tools;35.0.0`.
 
 ```bash
 export ANDROID_HOME=/caminho/do/android-sdk
@@ -91,6 +107,6 @@ Sem esse arquivo o build usa a chave de debug da máquina.
 
 ```bash
 cd www && python3 -m http.server 8765 &
-node tests/e2e_web.js             # fluxo completo no navegador (fuso de São Paulo, 22h30)
-node tests/e2e_android_bridge.js  # caminhos do app Android com ponte simulada
+node tests/e2e_web.js             # fluxo completo no navegador (fuso de São Paulo)
+node tests/e2e_android_bridge.js  # ponte nativa simulada: arquivos, PDF, lembretes
 ```

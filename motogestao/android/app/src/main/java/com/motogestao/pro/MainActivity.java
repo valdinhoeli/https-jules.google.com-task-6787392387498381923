@@ -1,5 +1,6 @@
 package com.motogestao.pro;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
@@ -8,6 +9,7 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -40,6 +42,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -57,7 +60,7 @@ import java.nio.charset.StandardCharsets;
  * MotoGestão PRO - app Android.
  * Carrega o app web (assets/index.html) numa WebView e oferece uma ponte
  * (window.AndroidBridge) para recursos nativos: salvar/compartilhar arquivos,
- * imprimir/salvar PDF, manter a tela ligada, vibrar e abrir links externos.
+ * imprimir/salvar PDF, lembretes com notificação, vibrar e abrir links externos.
  */
 public class MainActivity extends AppCompatActivity {
 
@@ -69,6 +72,7 @@ public class MainActivity extends AppCompatActivity {
     private WebView printWebView;
     private ValueCallback<Uri[]> filePathCallback;
     private ActivityResultLauncher<String[]> filePicker;
+    private ActivityResultLauncher<String> notificationPermission;
     private String pendingPage;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -193,9 +197,14 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        notificationPermission = registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+            if (!granted) Toast.makeText(this, "Ative as notificações nas configurações para receber lembretes", Toast.LENGTH_LONG).show();
+        });
+        Reminders.ensureChannel(this);
+
         webView.addJavascriptInterface(new Bridge(), "AndroidBridge");
 
-        // Botão voltar: fecha modal/menu ou volta ao Dashboard antes de sair
+        // Botão voltar: fecha modal/menu ou volta ao Painel antes de sair
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
@@ -236,7 +245,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onPause() {
         super.onPause();
         // garante que os dados sejam gravados ao sair do app
-        webView.evaluateJavascript("try{if(window.APP&&APP.user){persist();saveTimerState();}}catch(e){}", null);
+        webView.evaluateJavascript("try{if(typeof APP!=='undefined'&&APP.user)persist();}catch(e){}", null);
     }
 
     @Override
@@ -257,7 +266,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void goToPage(String page) {
-        webView.evaluateJavascript("try{if(window.APP&&APP.user)navigateTo('" + page + "')}catch(e){}", null);
+        webView.evaluateJavascript("try{if(typeof APP!=='undefined'&&APP.user)navigateTo('" + page + "')}catch(e){}", null);
     }
 
     private void openExternal(String url) {
@@ -420,7 +429,26 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public String getVersion() {
-            return "6.0";
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        /** Recebe a lista de lembretes [{at, title, text}] calculada pelo app web. */
+        @JavascriptInterface
+        public int scheduleReminders(String json) {
+            return Reminders.schedule(MainActivity.this, json);
+        }
+
+        /** Android 13+: pede a permissão de notificações (uma vez). */
+        @JavascriptInterface
+        public void requestNotificationPermission() {
+            if (Build.VERSION.SDK_INT < 33) return;
+            if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.POST_NOTIFICATIONS)
+                    == PackageManager.PERMISSION_GRANTED) return;
+            runOnUiThread(() -> notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS));
         }
     }
 }

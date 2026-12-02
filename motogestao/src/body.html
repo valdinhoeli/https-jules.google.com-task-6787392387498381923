@@ -1,0 +1,855 @@
+<!-- ===== AUTH SCREEN ===== -->
+<div class="auth-screen" id="authScreen">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <span class="auth-logo-icon">🏍️</span>
+      <h1>MotoGestão PRO</h1>
+      <p>Manutenção e gastos da sua moto</p>
+      <p style="margin-top:6px">🔒 Seus dados ficam somente neste aparelho</p>
+    </div>
+    <div class="cred-info hidden" id="credBox">
+      <span>🔒 <span id="credEmail"></span></span>
+      <button onclick="forgetCredentials()">Esquecer</button>
+    </div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchAuthTab(0,this)">Entrar</button>
+      <button class="auth-tab" onclick="switchAuthTab(1,this)">Cadastrar</button>
+    </div>
+    <form id="loginForm" onsubmit="handleLogin(event)">
+      <div class="form-group"><label class="form-label">📧 E-mail</label><input type="email" class="form-control" id="loginEmail" required autocomplete="email"></div>
+      <div class="form-group"><label class="form-label">🔒 Senha</label><input type="password" class="form-control" id="loginPass" required autocomplete="current-password"></div>
+      <label class="checkbox"><input type="checkbox" id="rememberMe" checked> Manter conectado</label>
+      <button type="submit" class="btn btn-primary btn-block btn-lg">🚀 Entrar</button>
+      <button type="button" class="link-btn" onclick="openResetPassword()">Esqueci minha senha</button>
+    </form>
+    <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
+      <div class="form-group"><label class="form-label">👤 Nome</label><input type="text" class="form-control" id="regName" required></div>
+      <div class="form-group"><label class="form-label">📧 E-mail</label><input type="email" class="form-control" id="regEmail" required autocomplete="email"></div>
+      <div class="form-group"><label class="form-label">🔒 Senha</label><input type="password" class="form-control" id="regPass" required minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres"></div>
+      <button type="submit" class="btn btn-primary btn-block btn-lg">✅ Criar Conta</button>
+    </form>
+  </div>
+</div>
+
+<!-- ===== APP ===== -->
+<div class="app" id="app">
+  <header class="app-header">
+    <button class="header-btn" onclick="toggleDrawer()" aria-label="Menu">☰</button>
+    <div class="header-title">
+      <div class="header-title-main" id="headerTitle">Painel</div>
+      <div class="header-title-sub" id="headerSub">Visão geral</div>
+    </div>
+    <div class="header-actions">
+      <button class="header-btn" onclick="toggleOneHand()" id="oneHandBtn" title="Modo uma mão" aria-label="Modo uma mão">🧤</button>
+      <button class="header-btn" onclick="toggleTheme()" id="themeBtn" aria-label="Tema">🌓</button>
+    </div>
+  </header>
+
+  <main class="app-main" id="mainEl">
+
+    <!-- PAINEL -->
+    <section class="page active" id="page-dashboard">
+      <div class="page-header">
+        <h1 class="page-title">Olá, <span id="userName">M</span> 👋</h1>
+        <p class="page-subtitle" id="currentDate"></p>
+      </div>
+      <div class="card moto-card">
+        <div class="moto-card-top">
+          <div>
+            <div class="moto-name" id="dMotoName">Minha moto</div>
+            <div class="moto-plate" id="dMotoPlate"></div>
+          </div>
+          <button class="btn btn-sm moto-km-btn" onclick="openUpdateKm()">📏 Atualizar km</button>
+        </div>
+        <div class="moto-odo"><span id="dOdometer">0</span> <small>km no odômetro</small></div>
+      </div>
+      <div class="card budget-card">
+        <div class="goal-card-top"><span>💰 Gastos deste mês</span><b id="dBudgetValue">R$ 0,00</b></div>
+        <div class="progress-bar"><div class="progress-fill" id="dBudgetBar" style="width:0%"></div></div>
+        <small id="dBudgetText"></small>
+      </div>
+      <div class="card hidden" id="dashAlerts"></div>
+      <div class="tabs" id="dashPeriodTabs">
+        <button class="tab" data-p="month" onclick="setDashPeriod('month')">Mês</button>
+        <button class="tab" data-p="3months" onclick="setDashPeriod('3months')">3 meses</button>
+        <button class="tab" data-p="year" onclick="setDashPeriod('year')">Ano</button>
+        <button class="tab" data-p="all" onclick="setDashPeriod('all')">Tudo</button>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card kpi-cost"><div class="kpi-icon">💸</div><div class="kpi-label">Gasto total</div><div class="kpi-value" id="dTotal">R$ 0,00</div><div class="kpi-sublabel" id="dTotalSub">No período</div></div>
+        <div class="kpi-card kpi-profit"><div class="kpi-icon">📏</div><div class="kpi-label">Custo por km</div><div class="kpi-value" id="dCostKm">—</div><div class="kpi-sublabel"><span id="dKm">0</span> km rodados</div></div>
+        <div class="kpi-card kpi-hours"><div class="kpi-icon">⛽</div><div class="kpi-label">Combustível</div><div class="kpi-value" id="dFuel">R$ 0,00</div><div class="kpi-sublabel" id="dFuelSub">0 L</div></div>
+        <div class="kpi-card kpi-efficiency"><div class="kpi-icon">🔧</div><div class="kpi-label">Manutenção</div><div class="kpi-value" id="dMaint">R$ 0,00</div><div class="kpi-sublabel" id="dMaintSub">0 serviços</div></div>
+        <div class="kpi-card kpi-trips"><div class="kpi-icon">📄</div><div class="kpi-label">Docs e multas</div><div class="kpi-value" id="dDocs">R$ 0,00</div><div class="kpi-sublabel">IPVA, seguro, multas</div></div>
+        <div class="kpi-card kpi-revenue"><div class="kpi-icon">🧾</div><div class="kpi-label">Outras despesas</div><div class="kpi-value" id="dOther">R$ 0,00</div><div class="kpi-sublabel">Peças, acessórios, EPIs...</div></div>
+        <div class="kpi-card kpi-profit"><div class="kpi-icon">🛢️</div><div class="kpi-label">Consumo médio</div><div class="kpi-value" id="dCons">—</div><div class="kpi-sublabel">Medido no odômetro</div></div>
+        <div class="kpi-card kpi-hours"><div class="kpi-icon">🏷️</div><div class="kpi-label">Preço médio</div><div class="kpi-value" id="dFuelPrice">—</div><div class="kpi-sublabel">por litro</div></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">📈 Gastos por mês</h3></div>
+        <div class="chart-box" style="height:210px"><canvas id="monthChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">🔧 Próximas manutenções</h3><button class="btn btn-sm btn-ghost" onclick="navigateTo('maintenance')">Ver tudo ›</button></div>
+        <div id="nextMaint" class="list"></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">📜 Últimos lançamentos</h3><button class="btn btn-sm btn-ghost" onclick="navigateTo('history')">Ver tudo ›</button></div>
+        <div id="recentCosts" class="list"></div>
+      </div>
+    </section>
+
+    <!-- COMBUSTÍVEL -->
+    <section class="page" id="page-fuel">
+      <div class="page-header">
+        <h1 class="page-title">⛽ Combustível</h1>
+        <p class="page-subtitle">Registre cada abastecimento</p>
+      </div>
+      <div class="card">
+        <form id="fuelForm" onsubmit="registerFuel(event)">
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">⛽ Litros</label><input type="number" inputmode="decimal" class="form-control" id="fuelLiters" step="0.01" min="0" required oninput="updateFuelPreview()"></div>
+            <div class="form-group"><label class="form-label">💰 Valor Total (R$)</label><input type="number" inputmode="decimal" class="form-control" id="fuelValue" step="0.01" min="0" required oninput="updateFuelPreview()"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">📏 Km do Odômetro</label><input type="number" inputmode="numeric" class="form-control" id="fuelKm" min="0" required></div>
+            <div class="form-group"><label class="form-label">📅 Data</label><input type="date" class="form-control" id="fuelDate"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">🛢️ Tipo</label><select class="form-control" id="fuelType"><option value="gasolina">Gasolina comum</option><option value="aditivada">Gasolina aditivada</option><option value="etanol">Etanol</option></select></div>
+            <div class="form-group"><label class="form-label">🏪 Posto (opcional)</label><input type="text" class="form-control" id="fuelStation" maxlength="40"></div>
+          </div>
+          <label class="checkbox"><input type="checkbox" id="fuelFull" checked> Tanque cheio</label>
+          <div id="fuelPreview" class="trip-preview hidden"></div>
+          <button type="submit" class="btn btn-primary btn-block btn-lg" id="fuelSubmit">⛽ Registrar Abastecimento</button>
+          <button type="button" class="btn btn-secondary btn-block mt-2 hidden" id="fuelCancelEdit" onclick="cancelFuelEdit()">✕ Cancelar edição</button>
+        </form>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card kpi-efficiency"><div class="kpi-label">Consumo real</div><div class="kpi-value" id="fuelCons">—</div><div class="kpi-sublabel" id="fuelConsSub">Pelo odômetro</div></div>
+        <div class="kpi-card kpi-hours"><div class="kpi-label">Último preço</div><div class="kpi-value" id="fuelPriceLast">—</div><div class="kpi-sublabel">por litro</div></div>
+        <div class="kpi-card kpi-cost"><div class="kpi-label">Gasto no mês</div><div class="kpi-value" id="fuelMonth">R$ 0,00</div><div class="kpi-sublabel" id="fuelMonthL">0 L</div></div>
+        <div class="kpi-card kpi-profit"><div class="kpi-label">Custo por km</div><div class="kpi-value" id="fuelPerKm">—</div><div class="kpi-sublabel">só combustível</div></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">📜 Abastecimentos</h3></div>
+        <div id="fuelList" class="list"></div>
+      </div>
+    </section>
+
+    <!-- MANUTENÇÃO -->
+    <section class="page" id="page-maintenance">
+      <div class="page-header">
+        <h1 class="page-title">🔧 Manutenção</h1>
+        <p class="page-subtitle" id="maintKmInfo">Controle completo</p>
+      </div>
+      <div class="maint-summary">
+        <div class="maint-stat maint-ok"><div class="value" id="maintOk">0</div><div class="label">✅ Em dia</div></div>
+        <div class="maint-stat maint-warning"><div class="value" id="maintWarn">0</div><div class="label">⚠️ Atenção</div></div>
+        <div class="maint-stat maint-danger"><div class="value" id="maintDanger">0</div><div class="label">🚨 Vencidos</div></div>
+        <div class="maint-stat maint-total"><div class="value" id="maintTotal">R$ 0</div><div class="label">💰 Total gasto</div></div>
+      </div>
+      <div class="tabs">
+        <button class="tab active" onclick="switchMaintTab(0,this)">📋 Itens</button>
+        <button class="tab" onclick="switchMaintTab(1,this)">📜 Histórico</button>
+        <button class="tab" onclick="switchMaintTab(2,this)">📊 Gráfico</button>
+      </div>
+      <div id="maintTab0">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">📋 Itens</h3>
+            <div style="display:flex;gap:var(--sp-2)">
+              <button class="btn btn-sm btn-outline" onclick="openRegisterMaint()">📝 Registrar</button>
+              <button class="btn btn-sm btn-primary" onclick="openModal('modalNewItem')">➕ Novo</button>
+            </div>
+          </div>
+          <p class="hint" style="margin-top:0">Toque em ✅ quando fizer o serviço. A previsão de data usa sua média de km por dia.</p>
+          <div id="maintList" class="list"></div>
+        </div>
+      </div>
+      <div id="maintTab1" class="hidden">
+        <div class="card">
+          <div class="card-header"><h3 class="card-title">📜 Histórico</h3></div>
+          <div id="maintHistory" class="list"></div>
+        </div>
+      </div>
+      <div id="maintTab2" class="hidden">
+        <div class="card">
+          <div class="card-header"><h3 class="card-title">💰 Por Categoria</h3></div>
+          <div class="chart-box"><canvas id="maintChart"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DESPESAS -->
+    <section class="page" id="page-expenses">
+      <div class="page-header">
+        <h1 class="page-title">🧾 Outras Despesas</h1>
+        <p class="page-subtitle">Seguro, peças, acessórios, estacionamento...</p>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card kpi-cost"><div class="kpi-label">Este mês</div><div class="kpi-value" id="expMonthTotal">R$ 0,00</div></div>
+        <div class="kpi-card kpi-cost"><div class="kpi-label">Total</div><div class="kpi-value" id="expAllTotal">R$ 0,00</div></div>
+      </div>
+      <button class="btn btn-primary btn-block mb-3" onclick="openNewExpense()">➕ Nova Despesa</button>
+      <div class="card"><div id="expensesList" class="list"></div></div>
+    </section>
+
+    <!-- DOCUMENTOS -->
+    <section class="page" id="page-docs">
+      <div class="page-header">
+        <h1 class="page-title">📄 Documentos & Multas</h1>
+        <p class="page-subtitle">IPVA, licenciamento, seguro, CNH, multas</p>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card kpi-cost"><div class="kpi-label">A pagar</div><div class="kpi-value" id="docsPending">R$ 0,00</div></div>
+        <div class="kpi-card kpi-hours"><div class="kpi-label">Pontos CNH (12m)</div><div class="kpi-value" id="docsPoints">0 pts</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-2);margin-bottom:var(--sp-3)">
+        <button class="btn btn-primary" id="btnNewDoc" onclick="openModal('modalNewDoc')">📄 Documento</button>
+        <button class="btn btn-danger" id="btnNewFine" onclick="openModal('modalNewFine')">🚨 Multa</button>
+      </div>
+      <div class="card"><div id="docsList"></div></div>
+    </section>
+
+    <!-- CALCULADORA -->
+    <section class="page" id="page-calculator">
+      <div class="page-header">
+        <h1 class="page-title">🧮 Calculadoras</h1>
+        <p class="page-subtitle">Viagem e combustível</p>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">🛣️ Quanto custa a viagem?</h3></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">📏 Distância (km)</label><input type="number" inputmode="decimal" class="form-control" id="tripKm" step="0.1" min="0" oninput="calcTrip()"></div>
+          <div class="form-group"><label class="form-label">⛽ Preço do litro (R$)</label><input type="number" inputmode="decimal" class="form-control" id="tripPrice" step="0.01" min="0" oninput="this.dataset.edited=1;calcTrip()"></div>
+        </div>
+        <div class="form-group"><label class="form-label">🏍️ Consumo (km/L)</label><input type="number" inputmode="decimal" class="form-control" id="tripCons" step="0.1" min="1" oninput="this.dataset.edited=1;calcTrip()"></div>
+        <label class="checkbox"><input type="checkbox" id="tripRound" onchange="calcTrip()"> Ida e volta</label>
+        <div class="kpi-grid" style="margin-bottom:0">
+          <div class="kpi-card kpi-hours"><div class="kpi-label">Litros</div><div class="kpi-value" id="tripLiters">0 L</div></div>
+          <div class="kpi-card kpi-cost"><div class="kpi-label">Combustível</div><div class="kpi-value" id="tripFuelCost">R$ 0,00</div></div>
+          <div class="kpi-card kpi-profit"><div class="kpi-label">Custo total estimado</div><div class="kpi-value" id="tripTotalCost">R$ 0,00</div><div class="kpi-sublabel" id="tripTotalSub">combustível + desgaste</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">⚖️ Etanol ou gasolina?</h3></div>
+        <p class="hint" style="margin-top:0">Para motos flex. Informe os preços; os consumos são opcionais (sem eles usa a regra dos 70%).</p>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Gasolina (R$/L)</label><input type="number" inputmode="decimal" class="form-control" id="flexGas" step="0.01" min="0" oninput="this.dataset.edited=1;calcFlex()"></div>
+          <div class="form-group"><label class="form-label">Etanol (R$/L)</label><input type="number" inputmode="decimal" class="form-control" id="flexEth" step="0.01" min="0" oninput="calcFlex()"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Consumo gasolina (km/L)</label><input type="number" inputmode="decimal" class="form-control" id="flexGasCons" step="0.1" min="0" oninput="calcFlex()"></div>
+          <div class="form-group"><label class="form-label">Consumo etanol (km/L)</label><input type="number" inputmode="decimal" class="form-control" id="flexEthCons" step="0.1" min="0" oninput="calcFlex()"></div>
+        </div>
+        <div id="flexVerdict" class="verdict hidden"></div>
+      </div>
+    </section>
+
+    <!-- METAS -->
+    <section class="page" id="page-goals">
+      <div class="page-header">
+        <h1 class="page-title">🎯 Reservas</h1>
+        <p class="page-subtitle">Junte dinheiro para IPVA, pneus, revisão...</p>
+      </div>
+      <button class="btn btn-primary btn-block mb-3" onclick="openModal('modalNewGoal')">➕ Nova Reserva</button>
+      <div id="goalsList"></div>
+    </section>
+
+    <!-- CHECKLIST -->
+    <section class="page" id="page-checklist">
+      <div class="page-header">
+        <h1 class="page-title">✅ Checklist</h1>
+        <p class="page-subtitle">Inspeção antes de rodar • reinicia todo dia</p>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">🔍 Inspeção</h3>
+          <span class="badge badge-warning" id="checklistStatus">0/10</span>
+        </div>
+        <div id="checklistItems"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 2fr;gap:var(--sp-2)" class="mt-4">
+        <button class="btn btn-secondary" onclick="checkAllItems()">☑️ Todos</button>
+        <button class="btn btn-success" onclick="saveChecklist()">✅ Salvar Checklist</button>
+      </div>
+      <div class="card mt-4">
+        <div class="card-header"><h3 class="card-title">📅 Últimos checklists</h3></div>
+        <div id="checklistLog"></div>
+      </div>
+    </section>
+
+    <!-- EPIs -->
+    <section class="page" id="page-epis">
+      <div class="page-header">
+        <h1 class="page-title">🦺 Equipamentos</h1>
+        <p class="page-subtitle">Capacete, luvas, jaqueta... e a validade de cada um</p>
+      </div>
+      <button class="btn btn-primary btn-block mb-3" onclick="openModal('modalNewEpi')">➕ Adicionar Equipamento</button>
+      <div class="card">
+        <div id="episGrid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:var(--sp-3)"></div>
+      </div>
+    </section>
+
+    <!-- CONQUISTAS -->
+    <section class="page" id="page-achievements">
+      <div class="page-header">
+        <h1 class="page-title">🏆 Conquistas</h1>
+        <p class="page-subtitle">Nível: <span class="badge badge-primary" id="userLevel">Iniciante</span></p>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">🎖️ <span id="achCount">0/0</span></h3></div>
+        <div id="achievementsGrid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:var(--sp-3)"></div>
+      </div>
+    </section>
+
+    <!-- RELATÓRIO ANUAL -->
+    <section class="page" id="page-annual">
+      <div class="page-header">
+        <h1 class="page-title">📅 Resumo Anual</h1>
+        <div class="chip-row" style="margin:var(--sp-2) 0 0">
+          <button class="btn btn-sm btn-secondary" onclick="changeAnnualYear(-1)">‹</button>
+          <span class="badge badge-primary" style="font-size:14px;padding:6px 14px" id="annualYear">2026</span>
+          <button class="btn btn-sm btn-secondary" onclick="changeAnnualYear(1)">›</button>
+        </div>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card kpi-cost"><div class="kpi-label">Gasto total</div><div class="kpi-value" id="annTotal">R$ 0</div></div>
+        <div class="kpi-card kpi-profit"><div class="kpi-label">Média mensal</div><div class="kpi-value" id="annAvg">R$ 0</div></div>
+        <div class="kpi-card kpi-trips"><div class="kpi-label">Km rodados</div><div class="kpi-value" id="annKm">0</div></div>
+        <div class="kpi-card kpi-hours"><div class="kpi-label">Custo por km</div><div class="kpi-value" id="annCostKm">—</div></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">🥧 Por categoria</h3></div>
+        <div class="chart-box"><canvas id="annualChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">📊 Por mês</h3></div>
+        <div id="annualMonths"></div>
+      </div>
+    </section>
+
+    <!-- SIMULADOR -->
+    <section class="page" id="page-simulator">
+      <div class="page-header">
+        <h1 class="page-title">🏍️ Trocar de Moto?</h1>
+        <p class="page-subtitle">Compare os custos mensais</p>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">📋 Moto Atual</h3></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">💰 Valor de Venda</label><input type="number" class="form-control" id="simCurrentVal" placeholder="8000"></div>
+          <div class="form-group"><label class="form-label">🔧 Manut./Mês</label><input type="number" class="form-control" id="simCurrentMaint" placeholder="200"></div>
+        </div>
+        <div class="form-group"><label class="form-label">⛽ Consumo (km/L)</label><input type="number" class="form-control" id="simCurrentCons" placeholder="30"></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">✨ Moto Nova</h3></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">💰 Preço</label><input type="number" class="form-control" id="simNewVal" placeholder="15000"></div>
+          <div class="form-group"><label class="form-label">🔧 Manut./Mês</label><input type="number" class="form-control" id="simNewMaint" placeholder="50"></div>
+        </div>
+        <div class="form-group"><label class="form-label">⛽ Consumo (km/L)</label><input type="number" class="form-control" id="simNewCons" placeholder="40"></div>
+      </div>
+      <div class="card"><div class="form-group" style="margin:0"><label class="form-label">🛣️ Km rodados por mês</label><input type="number" class="form-control" id="simKmMonth" placeholder="1000"></div></div>
+      <button class="btn btn-secondary btn-block mb-3" onclick="fillSimulatorFromData()">📥 Preencher com meus dados</button>
+      <button class="btn btn-primary btn-block btn-lg" onclick="simulateMotoSwap()">🧮 Simular</button>
+      <div id="simResult" class="hidden mt-4"></div>
+    </section>
+
+    <!-- HISTÓRICO -->
+    <section class="page" id="page-history">
+      <div class="page-header">
+        <h1 class="page-title">📜 Histórico</h1>
+        <p class="page-subtitle">Todos os gastos</p>
+      </div>
+      <button class="btn btn-success btn-block mb-3" onclick="exportCSV()">📥 Exportar CSV (Excel)</button>
+      <input type="search" class="form-control mb-3" id="histSearch" placeholder="🔍 Buscar (descrição, data, valor)..." oninput="renderHistory()">
+      <div class="tabs scroll" id="histTabs">
+        <button class="tab active" onclick="setHistFilter('all',this)">Todos</button>
+        <button class="tab" onclick="setHistFilter('fuel',this)">⛽ Combust.</button>
+        <button class="tab" onclick="setHistFilter('maint',this)">🔧 Manut.</button>
+        <button class="tab" onclick="setHistFilter('docs',this)">📄 Docs/Multas</button>
+        <button class="tab" onclick="setHistFilter('other',this)">🧾 Outros</button>
+      </div>
+      <p class="hint" style="margin-top:0" id="histSummary"></p>
+      <div class="card"><div id="historyList" class="list"></div></div>
+    </section>
+
+    <!-- PDF -->
+    <section class="page" id="page-pdf">
+      <div class="page-header">
+        <h1 class="page-title">📄 Relatório PDF</h1>
+        <p class="page-subtitle">Gastos da moto no período</p>
+      </div>
+      <div class="card">
+        <div class="chip-row">
+          <button type="button" class="btn btn-sm btn-secondary" onclick="setPdfPeriod('month')">Este mês</button>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="setPdfPeriod('lastmonth')">Mês passado</button>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="setPdfPeriod('year')">Este ano</button>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="setPdfPeriod('all')">Tudo</button>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">📅 Data Inicial</label><input type="date" class="form-control" id="pdfStart"></div>
+          <div class="form-group"><label class="form-label">📅 Data Final</label><input type="date" class="form-control" id="pdfEnd"></div>
+        </div>
+        <button class="btn btn-primary btn-block btn-lg" onclick="generatePDF()">🖨️ Gerar PDF</button>
+        <p class="hint" style="margin-top:var(--sp-3)">Inclui resumo por categoria, km rodados, custo por km, abastecimentos, manutenções, documentos, multas e despesas. Útil para mostrar o histórico de manutenção ao vender a moto. Na tela de impressão escolha "Salvar como PDF".</p>
+      </div>
+    </section>
+
+    <!-- BACKUP -->
+    <section class="page" id="page-backup">
+      <div class="page-header">
+        <h1 class="page-title">💾 Backup</h1>
+        <p class="page-subtitle">☁️ Salve seus dados</p>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">☁️ Nuvem</h3></div>
+        <div class="backup-grid">
+          <div class="backup-option" onclick="backupEmail()"><span class="backup-option-icon">📧</span><span class="backup-option-title">Compartilhar</span><span class="backup-option-desc">E-mail, WhatsApp...</span></div>
+          <div class="backup-option" onclick="backupDrive('gdrive')"><span class="backup-option-icon">🔺</span><span class="backup-option-title">Drive</span><span class="backup-option-desc">Google</span></div>
+          <div class="backup-option" onclick="backupDrive('onedrive')"><span class="backup-option-icon">☁️</span><span class="backup-option-title">OneDrive</span><span class="backup-option-desc">Microsoft</span></div>
+          <div class="backup-option" onclick="backupDrive('dropbox')"><span class="backup-option-icon">📦</span><span class="backup-option-title">Dropbox</span><span class="backup-option-desc">Dropbox</span></div>
+        </div>
+      </div>
+      <div class="card" id="folderCard">
+        <div class="card-header"><h3 class="card-title">📁 Pasta Local</h3></div>
+        <p style="font-size:12px;color:var(--text-3);margin-bottom:var(--sp-3)" id="folderStatus">📂 Nenhuma pasta conectada</p>
+        <div style="display:flex;gap:var(--sp-2);flex-wrap:wrap">
+          <button class="btn btn-sm btn-secondary" onclick="pickFolder()">📂 Escolher</button>
+          <button class="btn btn-sm btn-primary" onclick="saveToFolder()">💾 Salvar</button>
+          <button class="btn btn-sm btn-secondary" onclick="loadFromFolder()">📥 Carregar</button>
+          <button class="btn btn-sm btn-danger" onclick="disconnectFolder()">❌</button>
+        </div>
+      </div>
+      <div class="card">
+        <label class="checkbox" style="margin-bottom:var(--sp-2)"><input type="checkbox" id="autoBackup" onchange="toggleAutoBackup()"> 🔄 Backup automático</label>
+        <p class="hint" style="margin:0" id="autoBackupHint"></p>
+        <p class="hint" style="margin:4px 0 0" id="lastBackupInfo"></p>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">💡 Arquivo</h3></div>
+        <div class="backup-grid">
+          <div class="backup-option" onclick="downloadJSON()"><span class="backup-option-icon">💾</span><span class="backup-option-title">Download</span><span class="backup-option-desc">Salvar .json</span></div>
+          <div class="backup-option" onclick="document.getElementById('importFile').click()"><span class="backup-option-icon">📥</span><span class="backup-option-title">Importar</span><span class="backup-option-desc">Restaurar</span></div>
+        </div>
+        <button class="btn btn-danger btn-block mt-4" onclick="clearAllData()">🗑️ Limpar todos os registros</button>
+        <input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importJSON(event)">
+      </div>
+    </section>
+
+    <!-- CONFIGURAÇÕES -->
+    <section class="page" id="page-settings">
+      <div class="page-header">
+        <h1 class="page-title">⚙️ Configurações</h1>
+        <p class="page-subtitle">Moto, orçamento e perfil</p>
+      </div>
+      <form onsubmit="saveSettings(event)">
+        <div class="card">
+          <div class="settings-section">🏍️ Minha moto</div>
+          <div class="form-group"><label class="form-label">Modelo</label><input type="text" class="form-control" id="setModel" maxlength="40" placeholder="Ex.: Honda CG 160 Fan"></div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Placa</label><input type="text" class="form-control" id="setPlate" maxlength="8" placeholder="ABC1D23" style="text-transform:uppercase"></div>
+            <div class="form-group"><label class="form-label">Ano</label><input type="number" class="form-control" id="setYear" min="1950" max="2100"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">📏 Km atual (odômetro)</label><input type="number" inputmode="numeric" class="form-control" id="setKm" min="0"></div>
+            <div class="form-group"><label class="form-label">🛢️ Tanque (litros)</label><input type="number" inputmode="decimal" class="form-control" id="setTank" step="0.1" min="0"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="settings-section">⛽ Combustível</div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Preço (R$/L)</label><input type="number" inputmode="decimal" class="form-control" id="setFuel" step="0.01" min="0" required></div>
+            <div class="form-group"><label class="form-label">Consumo estimado (km/L)</label><input type="number" inputmode="decimal" class="form-control" id="setCons" step="0.1" min="1" required></div>
+          </div>
+          <p class="hint">O preço e o km são atualizados automaticamente a cada abastecimento.</p>
+        </div>
+        <div class="card">
+          <div class="settings-section">💰 Orçamento</div>
+          <div class="form-group"><label class="form-label">Limite de gastos por mês (R$)</label><input type="number" inputmode="decimal" class="form-control" id="setBudget" step="1" min="0" placeholder="0 = sem limite"></div>
+        </div>
+        <div class="card">
+          <div class="settings-section">🔔 Lembretes e aparência</div>
+          <label class="checkbox"><input type="checkbox" id="setReminders"> 🔔 Lembretes de manutenção e vencimentos</label>
+          <p class="hint" id="remindersHint">No app Android, avisa 7 dias antes e no dia (às 9h).</p>
+          <label class="checkbox" style="margin:0"><input type="checkbox" id="setAutoNight"> 🌙 Tema escuro automático à noite (18h–6h)</label>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block btn-lg mb-4">💾 Salvar Configurações</button>
+      </form>
+      <div class="card">
+        <div class="settings-section">👤 Perfil</div>
+        <form onsubmit="saveProfile(event)">
+          <p class="hint" style="margin:0 0 var(--sp-3)">Conta: <b id="profEmail"></b></p>
+          <div class="form-group"><label class="form-label">Nome</label><input type="text" class="form-control" id="profName" maxlength="40"></div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Senha atual</label><input type="password" class="form-control" id="profCurPass" autocomplete="current-password"></div>
+            <div class="form-group"><label class="form-label">Nova senha</label><input type="password" class="form-control" id="profNewPass" minlength="6" autocomplete="new-password"></div>
+          </div>
+          <p class="hint">Deixe as senhas em branco para alterar só o nome.</p>
+          <button type="submit" class="btn btn-secondary btn-block">👤 Atualizar Perfil</button>
+        </form>
+      </div>
+      <p class="text-center hint" style="margin-top:var(--sp-4)" id="appVersion"></p>
+    </section>
+
+  </main>
+
+  <!-- TAB BAR -->
+  <nav class="tabbar">
+    <button class="tab-item active" onclick="navigateTo('dashboard',this)" data-page="dashboard"><span class="tab-icon">📊</span><span>Painel</span></button>
+    <button class="tab-item" onclick="navigateTo('fuel',this)" data-page="fuel"><span class="tab-icon">⛽</span><span>Combustível</span></button>
+    <button class="tab-item" onclick="navigateTo('maintenance',this)" data-page="maintenance"><span class="tab-icon">🔧</span><span>Manutenção</span></button>
+    <button class="tab-item" onclick="navigateTo('expenses',this)" data-page="expenses"><span class="tab-icon">🧾</span><span>Despesas</span></button>
+    <button class="tab-item" onclick="toggleDrawer()"><span class="tab-icon">☰</span><span>Menu</span></button>
+  </nav>
+</div>
+
+<!-- FAB -->
+<button class="fab" id="fab" onclick="openModal('modalQuickAdd')" aria-label="Registro rápido">➕</button>
+
+<!-- DRAWER -->
+<div class="drawer-overlay" id="drawerOverlay" onclick="toggleDrawer()"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-header">
+    <div class="drawer-brand">
+      <span class="drawer-brand-icon">🏍️</span>
+      <div><h2>MotoGestão PRO</h2><small>v7.0 • Manutenção e gastos</small></div>
+    </div>
+    <div class="drawer-user">
+      <div class="drawer-user-greeting" id="drawerMoto">Olá!</div>
+      <div class="drawer-user-name" id="drawerUserName">M</div>
+    </div>
+  </div>
+  <nav class="drawer-nav">
+    <div class="drawer-section">Principal</div>
+    <button class="drawer-nav-item" data-page="dashboard" onclick="navigateTo('dashboard');toggleDrawer()"><span class="drawer-nav-icon">📊</span> Painel</button>
+    <button class="drawer-nav-item" data-page="fuel" onclick="navigateTo('fuel');toggleDrawer()"><span class="drawer-nav-icon">⛽</span> Combustível</button>
+    <button class="drawer-nav-item" data-page="maintenance" onclick="navigateTo('maintenance');toggleDrawer()"><span class="drawer-nav-icon">🔧</span> Manutenção</button>
+    <button class="drawer-nav-item" data-page="expenses" onclick="navigateTo('expenses');toggleDrawer()"><span class="drawer-nav-icon">🧾</span> Outras despesas</button>
+    <button class="drawer-nav-item" data-page="docs" onclick="navigateTo('docs');toggleDrawer()"><span class="drawer-nav-icon">📄</span> Documentos & Multas</button>
+    <div class="drawer-section">Ferramentas</div>
+    <button class="drawer-nav-item" data-page="calculator" onclick="navigateTo('calculator');toggleDrawer()"><span class="drawer-nav-icon">🧮</span> Calculadoras</button>
+    <button class="drawer-nav-item" data-page="goals" onclick="navigateTo('goals');toggleDrawer()"><span class="drawer-nav-icon">🎯</span> Reservas</button>
+    <button class="drawer-nav-item" data-page="simulator" onclick="navigateTo('simulator');toggleDrawer()"><span class="drawer-nav-icon">🏍️</span> Trocar de moto?</button>
+    <div class="drawer-section">Segurança</div>
+    <button class="drawer-nav-item" data-page="checklist" onclick="navigateTo('checklist');toggleDrawer()"><span class="drawer-nav-icon">✅</span> Checklist</button>
+    <button class="drawer-nav-item" data-page="epis" onclick="navigateTo('epis');toggleDrawer()"><span class="drawer-nav-icon">🦺</span> Equipamentos</button>
+    <div class="drawer-section">Relatórios</div>
+    <button class="drawer-nav-item" data-page="annual" onclick="navigateTo('annual');toggleDrawer()"><span class="drawer-nav-icon">📅</span> Resumo Anual</button>
+    <button class="drawer-nav-item" data-page="history" onclick="navigateTo('history');toggleDrawer()"><span class="drawer-nav-icon">📜</span> Histórico</button>
+    <button class="drawer-nav-item" data-page="pdf" onclick="navigateTo('pdf');toggleDrawer()"><span class="drawer-nav-icon">📄</span> Relatório PDF</button>
+    <button class="drawer-nav-item" data-page="achievements" onclick="navigateTo('achievements');toggleDrawer()"><span class="drawer-nav-icon">🏆</span> Conquistas</button>
+    <div class="drawer-section">Dados</div>
+    <button class="drawer-nav-item" data-page="backup" onclick="navigateTo('backup');toggleDrawer()"><span class="drawer-nav-icon">💾</span> Backup</button>
+    <button class="drawer-nav-item" data-page="settings" onclick="navigateTo('settings');toggleDrawer()"><span class="drawer-nav-icon">⚙️</span> Configurações</button>
+  </nav>
+  <div class="drawer-footer">
+    <button class="drawer-footer-btn" onclick="toggleTheme()">🌓 <span id="themeText">Modo Escuro</span></button>
+    <button class="drawer-footer-btn" onclick="handleLogout()">🚪 Sair</button>
+  </div>
+</aside>
+
+<!-- ===== MODAIS ===== -->
+<div class="modal-overlay" id="modalQuickAdd">
+  <div class="modal">
+    <div class="modal-header"><h3 class="modal-title">⚡ Registro Rápido</h3><button class="modal-close" onclick="closeModal('modalQuickAdd')">✕</button></div>
+    <div class="quick-grid">
+      <button class="backup-option" onclick="quickAction('fuel')"><span class="backup-option-icon">⛽</span><span class="backup-option-title">Abastecimento</span></button>
+      <button class="backup-option" onclick="quickAction('maint')"><span class="backup-option-icon">🔧</span><span class="backup-option-title">Manutenção</span></button>
+      <button class="backup-option" onclick="quickAction('expense')"><span class="backup-option-icon">🧾</span><span class="backup-option-title">Despesa</span></button>
+      <button class="backup-option" onclick="quickAction('km')"><span class="backup-option-icon">📏</span><span class="backup-option-title">Atualizar km</span></button>
+      <button class="backup-option" onclick="quickAction('doc')"><span class="backup-option-icon">📄</span><span class="backup-option-title">Documento</span></button>
+      <button class="backup-option" onclick="quickAction('fine')"><span class="backup-option-icon">🚨</span><span class="backup-option-title">Multa</span></button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalUpdateKm">
+  <div class="modal">
+    <div class="modal-header"><h3 class="modal-title">📏 Atualizar Odômetro</h3><button class="modal-close" onclick="closeModal('modalUpdateKm')">✕</button></div>
+    <form onsubmit="saveKmReading(event)">
+      <p class="hint" style="margin:0 0 var(--sp-4)">Atualizar o km de vez em quando melhora a previsão das manutenções e o cálculo de custo por km.</p>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Km no painel</label><input type="number" inputmode="numeric" class="form-control" id="ukKm" min="0" required></div>
+        <div class="form-group"><label class="form-label">📅 Data</label><input type="date" class="form-control" id="ukDate"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modalUpdateKm')">Cancelar</button>
+        <button type="submit" class="btn btn-primary">💾 Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalRegisterMaint">
+  <div class="modal">
+    <div class="modal-header"><h3 class="modal-title" id="rmTitle">📝 Registrar Manutenção</h3><button class="modal-close" onclick="closeModal('modalRegisterMaint')">✕</button></div>
+    <form onsubmit="registerMaintenance(event)">
+      <div class="form-group"><label class="form-label">🔧 Serviço</label><select class="form-control" id="rmType"></select></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">💰 Valor (R$)</label><input type="number" inputmode="decimal" class="form-control" id="rmValue" step="0.01" min="0" required></div>
+        <div class="form-group"><label class="form-label">📏 Km</label><input type="number" inputmode="numeric" class="form-control" id="rmKm" min="0" required></div>
+      </div>
+      <div class="form-group"><label class="form-label">📅 Data</label><input type="date" class="form-control" id="rmDate"></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">🏪 Oficina (opcional)</label><input type="text" class="form-control" id="rmPlace" maxlength="40"></div>
+        <div class="form-group"><label class="form-label">📝 Observações (opcional)</label><input type="text" class="form-control" id="rmNotes" maxlength="80" placeholder="Ex.: óleo 10W30, marca..."></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modalRegisterMaint')">Cancelar</button>
+        <button type="submit" class="btn btn-primary">💾 Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalNewItem">
+  <div class="modal">
+    <div class="modal-header"><h3 class="modal-title">➕ Novo Item</h3><button class="modal-close" onclick="closeModal('modalNewItem')">✕</button></div>
+    <form onsubmit="createNewItem(event)">
+      <div class="form-group"><label class="form-label">📝 Nome</label><input type="text" class="form-control" id="niName" required maxlength="40"></div>
+      <div class="form-group"><label class="form-label">🎨 Ícone</label>
+        <div class="icon-picker" id="niIcons">
+          <button type="button" class="active" onclick="selectIcon(this)">🔧</button>
+          <button type="button" onclick="selectIcon(this)">🛢️</button>
+          <button type="button" onclick="selectIcon(this)">🛞</button>
+          <button type="button" onclick="selectIcon(this)">🔋</button>
+          <button type="button" onclick="selectIcon(this)">🛑</button>
+          <button type="button" onclick="selectIcon(this)">⛓️</button>
+          <button type="button" onclick="selectIcon(this)">💡</button>
+          <button type="button" onclick="selectIcon(this)">🌬️</button>
+          <button type="button" onclick="selectIcon(this)">⚡</button>
+          <button type="button" onclick="selectIcon(this)">🧰</button>
+        </div>
+      </div>
+      <div class="form-group"><label class="form-label">📂 Categoria</label>
+        <select class="form-control" id="niCategory">
+          <option value="motor">🔴 Motor</option>
+          <option value="rodagem">🟡 Rodagem</option>
+          <option value="freios">🟣 Freios</option>
+          <option value="eletrica">🔵 Elétrica</option>
+          <option value="geral">🟢 Geral</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">📏 A cada (km)</label><input type="number" class="form-control" id="niKmInterval" min="0"></div>
+        <div class="form-group"><label class="form-label">📅 A cada (dias)</label><input type="number" class="form-control" id="niDayInterval" min="0"></div>
+      </div>
+      <div class="form-group"><label class="form-label">💰 Custo Médio</label><input type="number" class="form-control" id="niCost" step="0.01" min="0"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modalNewItem')">Cancelar</button>
+        <button type="submit" class="btn btn-primary">💾 Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalEditItem">
+  <div class="modal">
+    <div class="modal-header"><h3 class="modal-title">✏️ Editar Item</h3><button class="modal-close" onclick="closeModal('modalEditItem')">✕</button></div>
+    <form onsubmit="saveEditedItem(event)">
+      <div class="form-group"><label class="form-label">📝 Nome</label><input type="text" class="form-control" id="eiName" required maxlength="40"></div>
+      <div class="form-group"><label class="form-label">🎨 Ícone</label>
+        <div class="icon-picker" id="eiIcons"></div>
+      </div>
+      <div class="form-group"><label class="form-label">📂 Categoria</label>
+        <select class="form-control" id="eiCategory">
+          <option value="motor">🔴 Motor</option>
+          <option value="rodagem">🟡 Rodagem</option>
+          <option value="freios">🟣 Freios</option>
+          <option value="eletrica">🔵 Elétrica</option>
+          <option value="geral">🟢 Geral</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">📏 A cada (km)</label><input type="number" class="form-control" id="eiKm" min="0"></div>
+        <div class="form-group"><label class="form-label">📅 A cada (dias)</label><input type="number" class="form-control" id="eiDays" min="0"></div>
+      </div>
+      <div class="form-group"><label class="form-label">💰 Custo Médio</label><input type="number" class="form-control" id="eiCost" step="0.01" min="0"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-danger" onclick="deleteMaintItem()" title="Remover item">🗑️</button>
+        <button type="button" class="btn btn-secondary" onclick="restoreDefaultItem()" title="Restaurar itens padrão">🔄</button>
+        <button type="submit" class="btn btn-primary">💾 Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalMarkDone">
+  <div class="modal">
+    <div class="modal-header"><h3 class="modal-title">✅ Serviço Feito</h3><button class="modal-close" onclick="closeModal('modalMarkDone')">✕</button></div>
+    <form onsubmit="confirmMarkDone(event)">
+      <p style="margin-bottom:var(--sp-4);color:var(--text-2)">Item: <b id="mdItemName"></b></p>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">💰 Valor Gasto (R$)</label><input type="number" inputmode="decimal" class="form-control" id="mdValue" step="0.01" min="0" required></div>
+        <div class="form-group"><label class="form-label">📏 Km no odômetro</label><input type="number" inputmode="numeric" class="form-control" id="mdKm" min="0" required></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">📅 Data</label><input type="date" class="form-control" id="mdDate"></div>
+        <div class="form-group"><label class="form-label">🏪 Oficina (opcional)</label><input type="text" class="form-control" id="mdPlace" maxlength="40"></div>
+      </div>
+      <div class="form-group"><label class="form-label">📝 Observações (opcional)</label><input type="text" class="form-control" id="mdNotes" maxlength="80"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modalMarkDone')">Cancelar</button>
+        <button type="submit" class="btn btn-success">✅ Confirmar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalNewGoal">
+  <div class="modal">
+    <div class="modal-header"><h3 class="modal-title">🎯 Nova Reserva</h3><button class="modal-close" onclick="closeModal('modalNewGoal')">✕</button></div>
+    <form onsubmit="createGoal(event)">
+      <div class="form-group"><label class="form-label">📝 Para quê?</label><input type="text" class="form-control" id="goalName" required maxlength="40" placeholder="Ex.: IPVA 2027, pneus novos"></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">💰 Valor</label><input type="number" class="form-control" id="goalValue" step="0.01" min="0" required></div>
+        <div class="form-group"><label class="form-label">📅 Prazo</label><input type="date" class="form-control" id="goalDeadline" data-no-default="1" required></div>
+      </div>
+      <div class="form-group"><label class="form-label">💵 Já guardado (opcional)</label><input type="number" inputmode="decimal" class="form-control" id="goalInitial" step="0.01" min="0"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modalNewGoal')">Cancelar</button>
+        <button type="submit" class="btn btn-primary">💾 Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalGoalDeposit">
+  <div class="modal">
+    <div class="modal-header"><h3 class="modal-title">💰 <span id="gdName"></span></h3><button class="modal-close" onclick="closeModal('modalGoalDeposit')">✕</button></div>
+    <form onsubmit="confirmGoalDeposit(event)">
+      <div class="form-group"><label class="form-label">Valor (R$)</label><input type="number" inputmode="decimal" class="form-control" id="gdValue" step="0.01" min="0.01" required></div>
+      <div class="modal-footer">
+        <button type="submit" class="btn btn-secondary" data-op="withdraw">➖ Retirar</button>
+        <button type="submit" class="btn btn-success" data-op="add">➕ Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalNewExpense">
+  <div class="modal">
+    <div class="modal-header"><h3 class="modal-title" id="expTitle">🧾 Nova Despesa</h3><button class="modal-close" onclick="closeModal('modalNewExpense')">✕</button></div>
+    <form onsubmit="createExpense(event)">
+      <div class="form-group"><label class="form-label">📝 Descrição</label><input type="text" class="form-control" id="expDesc" required maxlength="60"></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">💰 Valor</label><input type="number" inputmode="decimal" class="form-control" id="expValue" step="0.01" min="0" required></div>
+        <div class="form-group"><label class="form-label">📅 Data</label><input type="date" class="form-control" id="expDate"></div>
+      </div>
+      <div class="form-group"><label class="form-label">📂 Categoria</label>
+        <select class="form-control" id="expCategory">
+          <option value="pecas">⚙️ Peças</option>
+          <option value="acessorios">🎒 Acessórios</option>
+          <option value="seguro">🛡️ Seguro</option>
+          <option value="financiamento">🏦 Financiamento/Consórcio</option>
+          <option value="estacionamento">🅿️ Estacionamento</option>
+          <option value="pedagio">🛣️ Pedágio</option>
+          <option value="lavagem">🧽 Lavagem</option>
+          <option value="outros">📦 Outros</option>
+        </select>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modalNewExpense')">Cancelar</button>
+        <button type="submit" class="btn btn-primary">💾 Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalNewDoc">
+  <div class="modal">
+    <div class="modal-header"><h3 class="modal-title">📄 Novo Documento</h3><button class="modal-close" onclick="closeModal('modalNewDoc')">✕</button></div>
+    <form onsubmit="createDocument(event)">
+      <div class="form-group"><label class="form-label">📋 Tipo</label>
+        <select class="form-control" id="docType">
+          <option value="ipva">🚗 IPVA</option>
+          <option value="licenciamento">📜 Licenciamento</option>
+          <option value="seguro">🛡️ Seguro</option>
+          <option value="cnh">🪪 CNH</option>
+          <option value="documento">📄 Outro</option>
+        </select>
+      </div>
+      <div class="form-group"><label class="form-label">📝 Descrição</label><input type="text" class="form-control" id="docDesc" required maxlength="60"></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">💰 Valor</label><input type="number" class="form-control" id="docValue" step="0.01" min="0" required></div>
+        <div class="form-group"><label class="form-label">📅 Vencimento</label><input type="date" class="form-control" id="docDue" required></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modalNewDoc')">Cancelar</button>
+        <button type="submit" class="btn btn-primary">💾 Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalNewFine">
+  <div class="modal">
+    <div class="modal-header"><h3 class="modal-title">🚨 Nova Multa</h3><button class="modal-close" onclick="closeModal('modalNewFine')">✕</button></div>
+    <form onsubmit="createFine(event)">
+      <div class="form-group"><label class="form-label">📝 Descrição</label><input type="text" class="form-control" id="fineDesc" required maxlength="60"></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">💰 Valor</label><input type="number" class="form-control" id="fineValue" step="0.01" min="0" required></div>
+        <div class="form-group"><label class="form-label">📅 Vencimento</label><input type="date" class="form-control" id="fineDue" required></div>
+      </div>
+      <div class="form-group"><label class="form-label">⚠️ Pontos na CNH</label><select class="form-control" id="finePoints"><option value="0">Não sei / nenhum</option><option value="3">3 (leve)</option><option value="4">4 (média)</option><option value="5">5 (grave)</option><option value="7">7 (gravíssima)</option></select></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modalNewFine')">Cancelar</button>
+        <button type="submit" class="btn btn-primary">💾 Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalNewEpi">
+  <div class="modal">
+    <div class="modal-header"><h3 class="modal-title">🦺 Novo Equipamento</h3><button class="modal-close" onclick="closeModal('modalNewEpi')">✕</button></div>
+    <form onsubmit="createEpi(event)">
+      <div class="form-group"><label class="form-label">Tipo</label>
+        <select class="form-control" id="epiType">
+          <option value="helmet">🪖 Capacete</option>
+          <option value="gloves">🧤 Luvas</option>
+          <option value="jacket">🧥 Jaqueta</option>
+          <option value="boots">🥾 Botas</option>
+          <option value="rain">🌧️ Capa de Chuva</option>
+          <option value="vest">🦺 Colete refletivo</option>
+        </select>
+      </div>
+      <div class="form-group"><label class="form-label">📅 Data de Compra</label><input type="date" class="form-control" id="epiDate"></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Validade (meses)</label><input type="number" class="form-control" id="epiValidity" value="12" min="1"></div>
+        <div class="form-group"><label class="form-label">💰 Valor pago (opcional)</label><input type="number" class="form-control" id="epiValue" step="0.01" min="0"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modalNewEpi')">Cancelar</button>
+        <button type="submit" class="btn btn-primary">💾 Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalResetPass">
+  <div class="modal">
+    <div class="modal-header"><h3 class="modal-title">🔐 Redefinir Senha</h3><button class="modal-close" onclick="closeModal('modalResetPass')">✕</button></div>
+    <form onsubmit="resetPassword(event)">
+      <p class="hint" style="margin:0 0 var(--sp-4)">Como seus dados ficam apenas neste aparelho, você pode criar uma nova senha para a conta cadastrada aqui.</p>
+      <div class="form-group"><label class="form-label">📧 E-mail da conta</label><input type="email" class="form-control" id="rpEmail" required></div>
+      <div class="form-group"><label class="form-label">🔒 Nova senha</label><input type="password" class="form-control" id="rpPass" minlength="6" required autocomplete="new-password"></div>
+      <div class="form-group"><label class="form-label">🔒 Repita a nova senha</label><input type="password" class="form-control" id="rpPass2" minlength="6" required autocomplete="new-password"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modalResetPass')">Cancelar</button>
+        <button type="submit" class="btn btn-primary">💾 Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- BANNERS -->
+<div id="offlineBanner" style="display:none;position:fixed;top:70px;left:50%;transform:translateX(-50%);background:var(--c-warning);color:#fff;padding:8px 16px;border-radius:20px;font-size:12px;font-weight:600;z-index:99;box-shadow:var(--shadow-l)">📡 Modo Offline</div>
+<div id="nightBanner" style="display:none;position:fixed;top:70px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.85);color:#fff;padding:8px 16px;border-radius:20px;font-size:12px;font-weight:600;z-index:99;backdrop-filter:blur(10px)">🌙 Modo noturno automático</div>
+
+<!-- TOAST -->
+<div class="toast-container" id="toastContainer"></div>

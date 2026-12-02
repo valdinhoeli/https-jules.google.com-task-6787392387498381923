@@ -1,7 +1,7 @@
 {
   "name": "MotoGestão PRO",
   "short_name": "MotoGestão",
-  "description": "Gestão financeira para mototaxistas e entregadores de aplicativo",
+  "description": "Controle de manutenção e gastos da sua moto",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -15,8 +15,8 @@
     { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Nova corrida", "short_name": "Corrida", "url": "./index.html#trips", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
     { "name": "Abastecer", "short_name": "Abastecer", "url": "./index.html#fuel", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
-    { "name": "Jornada", "short_name": "Horas", "url": "./index.html#timer", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+    { "name": "Manutenção", "short_name": "Manutenção", "url": "./index.html#maintenance", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Nova despesa", "short_name": "Despesa", "url": "./index.html#expenses", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
   ]
 }

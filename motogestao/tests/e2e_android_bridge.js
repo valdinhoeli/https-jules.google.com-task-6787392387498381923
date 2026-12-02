@@ -1,9 +1,12 @@
+// Testa a integração com a ponte nativa (window.AndroidBridge) usando um mock.
+// Requer servidor estático em http://127.0.0.1:8765 servindo a pasta www/.
 const { chromium } = require('playwright');
 const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1; } else console.log('✅', m); };
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'America/Sao_Paulo' });
   const p = await ctx.newPage();
+  await p.clock.install({ time: new Date('2026-12-02T10:00:00-03:00') });
   const errors = [];
   p.on('pageerror', e => errors.push(e.message));
   p.on('dialog', d => d.accept());
@@ -11,39 +14,60 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
     window.__calls = [];
     const rec = name => (...a) => { window.__calls.push([name, ...a]); return name === 'saveFile' ? (window.__failSave ? 'ERRO: disco cheio' : 'Downloads/MotoGestao/' + a[0]) : undefined; };
     window.AndroidBridge = {};
-    ['saveFile','shareFile','shareText','printHtml','keepScreenOn','vibrate','openUrl','setTheme','getVersion'].forEach(n => window.AndroidBridge[n] = rec(n));
+    ['saveFile', 'shareFile', 'shareText', 'printHtml', 'keepScreenOn', 'vibrate', 'openUrl', 'setTheme', 'getVersion', 'scheduleReminders', 'requestNotificationPermission'].forEach(n => window.AndroidBridge[n] = rec(n));
   });
   await p.goto('http://127.0.0.1:8765/index.html');
   await p.evaluate(() => localStorage.clear()); await p.reload();
   await p.click('.auth-tab:nth-child(2)');
   await p.fill('#regName', 'Maria'); await p.fill('#regEmail', 'maria@x.com'); await p.fill('#regPass', 'segredo1');
   await p.click('#registerForm button[type=submit]');
+  await p.waitForTimeout(50);
   const calls = () => p.evaluate(() => window.__calls.splice(0));
-  await calls();
+  let c = await calls();
+  assert(c.some(x => x[0] === 'scheduleReminders' && x[1] === '[]'), 'lembretes sincronizados ao entrar');
   assert(await p.evaluate(() => IS_ANDROID && document.body.classList.contains('is-android') && $('folderCard').classList.contains('hidden')), 'modo Android detectado; pasta local oculta');
-  await p.evaluate(() => { APP.trips.push({ id: 1, value: 20, distance: 4, app: 'uber', date: todayStr(), time: '10:00' }); persist(); });
-  await p.evaluate(() => exportCSV()); let c = await calls();
-  assert(c.some(x => x[0] === 'saveFile' && x[1].endsWith('.csv') && x[3].includes('Corrida')), 'CSV salvo via ponte');
+
+  // Documento com vencimento e manutenção com previsão → lembretes nativos
+  await p.evaluate(() => {
+    APP.documents.push({ id: 1, type: 'ipva', desc: 'IPVA 2027', value: 300, dueDate: '2027-01-20', paid: false });
+    APP.fuel.push({ id: 2, liters: 10, value: 60, km: 1000, date: '2026-11-01', full: true });
+    APP.fuel.push({ id: 3, liters: 10, value: 60, km: 1600, date: '2026-12-01', full: true });
+    APP.maintenance.push({ id: 4, type: 'Troca de Óleo', value: 60, km: 1000, date: '2026-11-01' });
+    bumpKm(1600);
+    persist(); afterDataChange();
+  });
+  c = await calls();
+  const sched = c.filter(x => x[0] === 'scheduleReminders').pop();
+  const rem = sched ? JSON.parse(sched[1]) : [];
+  // 9h em São Paulo = 12h UTC; óleo: 600 km em 30 dias = 20 km/dia → faltam 2400 km ≈ 120 dias → 01/04/2027
+  assert(rem.some(r => r.title.includes('vence em 7 dias') && new Date(r.at).getUTCHours() === 12) && rem.some(r => r.title.includes('Troca de Óleo') && r.text.includes('01/04/2027')), 'lembretes de documento e manutenção (' + rem.length + ')');
+  assert(rem.every(r => r.at > Date.now()) && rem.every((r, i) => !i || rem[i - 1].at <= r.at), 'lembretes futuros e ordenados');
+
+  await p.evaluate(() => { navigateTo('settings'); }); await p.waitForTimeout(100);
+  await p.uncheck('#setReminders'); await p.click('#page-settings form button[type=submit]');
+  c = await calls();
+  assert(c.some(x => x[0] === 'scheduleReminders' && x[1] === '[]'), 'desligar lembretes cancela notificações');
+  await p.check('#setReminders'); await p.click('#page-settings form button[type=submit]');
+  c = await calls();
+  assert(c.some(x => x[0] === 'requestNotificationPermission'), 'pede permissão de notificação ao ativar');
+
+  await p.evaluate(() => exportCSV()); c = await calls();
+  assert(c.some(x => x[0] === 'saveFile' && x[1].endsWith('.csv') && x[3].includes('Abastecimento')), 'CSV salvo via ponte');
   assert(c.some(x => x[0] === 'vibrate' && x[1] === '50,50,50'), 'vibração via ponte');
   await p.evaluate(() => downloadJSON()); c = await calls();
-  assert(c.some(x => x[0] === 'saveFile' && JSON.parse(x[3]).data.trips.length === 1), 'backup JSON salvo via ponte');
+  assert(c.some(x => x[0] === 'saveFile' && JSON.parse(x[3]).data.fuel.length === 2), 'backup JSON salvo via ponte');
   await p.evaluate(() => backupEmail()); c = await calls();
   assert(c.some(x => x[0] === 'shareFile' && x[2] === 'application/json'), 'compartilhar backup via ponte');
-  await p.evaluate(() => { $('pdfStart').value = addDays(todayStr(), -7); $('pdfEnd').value = todayStr(); generatePDF(); }); c = await calls();
-  assert(c.some(x => x[0] === 'printHtml' && x[1].includes('Lucro real')), 'PDF via impressão nativa');
-  await p.evaluate(() => { navigateTo('timer'); }); await p.waitForTimeout(100);
-  await p.click('#timerStart'); c = await calls();
-  assert(c.some(x => x[0] === 'keepScreenOn' && x[1] === true), 'tela ligada ao iniciar jornada');
-  await p.click('#timerPause'); c = await calls();
-  assert(c.some(x => x[0] === 'keepScreenOn' && x[1] === false), 'libera tela ao pausar');
+  await p.evaluate(() => { setPdfPeriod('year'); generatePDF(); }); c = await calls();
+  assert(c.some(x => x[0] === 'printHtml' && x[1].includes('Relatório de gastos')), 'PDF via impressão nativa');
   await p.evaluate(() => { $('autoBackup').checked = true; toggleAutoBackup(); }); c = await calls();
   assert(c.some(x => x[0] === 'saveFile' && x[1].includes('_auto_')) && await p.evaluate(() => APP.lastAutoBackup === todayStr()), 'backup automático diário');
   await p.evaluate(() => toggleTheme()); c = await calls();
   assert(c.some(x => x[0] === 'setTheme'), 'tema sincroniza barras do sistema');
   await p.evaluate(() => { window.__failSave = true; window.__r = saveFile('a.json', 'application/json', '{}'); });
   assert(await p.evaluate(() => window.__r === false && $('toastContainer').textContent.includes('disco cheio')), 'erro ao salvar é mostrado');
-  await p.evaluate(() => openExternal('https://wa.me/5511999999999')); c = await calls();
-  assert(c.some(x => x[0] === 'openUrl'), 'links externos via ponte');
+  // atalho do Android (motogestao://page/fuel) chama navigateTo via APP global
+  assert(await p.evaluate(() => typeof window.APP === 'object' && (navigateTo('maintenance'), currentPage === 'maintenance')), 'APP exposto para o shell nativo');
   assert(errors.length === 0, 'sem erros JS ' + errors.join(' | '));
   await b.close();
 })();
