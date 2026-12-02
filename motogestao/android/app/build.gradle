@@ -1,0 +1,59 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Assinatura de release: crie android/keystore.properties (veja README). Sem ele, usa a chave de debug.
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) keystorePropsFile.withInputStream { keystoreProps.load(it) }
+
+android {
+    namespace 'com.motogestao.pro'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.motogestao.pro'
+        minSdk 24
+        targetSdk 35
+        versionCode 6
+        versionName '6.0'
+    }
+
+    signingConfigs {
+        release {
+            if (keystorePropsFile.exists()) {
+                storeFile rootProject.file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig keystorePropsFile.exists() ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // O app web (pasta motogestao/www) é empacotado diretamente como assets
+    sourceSets {
+        main.assets.srcDirs = ['../../www']
+    }
+}
+
+dependencies {
+    // alinha versões do kotlin-stdlib trazidas pelas libs AndroidX
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.core:core:1.13.1'
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MotoGestão PRO</string>
+    <string name="shortcut_trip">Nova corrida</string>
+    <string name="shortcut_fuel">Abastecer</string>
+    <string name="shortcut_timer">Jornada</string>
+</resources>

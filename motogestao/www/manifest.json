@@ -1,0 +1,22 @@
+{
+  "name": "MotoGestão PRO",
+  "short_name": "MotoGestão",
+  "description": "Gestão financeira para mototaxistas e entregadores de aplicativo",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0e1a",
+  "theme_color": "#6366f1",
+  "lang": "pt-BR",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Nova corrida", "short_name": "Corrida", "url": "./index.html#trips", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Abastecer", "short_name": "Abastecer", "url": "./index.html#fuel", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Jornada", "short_name": "Horas", "url": "./index.html#timer", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+  ]
+}

@@ -1,0 +1,426 @@
+package com.motogestao.pro;
+
+import android.annotation.SuppressLint;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
+import android.print.PrintAttributes;
+import android.print.PrintManager;
+import android.provider.MediaStore;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.JsPromptResult;
+import android.webkit.JsResult;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.Toast;
+
+import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.FileProvider;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.webkit.WebViewAssetLoader;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * MotoGestão PRO - app Android.
+ * Carrega o app web (assets/index.html) numa WebView e oferece uma ponte
+ * (window.AndroidBridge) para recursos nativos: salvar/compartilhar arquivos,
+ * imprimir/salvar PDF, manter a tela ligada, vibrar e abrir links externos.
+ */
+public class MainActivity extends AppCompatActivity {
+
+    private static final String HOST = "appassets.androidplatform.net";
+    private static final String START_URL = "https://" + HOST + "/assets/index.html";
+
+    private WebView webView;
+    private FrameLayout root;
+    private WebView printWebView;
+    private ValueCallback<Uri[]> filePathCallback;
+    private ActivityResultLauncher<String[]> filePicker;
+    private String pendingPage;
+
+    @SuppressLint("SetJavaScriptEnabled")
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        // Desenha atrás das barras do sistema e aplica os recuos como padding
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        root = new FrameLayout(this);
+        webView = new WebView(this);
+        root.addView(webView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.displayCutout());
+            Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
+            v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+            return WindowInsetsCompat.CONSUMED;
+        });
+        applyNativeTheme("light");
+
+        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            WebView.setWebContentsDebuggingEnabled(true);
+        }
+
+        WebSettings s = webView.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(true);
+        s.setSupportZoom(false);
+        s.setMediaPlaybackRequiresUserGesture(true);
+
+        final WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .build();
+
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return assetLoader.shouldInterceptRequest(request.getUrl());
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (HOST.equals(uri.getHost())) return false;
+                openExternal(uri.toString());
+                return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (pendingPage != null) {
+                    goToPage(pendingPage);
+                    pendingPage = null;
+                }
+            }
+        });
+
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (filePathCallback != null) filePathCallback.onReceiveValue(null);
+                filePathCallback = callback;
+                try {
+                    filePicker.launch(new String[]{"application/json", "text/plain", "application/octet-stream", "*/*"});
+                } catch (ActivityNotFoundException e) {
+                    filePathCallback.onReceiveValue(null);
+                    filePathCallback = null;
+                    return false;
+                }
+                return true;
+            }
+
+            @Override
+            public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle(R.string.app_name)
+                        .setMessage(message)
+                        .setPositiveButton("OK", (d, w) -> result.confirm())
+                        .setOnCancelListener(d -> result.cancel())
+                        .show();
+                return true;
+            }
+
+            @Override
+            public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle(R.string.app_name)
+                        .setMessage(message)
+                        .setPositiveButton("Sim", (d, w) -> result.confirm())
+                        .setNegativeButton("Cancelar", (d, w) -> result.cancel())
+                        .setOnCancelListener(d -> result.cancel())
+                        .show();
+                return true;
+            }
+
+            @Override
+            public boolean onJsPrompt(WebView view, String url, String message, String defaultValue, JsPromptResult result) {
+                final EditText input = new EditText(MainActivity.this);
+                input.setText(defaultValue);
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle(R.string.app_name)
+                        .setMessage(message)
+                        .setView(input)
+                        .setPositiveButton("OK", (d, w) -> result.confirm(input.getText().toString()))
+                        .setNegativeButton("Cancelar", (d, w) -> result.cancel())
+                        .setOnCancelListener(d -> result.cancel())
+                        .show();
+                return true;
+            }
+        });
+
+        filePicker = registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
+            if (filePathCallback != null) {
+                filePathCallback.onReceiveValue(uri == null ? null : new Uri[]{uri});
+                filePathCallback = null;
+            }
+        });
+
+        webView.addJavascriptInterface(new Bridge(), "AndroidBridge");
+
+        // Botão voltar: fecha modal/menu ou volta ao Dashboard antes de sair
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                webView.evaluateJavascript(
+                        "(window.handleAndroidBack && window.handleAndroidBack()) ? '1' : '0'",
+                        value -> {
+                            if (!"\"1\"".equals(value)) {
+                                setEnabled(false);
+                                getOnBackPressedDispatcher().onBackPressed();
+                                setEnabled(true);
+                            }
+                        });
+            }
+        });
+
+        pendingPage = pageFromIntent(getIntent());
+        if (savedInstanceState != null) {
+            webView.restoreState(savedInstanceState);
+        } else {
+            webView.loadUrl(START_URL);
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String page = pageFromIntent(intent);
+        if (page != null) goToPage(page);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        webView.saveState(outState);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        // garante que os dados sejam gravados ao sair do app
+        webView.evaluateJavascript("try{if(window.APP&&APP.user){persist();saveTimerState();}}catch(e){}", null);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (webView != null) {
+            webView.removeJavascriptInterface("AndroidBridge");
+            webView.destroy();
+        }
+        super.onDestroy();
+    }
+
+    private String pageFromIntent(Intent intent) {
+        if (intent == null || intent.getData() == null) return null;
+        Uri data = intent.getData();
+        if (!"motogestao".equals(data.getScheme())) return null;
+        String page = data.getLastPathSegment();
+        return page != null && page.matches("[a-z]+") ? page : null;
+    }
+
+    private void goToPage(String page) {
+        webView.evaluateJavascript("try{if(window.APP&&APP.user)navigateTo('" + page + "')}catch(e){}", null);
+    }
+
+    private void openExternal(String url) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "Nenhum app para abrir este link", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void applyNativeTheme(String theme) {
+        int color;
+        boolean light;
+        switch (theme == null ? "" : theme) {
+            case "dark": color = Color.parseColor("#151A28"); light = false; break;
+            case "night": color = Color.parseColor("#0A0A0A"); light = false; break;
+            default: color = Color.WHITE; light = true; break;
+        }
+        root.setBackgroundColor(color);
+        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        c.setAppearanceLightStatusBars(light);
+        c.setAppearanceLightNavigationBars(light);
+    }
+
+    private static String safeName(String name) {
+        String n = name == null ? "arquivo" : name.replaceAll("[\\\\/:*?\"<>|]", "_");
+        return n.isEmpty() ? "arquivo" : n;
+    }
+
+    /** Métodos expostos ao JavaScript como window.AndroidBridge */
+    public class Bridge {
+
+        /** Salva em Downloads/MotoGestao. Retorna o local ou "ERRO: ...". */
+        @JavascriptInterface
+        public String saveFile(String name, String mime, String content) {
+            String fileName = safeName(name);
+            byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentResolver resolver = getContentResolver();
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
+                    values.put(MediaStore.Downloads.MIME_TYPE, mime);
+                    values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/MotoGestao");
+                    Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (uri == null) return "ERRO: não foi possível criar o arquivo";
+                    try (OutputStream os = resolver.openOutputStream(uri)) {
+                        if (os == null) return "ERRO: não foi possível gravar";
+                        os.write(bytes);
+                    }
+                    return "Downloads/MotoGestao/" + fileName;
+                } else {
+                    File dir = new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "MotoGestao");
+                    if (!dir.exists() && !dir.mkdirs()) return "ERRO: pasta indisponível";
+                    File f = new File(dir, fileName);
+                    try (FileOutputStream fos = new FileOutputStream(f)) {
+                        fos.write(bytes);
+                    }
+                    return f.getAbsolutePath();
+                }
+            } catch (Exception e) {
+                return "ERRO: " + e.getMessage();
+            }
+        }
+
+        /** Abre a folha de compartilhamento (Drive, WhatsApp, e-mail...) com o arquivo. */
+        @JavascriptInterface
+        public void shareFile(String name, String mime, String content, String title) {
+            try {
+                File dir = new File(getCacheDir(), "shared");
+                if (!dir.exists()) dir.mkdirs();
+                File f = new File(dir, safeName(name));
+                try (FileOutputStream fos = new FileOutputStream(f)) {
+                    fos.write(content.getBytes(StandardCharsets.UTF_8));
+                }
+                Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", f);
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType(mime);
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.putExtra(Intent.EXTRA_SUBJECT, title);
+                send.putExtra(Intent.EXTRA_TITLE, title);
+                send.setClipData(ClipData.newRawUri(title, uri));
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                runOnUiThread(() -> startActivity(Intent.createChooser(send, title)));
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Erro ao compartilhar: " + e.getMessage(), Toast.LENGTH_LONG).show());
+            }
+        }
+
+        @JavascriptInterface
+        public void shareText(String text) {
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_TEXT, text);
+            runOnUiThread(() -> startActivity(Intent.createChooser(send, getString(R.string.app_name))));
+        }
+
+        /** Abre a tela de impressão do Android (permite "Salvar como PDF"). */
+        @JavascriptInterface
+        public void printHtml(String html, String jobName) {
+            runOnUiThread(() -> {
+                printWebView = new WebView(MainActivity.this);
+                printWebView.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public void onPageFinished(WebView view, String url) {
+                        PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                        String job = safeName(jobName);
+                        pm.print(job, view.createPrintDocumentAdapter(job),
+                                new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build());
+                    }
+                });
+                printWebView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
+            });
+        }
+
+        @JavascriptInterface
+        public void keepScreenOn(boolean on) {
+            runOnUiThread(() -> {
+                if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            });
+        }
+
+        /** Padrão no formato do navigator.vibrate: "50" ou "50,50,50" (vibra, pausa, vibra...). */
+        @JavascriptInterface
+        public void vibrate(String pattern) {
+            try {
+                String[] parts = pattern.split(",");
+                long[] timings = new long[parts.length + 1];
+                timings[0] = 0;
+                for (int i = 0; i < parts.length; i++) timings[i + 1] = Long.parseLong(parts[i].trim());
+                Vibrator v;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    VibratorManager vm = (VibratorManager) getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                    v = vm.getDefaultVibrator();
+                } else {
+                    v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+                }
+                if (v == null || !v.hasVibrator()) return;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    v.vibrate(VibrationEffect.createWaveform(timings, -1));
+                } else {
+                    v.vibrate(timings, -1);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        @JavascriptInterface
+        public void openUrl(String url) {
+            runOnUiThread(() -> openExternal(url));
+        }
+
+        @JavascriptInterface
+        public void setTheme(String theme) {
+            runOnUiThread(() -> applyNativeTheme(theme));
+        }
+
+        @JavascriptInterface
+        public String getVersion() {
+            return "6.0";
+        }
+    }
+}
