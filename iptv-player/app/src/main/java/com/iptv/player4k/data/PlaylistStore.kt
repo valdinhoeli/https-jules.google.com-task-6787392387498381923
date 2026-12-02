@@ -251,6 +251,37 @@ class PlaylistStore(context: Context) {
         get() = prefs.getBoolean("set_force_max", false)
         set(v) = prefs.edit().putBoolean("set_force_max", v).apply()
 
+    // ---- Legendas, áudio e imagem ----
+    /** Liga sozinha a legenda em português quando o conteúdo tiver uma. */
+    var subtitleAuto: Boolean
+        get() = prefs.getBoolean("set_sub_auto", true)
+        set(v) = prefs.edit().putBoolean("set_sub_auto", v).apply()
+
+    /** 0 pequena, 1 normal, 2 grande, 3 muito grande */
+    var subtitleSize: Int
+        get() = prefs.getInt("set_sub_size", 1)
+        set(v) = prefs.edit().putInt("set_sub_size", v).apply()
+
+    /** 0 sem fundo (contorno), 1 faixa escura, 2 caixa preta */
+    var subtitleBg: Int
+        get() = prefs.getInt("set_sub_bg", 0)
+        set(v) = prefs.edit().putInt("set_sub_bg", v).apply()
+
+    /** Áudio preferido: "pt" (português/dublado), "orig" (original), ou um idioma ("en", "es"…). */
+    var audioPref: String
+        get() = prefs.getString("set_audio_pref", "pt") ?: "pt"
+        set(v) = prefs.edit().putString("set_audio_pref", v).apply()
+
+    /** 0 desligado, 1 leve, 2 forte */
+    var enhanceLevel: Int
+        get() = prefs.getInt("set_enhance", 1)
+        set(v) = prefs.edit().putInt("set_enhance", v).apply()
+
+    /** O aparelho falhou com o filtro de imagem: fica desligado (até a pessoa ligar de novo). */
+    var enhanceBroken: Boolean
+        get() = prefs.getBoolean("set_enhance_broken", false)
+        set(v) = prefs.edit().putBoolean("set_enhance_broken", v).apply()
+
     var largeBuffer: Boolean
         get() = prefs.getBoolean("set_large_buffer", false)
         set(v) = prefs.edit().putBoolean("set_large_buffer", v).apply()

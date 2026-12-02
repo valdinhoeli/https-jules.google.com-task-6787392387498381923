@@ -72,6 +72,33 @@ class SettingsActivity : AppCompatActivity() {
         switch(R.drawable.ic_tv, R.string.set_match_display, R.string.set_match_display_sum, store.matchDisplayMode) { store.matchDisplayMode = it }
         switch(R.drawable.ic_pip, R.string.set_pip, R.string.set_pip_sum, store.pipEnabled) { store.pipEnabled = it }
 
+        // ---- imagem, áudio e legendas (valem para canais, filmes e séries) ----
+        header(R.string.sec_av)
+        val levels = resources.getStringArray(R.array.enhance_levels)
+        val enhanceNow = levels[store.enhanceLevel.coerceIn(0, 2)] +
+            if (store.enhanceBroken && store.enhanceLevel > 0) " " + getString(R.string.enhance_off_device) else ""
+        row(R.drawable.ic_hq, getString(R.string.set_enhance), getString(R.string.set_enhance_sum, enhanceNow)) {
+            choose(R.string.set_enhance, levels, store.enhanceLevel.coerceIn(0, 2)) { store.enhanceLevel = it; store.enhanceBroken = false }
+        }
+        val audioKeys = arrayOf("pt", "orig", "en", "es")
+        val audioNames = arrayOf(getString(R.string.audio_pref_pt), getString(R.string.audio_pref_orig),
+            com.iptv.player4k.util.TrackNames.languageName("en") ?: "en", com.iptv.player4k.util.TrackNames.languageName("es") ?: "es")
+        val audioNow = audioKeys.indexOf(store.audioPref).let { if (it >= 0) audioNames[it] else com.iptv.player4k.util.TrackNames.languageName(store.audioPref) ?: store.audioPref }
+        row(R.drawable.ic_audio, getString(R.string.set_audio_pref), getString(R.string.set_audio_pref_sum, audioNow)) {
+            choose(R.string.set_audio_pref, audioNames, audioKeys.indexOf(store.audioPref)) { store.audioPref = audioKeys[it] }
+        }
+        switch(R.drawable.ic_subtitles, R.string.set_sub_auto, R.string.set_sub_auto_sum, store.subtitleAuto) { store.subtitleAuto = it }
+        val sizes = resources.getStringArray(R.array.sub_sizes)
+        val bgs = resources.getStringArray(R.array.sub_bgs)
+        row(R.drawable.ic_subtitles, getString(R.string.set_sub_style),
+            getString(R.string.set_sub_style_sum, sizes[store.subtitleSize.coerceIn(0, 3)], bgs[store.subtitleBg.coerceIn(0, 2)])) {
+            choose(R.string.sub_style_title, arrayOf(getString(R.string.sub_size_item, sizes[store.subtitleSize.coerceIn(0, 3)]),
+                getString(R.string.sub_bg_item, bgs[store.subtitleBg.coerceIn(0, 2)])), -1) { which ->
+                if (which == 0) choose(R.string.sub_style_title, sizes, store.subtitleSize) { store.subtitleSize = it }
+                else choose(R.string.sub_style_title, bgs, store.subtitleBg) { store.subtitleBg = it }
+            }
+        }
+
         header(R.string.sec_parental)
         // com perfis, estas regras são do perfil em uso (cada perfil tem as suas)
         if (store.profiles().size > 1) info(getString(R.string.par_profile_rules, store.currentProfile.name))
@@ -264,6 +291,13 @@ class SettingsActivity : AppCompatActivity() {
         v.nextFocusLeftId = v.id
         v.nextFocusRightId = v.id
         v.contentDescription = title
+    }
+
+    /** Escolha única; ao escolher, salva e redesenha a tela (o resumo mostra o valor novo). */
+    private fun choose(title: Int, items: Array<String>, current: Int, onPick: (Int) -> Unit) {
+        MaterialAlertDialogBuilder(this).setTitle(title)
+            .setSingleChoiceItems(items, current) { d, which -> d.dismiss(); onPick(which); build() }
+            .showTracked()
     }
 
     private fun row(icon: Int, title: String, summary: String, clickable: Boolean = true, onClick: () -> Unit) {

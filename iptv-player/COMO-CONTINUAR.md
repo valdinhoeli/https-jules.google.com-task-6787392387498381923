@@ -5,7 +5,7 @@ computador, sem depender do GitHub. Você recebeu 3 arquivos:
 
 | Arquivo | O que é |
 |---|---|
-| `Eli-Player-4K-projeto-v1.15.0.zip` | O projeto completo (esta pasta), pronto para abrir e compilar |
+| `Eli-Player-4K-projeto-v1.16.0.zip` | O projeto completo (esta pasta), pronto para abrir e compilar |
 | `Eli-Player-4K-historico.bundle` | Todo o histórico de versões (git), para guardar ou levar para outro serviço |
 | `Eli-Player-4K-chave-assinatura.zip` | A chave que assina o APK (**guarde com cuidado**, veja abaixo) |
 
@@ -53,7 +53,7 @@ Para conferir a assinatura do APK novo (tem que mostrar o mesmo SHA-256 acima):
 (o `apksigner` fica em `Android/Sdk/build-tools/<versão>/`).
 
 **Versão nova:** aumente `versionCode` (número inteiro, sempre maior) e `versionName` em
-`app/build.gradle.kts`. Versão atual: `versionCode = 16`, `versionName = "1.7.2"`.
+`app/build.gradle.kts`. Versão atual: `versionCode = 33`, `versionName = "1.16.0"`.
 
 ## 3. Histórico de versões (git)
 

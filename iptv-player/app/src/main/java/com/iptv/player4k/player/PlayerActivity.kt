@@ -333,8 +333,14 @@ class PlayerActivity : AppCompatActivity() {
         super.onStart()
         if (channels.isEmpty()) return
         if (player == null) {
+            // voltou do seletor de legenda / de outro app: mantém áudio, legenda e qualidade
+            // escolhidos e continua de onde estava, sem perguntar de novo
+            val kept = keptTracks?.takeIf { it.first == channels.getOrNull(index)?.url }
+            keptTracks = null
+            quietResumeUrl = kept?.first
             initPlayer()
             playCurrent()
+            if (kept != null) player?.trackSelectionParameters = kept.second
         }
         handler.postDelayed(progressSaver, 10_000)
         handler.postDelayed(epgTicker, 30_000)
@@ -405,17 +411,32 @@ class PlayerActivity : AppCompatActivity() {
             .build()
 
         // Sem limite pelo tamanho da tela: permite 4K quando a banda suporta.
-        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
-            .clearViewportSizeConstraints()
-            .setForceHighestSupportedBitrate(store.forceMaxQuality)
-            .setPreferredAudioLanguage(Locale.getDefault().language)
-            .build()
+        p.trackSelectionParameters = PlayerPrefs.apply(
+            p.trackSelectionParameters.buildUpon()
+                .clearViewportSizeConstraints()
+                .setForceHighestSupportedBitrate(store.forceMaxQuality),
+            store,
+        ).build()
+
+        // "Melhorar imagem": filtro na placa de vídeo (desligado sozinho se o aparelho falhar com ele)
+        effectsOn = false
+        val level = store.enhanceLevel
+        val lowRam = (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice
+        if (level > 0 && !store.enhanceBroken && !lowRam) {
+            effectsOn = runCatching { p.setVideoEffects(ImageEnhancer.effects(level)); true }.getOrDefault(false)
+        }
+        PlayerPrefs.styleSubtitles(b.playerView.subtitleView, store)
 
         p.addListener(listener)
         b.playerView.player = p
         b.playerView.resizeMode = resizeModes[store.resizeMode.coerceIn(0, resizeModes.lastIndex)]
         player = p
     }
+
+    /** escolhas de faixas guardadas quando o player é liberado com a tela ainda aberta */
+    private var keptTracks: Pair<String, androidx.media3.common.TrackSelectionParameters>? = null
+    /** conteúdo que continua sem a pergunta "continuar ou começar do início" (volta do seletor/outro app) */
+    private var quietResumeUrl: String? = null
 
     private fun releasePlayer() {
         handler.removeCallbacks(retryRunnable)
@@ -424,6 +445,8 @@ class PlayerActivity : AppCompatActivity() {
         handler.removeCallbacks(nextEpisode)
         handler.removeCallbacks(liveWatchdog)
         saveProgress()
+        keptTracks = player?.takeIf { !isFinishing && channels.isNotEmpty() }
+            ?.let { channels[index.coerceIn(0, channels.lastIndex)].url to it.trackSelectionParameters }
         player?.let {
             it.removeListener(listener)
             it.release()
@@ -519,6 +542,13 @@ class PlayerActivity : AppCompatActivity() {
         val saved = store.progress(pid, ch.url) ?: return
         if (!saved.inProgress) return
         val p = player ?: return
+        val quiet = quietResumeUrl == ch.url
+        quietResumeUrl = null
+        if (quiet) {
+            p.seekTo(saved.position)
+            p.playWhenReady = true
+            return
+        }
         p.playWhenReady = false
         var chosen = false
         fun start(fromStart: Boolean) {
@@ -678,9 +708,33 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun startMedia(ch: Channel) {
         val p = player ?: return
-        p.setMediaSource(StreamFactory.create(this, ch, mimeCandidates.getOrNull(mimeAttempt)))
+        val main = StreamFactory.create(this, ch, mimeCandidates.getOrNull(mimeAttempt))
+        // legenda aberta do aparelho para este conteúdo: entra junto como mais uma faixa
+        val ext = externalSubs[ch.url]
+        val source = if (ext == null) main else runCatching {
+            androidx.media3.exoplayer.source.MergingMediaSource(main, externalSubtitleSource(ext.first, ext.second))
+        }.getOrDefault(main)
+        p.setMediaSource(source)
         p.prepare()
         p.playWhenReady = !asking
+    }
+
+    /**
+     * Legenda do aparelho como fonte própria. O Media3 1.5 só aceita legenda já convertida na
+     * leitura (SubtitleExtractor); a fonte de "amostra única" antiga derrubava o player (erro 1004).
+     */
+    private fun externalSubtitleSource(uri: android.net.Uri, mime: String): androidx.media3.exoplayer.source.MediaSource {
+        val format = androidx.media3.common.Format.Builder()
+            .setId("legenda-aparelho")
+            .setSampleMimeType(mime).setLanguage("pt-BR").setLabel(getString(R.string.sub_file_label))
+            .setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()
+        val parsers = androidx.media3.extractor.text.DefaultSubtitleParserFactory()
+        require(parsers.supportsFormat(format)) { "formato de legenda não suportado: $mime" }
+        val extractors = androidx.media3.extractor.ExtractorsFactory {
+            arrayOf(androidx.media3.extractor.text.SubtitleExtractor(parsers.create(format), format))
+        }
+        return androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(DefaultDataSource.Factory(this), extractors)
+            .createMediaSource(MediaItem.fromUri(uri.toString()))
     }
 
     private val listener = object : Player.Listener {
@@ -720,8 +774,10 @@ class PlayerActivity : AppCompatActivity() {
             val hasAudio = tracks.groups.count { it.type == C.TRACK_TYPE_AUDIO } > 1 ||
                 tracks.groups.any { it.type == C.TRACK_TYPE_AUDIO && it.length > 1 }
             val hasText = tracks.groups.any { it.type == C.TRACK_TYPE_TEXT }
-            b.playerView.findViewById<View>(R.id.btnAudio)?.isVisible = hasAudio
-            b.playerView.findViewById<View>(R.id.btnSubtitle)?.isVisible = hasText
+            // sempre visíveis: com uma faixa só o menu explica e mostra as preferências
+            b.playerView.findViewById<View>(R.id.btnAudio)?.isVisible = true
+            b.playerView.findViewById<View>(R.id.btnSubtitle)?.isVisible = true
+            lastHasAudio = hasAudio; lastHasText = hasText
         }
 
         override fun onPlayerError(error: PlaybackException) = handleError(error)
@@ -739,6 +795,15 @@ class PlayerActivity : AppCompatActivity() {
     private fun handleError(error: PlaybackException) {
         val p = player ?: return
         val ch = channels[index]
+        if (effectsOn && (error.errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSOR_INIT_FAILED ||
+                error.errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED)
+        ) {
+            // o aparelho não aguentou o filtro de imagem: desliga e continua o vídeo normal
+            store.enhanceBroken = true
+            Toast.makeText(this, R.string.enhance_failed, Toast.LENGTH_LONG).show()
+            restartPlayback()
+            return
+        }
         when (error.errorCode) {
             PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> {
                 p.seekToDefaultPosition()
@@ -889,8 +954,8 @@ class PlayerActivity : AppCompatActivity() {
         }
         pv.findViewById<ImageButton>(R.id.btnNext).setOnClickListener { switchChannel(+1) }
         pv.findViewById<ImageButton>(R.id.btnQuality).setOnClickListener { showTrackDialog(C.TRACK_TYPE_VIDEO) }
-        pv.findViewById<ImageButton>(R.id.btnAudio).setOnClickListener { showTrackDialog(C.TRACK_TYPE_AUDIO) }
-        pv.findViewById<ImageButton>(R.id.btnSubtitle).setOnClickListener { showTrackDialog(C.TRACK_TYPE_TEXT) }
+        pv.findViewById<ImageButton>(R.id.btnAudio).setOnClickListener { showAudioMenu() }
+        pv.findViewById<ImageButton>(R.id.btnSubtitle).setOnClickListener { showSubtitleMenu() }
         pv.findViewById<ImageButton>(R.id.btnAspect).setOnClickListener { cycleResize() }
         pv.findViewById<ImageButton>(R.id.btnMulti).setOnClickListener {
             val ch = channels.getOrNull(index) ?: return@setOnClickListener
@@ -904,8 +969,8 @@ class PlayerActivity : AppCompatActivity() {
             isVisible = canPip()
             setOnClickListener { enterPip() }
         }
-        pv.findViewById<View>(R.id.btnAudio).isVisible = false
-        pv.findViewById<View>(R.id.btnSubtitle).isVisible = false
+        pv.findViewById<View>(R.id.btnAudio).isVisible = true
+        pv.findViewById<View>(R.id.btnSubtitle).isVisible = true
 
         b.btnRetry.setOnClickListener {
             hideError()
@@ -944,6 +1009,220 @@ class PlayerActivity : AppCompatActivity() {
         Toast.makeText(this, resizeLabels[next], Toast.LENGTH_SHORT).show()
     }
 
+    // ---------------- áudio, legendas e imagem ----------------
+
+    /** o filtro de imagem está ativo neste player */
+    private var effectsOn = false
+    private var lastHasAudio = false
+    private var lastHasText = false
+
+    /** legendas abertas do aparelho, por conteúdo (endereço → arquivo UTF-8 + tipo) */
+    private val externalSubs: MutableMap<String, Pair<android.net.Uri, String>> get() = SubtitleMemory.files
+
+    private val pickSubtitle = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) loadSubtitleFile(uri)
+    }
+
+    /** Faixas suportadas de um tipo: (grupo, índice, formato). */
+    private fun tracksOf(type: Int): List<Triple<Tracks.Group, Int, androidx.media3.common.Format>> {
+        val p = player ?: return emptyList()
+        val out = ArrayList<Triple<Tracks.Group, Int, androidx.media3.common.Format>>()
+        for (g in p.currentTracks.groups) {
+            if (g.type != type) continue
+            for (i in 0 until g.length) if (g.isTrackSupported(i, true)) out += Triple(g, i, g.getTrackFormat(i))
+        }
+        return out
+    }
+
+    private fun audioPrefName(pref: String): String = when (pref) {
+        "pt" -> getString(R.string.audio_pref_pt)
+        "orig" -> getString(R.string.audio_pref_orig)
+        else -> com.iptv.player4k.util.TrackNames.languageName(pref) ?: pref
+    }
+
+    /** Menu de áudio: troca a faixa (dublado/original/outros idiomas) e guarda a preferência. */
+    private fun showAudioMenu() {
+        val p = player ?: return
+        val tracks = tracksOf(C.TRACK_TYPE_AUDIO)
+        val labels = ArrayList<String>()
+        val actions = ArrayList<() -> Unit>()
+        var checked = -1
+        tracks.forEach { (g, i, f) ->
+            if (g.isTrackSelected(i)) checked = labels.size
+            labels += VideoLabels.audioTrack(f) + if (tracks.size == 1) "  " + getString(R.string.audio_only_one) else ""
+            actions += {
+                p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                    .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i))
+                    .build()
+                // lembra o idioma escolhido para os próximos filmes/episódios/canais
+                com.iptv.player4k.util.TrackNames.normalize(f.language)?.let { lang ->
+                    store.audioPref = if (com.iptv.player4k.util.TrackNames.isPortuguese(lang)) "pt" else lang.substringBefore('-')
+                }
+                Toast.makeText(this, getString(R.string.audio_now, VideoLabels.audioTrack(f)), Toast.LENGTH_SHORT).show()
+            }
+        }
+        if (tracks.isEmpty()) labels += getString(R.string.audio_none).also { actions += {} }
+        labels += getString(R.string.audio_pref_item, audioPrefName(store.audioPref))
+        actions += { showAudioPrefDialog() }
+        MaterialAlertDialogBuilder(this).setTitle(R.string.audio_title)
+            .setSingleChoiceItems(labels.toTypedArray(), checked) { d, which -> d.dismiss(); actions[which]() }
+            .showTracked()
+    }
+
+    private fun showAudioPrefDialog() {
+        val keys = arrayOf("pt", "orig", "en", "es")
+        val names = keys.map { audioPrefName(it) }.toTypedArray()
+        MaterialAlertDialogBuilder(this).setTitle(R.string.audio_pref_title)
+            .setSingleChoiceItems(names, keys.indexOf(store.audioPref).coerceAtLeast(-1)) { d, which ->
+                d.dismiss()
+                store.audioPref = keys[which]
+                player?.let { p ->
+                    p.trackSelectionParameters = PlayerPrefs.apply(p.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_AUDIO), store).build()
+                }
+            }.showTracked()
+    }
+
+    /** Menu de legendas em português: desligar, automática, faixas, arquivo do aparelho e aparência. */
+    private fun showSubtitleMenu() {
+        val p = player ?: return
+        val params = p.trackSelectionParameters
+        val disabled = params.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
+        val hasOverride = params.overrides.values.any { it.type == C.TRACK_TYPE_TEXT }
+        val tracks = tracksOf(C.TRACK_TYPE_TEXT)
+        val labels = ArrayList<String>()
+        val actions = ArrayList<() -> Unit>()
+        var checked = -1
+        labels += getString(R.string.sub_off); actions += {
+            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+        }
+        if (disabled) checked = 0
+        val autoNow = if (!disabled && !hasOverride) tracks.firstOrNull { (g, i, _) -> g.isTrackSelected(i) }?.third else null
+        labels += if (autoNow != null) getString(R.string.sub_auto_now, VideoLabels.textTrack(autoNow)) else getString(R.string.sub_auto)
+        actions += {
+            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .setPreferredTextLanguages("pt-BR", "pt").build()
+        }
+        if (!disabled && !hasOverride) checked = 1
+        tracks.forEach { (g, i, f) ->
+            if (!disabled && hasOverride && g.isTrackSelected(i)) checked = labels.size
+            labels += VideoLabels.textTrack(f)
+            actions += {
+                p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                    .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i)).build()
+            }
+        }
+        if (tracks.isEmpty()) { labels += getString(R.string.sub_none_here); actions += {} }
+        labels += getString(R.string.sub_open_file); actions += {
+            try {
+                pickSubtitle.launch(arrayOf("application/x-subrip", "text/vtt", "text/plain", "application/octet-stream", "*/*"))
+            } catch (e: android.content.ActivityNotFoundException) {
+                Toast.makeText(this, R.string.sub_no_picker, Toast.LENGTH_LONG).show()
+            }
+        }
+        labels += getString(R.string.sub_style_item); actions += { showSubtitleStyleDialog() }
+        MaterialAlertDialogBuilder(this).setTitle(R.string.sub_title)
+            .setSingleChoiceItems(labels.toTypedArray(), checked) { d, which -> d.dismiss(); actions[which]() }
+            .showTracked()
+    }
+
+    private fun showSubtitleStyleDialog() {
+        val sizes = resources.getStringArray(R.array.sub_sizes)
+        val bgs = resources.getStringArray(R.array.sub_bgs)
+        val items = arrayOf(getString(R.string.sub_size_item, sizes[store.subtitleSize.coerceIn(0, sizes.lastIndex)]),
+            getString(R.string.sub_bg_item, bgs[store.subtitleBg.coerceIn(0, bgs.lastIndex)]))
+        MaterialAlertDialogBuilder(this).setTitle(R.string.sub_style_title)
+            .setItems(items) { _, which ->
+                val (arr, cur) = if (which == 0) sizes to store.subtitleSize else bgs to store.subtitleBg
+                MaterialAlertDialogBuilder(this).setTitle(items[which].substringBefore(':'))
+                    .setSingleChoiceItems(arr, cur) { d, w ->
+                        d.dismiss()
+                        if (which == 0) store.subtitleSize = w else store.subtitleBg = w
+                        PlayerPrefs.styleSubtitles(b.playerView.subtitleView, store)
+                    }.showTracked()
+            }.showTracked()
+    }
+
+    /** Lê a legenda escolhida, corrige os acentos (Windows-1252 → UTF-8) e coloca no vídeo atual. */
+    private fun loadSubtitleFile(uri: android.net.Uri) {
+        val ch = channels.getOrNull(index) ?: return
+        lifecycleScope.launch {
+            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val raw = contentResolver.openInputStream(uri)!!.use { input ->
+                        val buf = java.io.ByteArrayOutputStream()
+                        val chunk = ByteArray(16 * 1024)
+                        var total = 0
+                        while (true) {
+                            val n = input.read(chunk); if (n < 0) break
+                            total += n
+                            require(total <= 5 * 1024 * 1024) { "grande demais" } // legenda real tem poucos KB
+                            buf.write(chunk, 0, n)
+                        }
+                        buf.toByteArray()
+                    }
+                    val utf8 = com.iptv.player4k.util.TrackNames.subtitleToUtf8(raw)
+                    val name = runCatching {
+                        contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                            ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+                    }.getOrNull()
+                    val mime = com.iptv.player4k.util.TrackNames.subtitleMime(name, String(utf8, 0, minOf(utf8.size, 200), Charsets.UTF_8))
+                    val dir = java.io.File(cacheDir, "legendas").apply { mkdirs() }
+                    val ext = when (mime) { "text/vtt" -> "vtt"; "text/x-ssa" -> "ass"; "application/ttml+xml" -> "ttml"; else -> "srt" }
+                    val f = java.io.File(dir, "leg_" + Integer.toHexString(ch.url.hashCode()) + "." + ext)
+                    f.writeBytes(utf8)
+                    android.net.Uri.fromFile(f) to mime
+                }
+            }
+            result.onSuccess { sub ->
+                externalSubs[ch.url] = sub
+                val p = player ?: return@onSuccess
+                val pos = p.currentPosition
+                p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                    .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                    .setPreferredTextLanguages("pt-BR", "pt").build()
+                startMedia(ch)
+                if (isVod && pos > 0) p.seekTo(pos)
+                Toast.makeText(this@PlayerActivity, R.string.sub_loaded, Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(this@PlayerActivity, R.string.sub_load_failed, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun enhanceName(level: Int): String =
+        resources.getStringArray(R.array.enhance_levels)[level.coerceIn(0, 2)] +
+            if (store.enhanceBroken && level > 0) " " + getString(R.string.enhance_off_device) else ""
+
+    private fun showEnhanceDialog() {
+        val names = resources.getStringArray(R.array.enhance_levels)
+        MaterialAlertDialogBuilder(this).setTitle(R.string.enhance_title)
+            .setSingleChoiceItems(names, store.enhanceLevel.coerceIn(0, 2)) { d, which ->
+                d.dismiss()
+                store.enhanceLevel = which
+                store.enhanceBroken = false // a pessoa escolheu de novo: tenta outra vez
+                restartPlayback()
+            }.showTracked()
+    }
+
+    /** Recria o player (filtro de imagem mudou ou falhou) e continua do mesmo ponto. */
+    private fun restartPlayback() {
+        val ch = channels.getOrNull(index) ?: return
+        val pos = player?.currentPosition ?: 0L
+        val vod = isVod
+        releasePlayer()
+        initPlayer()
+        startMedia(ch)
+        if (vod && pos > 0) player?.seekTo(pos)
+        handler.postDelayed(progressSaver, 10_000)
+        handler.postDelayed(epgTicker, 30_000)
+        handler.removeCallbacks(liveWatchdog)
+        handler.postDelayed(liveWatchdog, 2_000)
+    }
+
     /** Seletor de qualidade (vídeo), áudio ou legendas. */
     private fun showTrackDialog(type: Int) {
         val p = player ?: return
@@ -976,7 +1255,7 @@ class PlayerActivity : AppCompatActivity() {
                 }
             }
         }
-        if (tracks.isEmpty()) {
+        if (tracks.isEmpty() && type != C.TRACK_TYPE_VIDEO) {
             Toast.makeText(this, R.string.no_options, Toast.LENGTH_SHORT).show()
             return
         }
@@ -1001,6 +1280,9 @@ class PlayerActivity : AppCompatActivity() {
             }
         }
         entries += tracks
+        if (type == C.TRACK_TYPE_VIDEO) {
+            entries += Entry(getString(R.string.enhance_menu, enhanceName(store.enhanceLevel)), false, 0) { showEnhanceDialog() }
+        }
 
         val title = when (type) {
             C.TRACK_TYPE_VIDEO -> R.string.q_title
@@ -1048,10 +1330,29 @@ class PlayerActivity : AppCompatActivity() {
             cur is androidx.media3.ui.DefaultTimeBar && (dir == View.FOCUS_LEFT || dir == View.FOCUS_RIGHT) -> cur.onKeyDown(code, event)
             isOk -> cur?.performClick()
             cur == null -> focusPlay()
+            // ◀/▶ na fileira de botões: anda botão a botão (antes pulava para a barra de tempo)
+            (dir == View.FOCUS_LEFT || dir == View.FOCUS_RIGHT) && rowButtons().contains(cur) -> {
+                val row = rowButtons()
+                row.getOrNull(row.indexOf(cur) + if (dir == View.FOCUS_RIGHT) 1 else -1)?.requestFocus()
+            }
             else -> cur.focusSearch(dir)?.takeIf { it.isShown && isInPlayer(it) }?.requestFocus()
         }
         b.playerView.showController() // reinicia o tempo para esconder
         return true
+    }
+
+    /** Botões visíveis da linha de baixo, da esquerda para a direita. */
+    private fun rowButtons(): List<View> {
+        val out = ArrayList<View>()
+        fun collect(g: android.view.ViewGroup) {
+            for (i in 0 until g.childCount) {
+                val c = g.getChildAt(i)
+                if (c is android.view.ViewGroup && c !is ImageButton) collect(c)
+                else if (c.isShown && c.isFocusable && c.isEnabled) out += c
+            }
+        }
+        b.playerView.findViewById<android.view.ViewGroup>(R.id.buttonRow)?.let { collect(it) }
+        return out
     }
 
     private fun isInPlayer(v: View): Boolean {
@@ -1061,9 +1362,10 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun focusPlay() {
-        val id = if (channels.getOrNull(index)?.kind == ContentKind.LIVE) R.id.btnPlayLive else androidx.media3.ui.R.id.exo_play_pause
-        b.playerView.findViewById<View>(id)?.takeIf { it.isShown }?.requestFocus()
-            ?: b.playerView.findViewById<View>(R.id.btnBack)?.requestFocus()
+        // play/pausa fica na linha de baixo também em filmes/séries (o do meio da tela está escondido)
+        listOf(R.id.btnPlayLive, androidx.media3.ui.R.id.exo_play_pause, R.id.btnBack).firstNotNullOfOrNull { id ->
+            b.playerView.findViewById<View>(id)?.takeIf { it.isShown }
+        }?.requestFocus()
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {

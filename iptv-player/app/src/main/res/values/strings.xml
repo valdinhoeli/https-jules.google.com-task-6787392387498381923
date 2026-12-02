@@ -478,4 +478,54 @@
     <string name="access_later">Depois</string>
     <string name="profile_empty_access">Este perfil ainda não tem conteúdo liberado. O responsável escolhe em Perfis → Gerenciar perfis → editar → Conteúdo liberado.</string>
     <string name="profile_theme_empty">Nada liberado aqui para este perfil.\nO responsável escolhe o que este perfil pode assistir em Perfis → Gerenciar perfis → editar → Conteúdo liberado.</string>
+    <!-- áudio, legendas e imagem -->
+    <string name="sub_file_label">Legenda do arquivo</string>
+    <string name="sub_off">Desligadas</string>
+    <string name="sub_auto">Automática (português quando houver)</string>
+    <string name="sub_auto_now">Automática (agora: %1$s)</string>
+    <string name="sub_none_here">Este conteúdo não tem legendas embutidas</string>
+    <string name="sub_open_file">Abrir legenda do aparelho (.srt)…</string>
+    <string name="sub_no_picker">Este aparelho não tem um seletor de arquivos.</string>
+    <string name="sub_style_item">Aparência da legenda…</string>
+    <string name="sub_style_title">Aparência da legenda</string>
+    <string name="sub_size_item">Tamanho: %1$s</string>
+    <string name="sub_bg_item">Fundo: %1$s</string>
+    <string name="sub_loaded">Legenda carregada</string>
+    <string name="sub_load_failed">Não foi possível abrir essa legenda</string>
+    <string-array name="sub_sizes">
+        <item>Pequena</item>
+        <item>Normal</item>
+        <item>Grande</item>
+        <item>Muito grande</item>
+    </string-array>
+    <string-array name="sub_bgs">
+        <item>Sem fundo (contorno)</item>
+        <item>Faixa escura</item>
+        <item>Caixa preta</item>
+    </string-array>
+    <string name="audio_pref_pt">Português (dublado)</string>
+    <string name="audio_pref_orig">Original do filme</string>
+    <string name="audio_only_one">(único áudio deste conteúdo)</string>
+    <string name="audio_now">Áudio: %1$s</string>
+    <string name="audio_none">Este conteúdo não informou faixas de áudio</string>
+    <string name="audio_pref_item">Preferência para os próximos: %1$s</string>
+    <string name="audio_pref_title">Áudio preferido</string>
+    <string name="enhance_title">Melhorar imagem</string>
+    <string name="enhance_menu">Melhorar imagem: %1$s</string>
+    <string name="enhance_off_device">(desligada neste aparelho)</string>
+    <string name="enhance_failed">Este aparelho não aguentou a melhoria de imagem: ela foi desligada e o vídeo continua normal.</string>
+    <string-array name="enhance_levels">
+        <item>Desligado</item>
+        <item>Leve (recomendado)</item>
+        <item>Forte</item>
+    </string-array>
+    <string name="sec_av">IMAGEM, ÁUDIO E LEGENDAS</string>
+    <string name="set_enhance">Melhorar imagem</string>
+    <string name="set_enhance_sum">Mais nitidez, contraste e cor em canais, filmes e séries (até Full HD). Atual: %1$s</string>
+    <string name="set_audio_pref">Áudio preferido</string>
+    <string name="set_audio_pref_sum">Escolhido sozinho quando o conteúdo tiver mais de um áudio. Atual: %1$s</string>
+    <string name="set_sub_auto">Legenda em português automática</string>
+    <string name="set_sub_auto_sum">Liga sozinha a legenda em português quando o filme, a série ou o canal tiver uma</string>
+    <string name="set_sub_style">Aparência da legenda</string>
+    <string name="set_sub_style_sum">Tamanho: %1$s · Fundo: %2$s</string>
 </resources>

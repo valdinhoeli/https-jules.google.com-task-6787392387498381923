@@ -76,15 +76,28 @@ object VideoLabels {
         return parts.joinToString(" • ").ifEmpty { f.id ?: "Vídeo" }
     }
 
+    /** Idioma da faixa sempre em português ("Português (Brasil)", "Inglês"…), mesmo com o aparelho em inglês. */
     fun language(f: Format): String {
-        val lang = f.language?.takeIf { it.isNotBlank() && it != "und" }
-        val name = lang?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.getDefault()) }
-            ?.replaceFirstChar { it.titlecase(Locale.getDefault()) }
-        return listOfNotNull(f.label, name).distinct().joinToString(" - ").ifEmpty { lang ?: "Faixa" }
+        val name = TrackNames.languageName(f.language)
+        val lbl = f.label?.trim()?.takeIf { it.isNotEmpty() && !it.equals(name, true) && !it.equals(f.language, true) }
+        return listOfNotNull(name, lbl).joinToString(" - ").ifEmpty { "Faixa" }
+    }
+
+    /** Legenda: idioma + tipo (forçada, para surdos, closed caption). */
+    fun textTrack(f: Format): String {
+        val parts = mutableListOf(language(f))
+        if (f.selectionFlags and androidx.media3.common.C.SELECTION_FLAG_FORCED != 0) parts += "forçada"
+        if (f.roleFlags and androidx.media3.common.C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND != 0) parts += "para surdos (SDH)"
+        if (f.sampleMimeType == androidx.media3.common.MimeTypes.APPLICATION_CEA608 ||
+            f.sampleMimeType == androidx.media3.common.MimeTypes.APPLICATION_CEA708) parts += "closed caption"
+        return parts.joinToString(" • ")
     }
 
     fun audioTrack(f: Format): String {
         val parts = mutableListOf(language(f))
+        if (f.roleFlags and androidx.media3.common.C.ROLE_FLAG_DUB != 0) parts += "dublado"
+        if (f.roleFlags and androidx.media3.common.C.ROLE_FLAG_DESCRIBES_VIDEO != 0) parts += "audiodescrição"
+        if (f.roleFlags and androidx.media3.common.C.ROLE_FLAG_COMMENTARY != 0) parts += "comentários"
         when (f.channelCount) {
             1 -> parts += "Mono"; 2 -> parts += "Estéreo"; 6 -> parts += "5.1"; 8 -> parts += "7.1"
             else -> if (f.channelCount > 0) parts += "${f.channelCount}ch"

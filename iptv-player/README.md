@@ -35,7 +35,7 @@ em **SD, HD, Full HD e 4K** (incluindo HDR10/HLG/Dolby Vision quando o aparelho 
 
 ## Instalar
 
-1. Baixe o APK `Eli-Player-4K-v1.15.0.apk` (pasta `release/`). Ele atualiza por cima das versões
+1. Baixe o APK `Eli-Player-4K-v1.16.0.apk` (pasta `release/`). Ele atualiza por cima das versões
    anteriores (IPTV Player 4K): o pacote e a assinatura são os mesmos, listas e ajustes são mantidos.
 2. No Android, permita "Instalar apps desconhecidos" para o navegador/gerenciador de arquivos.
 3. Abra o APK e instale. Na Android TV / TV Box, copie o APK via pendrive ou use
@@ -52,6 +52,23 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - Várias listas salvas, atualização manual, User-Agent configurável por lista
 - Parser tolerante: `tvg-logo`, `group-title`, `#EXTGRP`, `#EXTVLCOPT` (user-agent/referrer),
   `#EXTHTTP` e cabeçalhos estilo Kodi (`url|User-Agent=…`)
+
+**1.16.0 — legendas em português, troca de áudio e imagem melhorada**
+- **Legendas** (botão no player, sempre visível): Desligadas, Automática (mostra qual está ativa),
+  cada legenda do conteúdo com nome em português ("Português (Brasil)", "Inglês", "forçada", "para surdos")
+- Legenda em **português do Brasil liga sozinha** quando o filme, a série ou o canal tiver uma (pode desligar em Ajustes)
+- **Abrir legenda do aparelho (.srt / .vtt / .ass)**: acentos corrigidos sozinhos em legendas antigas
+  (Windows-1252 → "ação, avó, pão" certinho); volta ao vídeo no mesmo ponto
+- **Aparência da legenda**: tamanho (pequena → muito grande) e fundo (contorno, faixa escura, caixa preta)
+- **Áudio** (botão no player): troca de faixa (dublado/original/outros idiomas) com nomes em português;
+  a escolha vira preferência para os próximos. Em Ajustes: Português (dublado), Original, Inglês, Espanhol
+- **Melhorar imagem** (Qualidade → Melhorar imagem, ou Ajustes): Desligado, Leve (padrão) ou Forte —
+  mais nitidez, contraste e cor em canais, filmes e séries até Full HD (4K fica como está). Se o aparelho
+  não aguentar, desliga sozinho e o vídeo continua
+- Nova seção em Ajustes: **Imagem, áudio e legendas**
+- Voltar do seletor de arquivo ou de outro app mantém áudio/legenda/qualidade escolhidos e continua sem perguntar de novo
+- TV: no controle remoto o foco começa no play e ◀/▶ andam botão a botão (antes pulavam para a barra de tempo)
+- 143 testes automáticos (6 novos), lint sem erros
 
 **1.15.0 — o responsável escolhe o que cada perfil assiste**
 - Perfil **Principal** continua com tudo (todos os menus e todo o conteúdo)
