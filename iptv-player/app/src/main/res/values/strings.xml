@@ -143,6 +143,7 @@
     <string name="added_mylist">Adicionado à Minha lista</string>
     <string name="removed_mylist">Removido da Minha lista</string>
     <string name="resume_episode">Continuar T%1$d:E%2$d</string>
+    <string name="resume_next_episode">Próximo T%1$d:E%2$d</string>
     <string name="kind_movie">FILME</string>
     <string name="kind_series">SÉRIE</string>
     <string name="episodes">Episódios</string>
@@ -345,7 +346,27 @@
     </plurals>
     <string name="profiles_title">Quem está assistindo?</string>
     <string name="profiles_manage_title">Gerenciar perfis</string>
-    <string name="profiles_sub">Cada perfil tem seus favoritos, Continuar assistindo e Minha lista</string>
+    <string name="profiles_sub">Na frente de cada perfil fica o que ele assiste. Toque num título para entrar no perfil e assistir</string>
+    <string name="feed_continue">CONTINUAR</string>
+    <string name="feed_next">PRÓXIMO EPISÓDIO</string>
+    <string name="feed_new_episode">EPISÓDIO NOVO</string>
+    <string name="feed_live">AO VIVO</string>
+    <string name="feed_mylist">MINHA LISTA</string>
+    <string name="feed_pick">PARA VOCÊ</string>
+    <string name="feed_new">LIBERADO</string>
+    <string name="feed_novelty">NOVIDADE</string>
+    <string name="feed_movie">Filme</string>
+    <string name="feed_series">Série</string>
+    <string name="feed_ep">T%1$d:E%2$d</string>
+    <string name="feed_follow_series">Continuar a série</string>
+    <string name="feed_new_episodes">Novos episódios</string>
+    <string name="feed_now">Agora: %1$s</string>
+    <string name="feed_because">Porque assiste %1$s</string>
+    <string name="feed_empty">Ainda não assistiu nada. O que este perfil assistir aparece aqui.</string>
+    <string name="feed_empty_access">Nada liberado ainda. Em Gerenciar perfis, o responsável escolhe o que este perfil pode assistir.</string>
+    <string name="feed_loading">Carregando o que este perfil assiste…</string>
+    <string name="feed_no_list">Adicione uma lista para ver aqui o que cada perfil assiste.</string>
+    <string name="feed_unavailable">Esse título não está mais disponível para este perfil</string>
     <string name="profiles_manage">Gerenciar perfis</string>
     <string name="profiles_done">Concluído</string>
     <string name="profile_add">Adicionar perfil</string>

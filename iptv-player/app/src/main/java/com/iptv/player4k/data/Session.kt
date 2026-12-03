@@ -21,4 +21,11 @@ object Session {
     @Volatile var profileAsked: Boolean = false
     /** Perfil com senha que já foi aberto (com a senha) nesta execução do app */
     @Volatile var unlockedProfileId: String? = null
+    /**
+     * Item tocado na tela "Quem está assistindo?": abre assim que o perfil entra e o conteúdo dele
+     * estiver pronto (a tela inicial já refiltrada para esse perfil).
+     */
+    @Volatile var pendingOpen: PendingOpen? = null
 }
+
+class PendingOpen(val profileId: String, val item: ProfileFeed.Item, val at: Long = android.os.SystemClock.uptimeMillis())

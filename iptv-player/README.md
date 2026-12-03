@@ -35,7 +35,7 @@ em **SD, HD, Full HD e 4K** (incluindo HDR10/HLG/Dolby Vision quando o aparelho 
 
 ## Instalar
 
-1. Baixe o APK `Eli-Player-4K-v1.16.0.apk` (pasta `release/`). Ele atualiza por cima das versões
+1. Baixe o APK `Eli-Player-4K-v1.17.0.apk` (pasta `release/`). Ele atualiza por cima das versões
    anteriores (IPTV Player 4K): o pacote e a assinatura são os mesmos, listas e ajustes são mantidos.
 2. No Android, permita "Instalar apps desconhecidos" para o navegador/gerenciador de arquivos.
 3. Abra o APK e instale. Na Android TV / TV Box, copie o APK via pendrive ou use
@@ -52,6 +52,20 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - Várias listas salvas, atualização manual, User-Agent configurável por lista
 - Parser tolerante: `tvg-logo`, `group-title`, `#EXTGRP`, `#EXTVLCOPT` (user-agent/referrer),
   `#EXTHTTP` e cabeçalhos estilo Kodi (`url|User-Agent=…`)
+
+**1.17.0 — "Quem está assistindo?" com o que cada perfil assiste**
+- Perfis **um embaixo do outro** (celular e TV) e, **na frente de cada perfil, o que ele assiste**:
+  CONTINUAR (com a barra do quanto falta), **PRÓXIMO EPISÓDIO**, **EPISÓDIO NOVO** (série atualizada no
+  painel depois que ele assistiu), canais **AO VIVO** com o programa de agora, MINHA LISTA e
+  "Porque assiste…" (mais títulos da categoria que ele mais vê)
+- Perfil sem nada assistido mostra o que o responsável liberou para ele
+- **Tocar num título entra no perfil e já abre o título** (filme continua de onde parou, episódio toca,
+  canal abre). Perfil com senha pede a senha; sair do KIDS pede o PIN dos pais, como antes
+- **Fundo animado**: atrás do perfil marcado, as capas do que ele gosta vão trocando; os outros perfis ficam
+  um pouco apagados
+- A tela é vista por todos: só aparece o que cada perfil pode assistir, **nunca conteúdo adulto**, e com o
+  app num perfil KIDS os outros perfis só mostram títulos até 10 anos
+- Detalhes da série: botão "Próximo T1:E3" quando o episódio anterior terminou
 
 **1.16.0 — legendas em português, troca de áudio e imagem melhorada**
 - **Legendas** (botão no player, sempre visível): Desligadas, Automática (mostra qual está ativa),

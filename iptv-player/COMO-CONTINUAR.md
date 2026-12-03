@@ -5,7 +5,7 @@ computador, sem depender do GitHub. Você recebeu 3 arquivos:
 
 | Arquivo | O que é |
 |---|---|
-| `Eli-Player-4K-projeto-v1.16.0.zip` | O projeto completo (esta pasta), pronto para abrir e compilar |
+| `Eli-Player-4K-projeto-v1.17.0.zip` | O projeto completo (esta pasta), pronto para abrir e compilar |
 | `Eli-Player-4K-historico.bundle` | Todo o histórico de versões (git), para guardar ou levar para outro serviço |
 | `Eli-Player-4K-chave-assinatura.zip` | A chave que assina o APK (**guarde com cuidado**, veja abaixo) |
 
@@ -53,7 +53,7 @@ Para conferir a assinatura do APK novo (tem que mostrar o mesmo SHA-256 acima):
 (o `apksigner` fica em `Android/Sdk/build-tools/<versão>/`).
 
 **Versão nova:** aumente `versionCode` (número inteiro, sempre maior) e `versionName` em
-`app/build.gradle.kts`. Versão atual: `versionCode = 33`, `versionName = "1.16.0"`.
+`app/build.gradle.kts`. Versão atual: `versionCode = 34`, `versionName = "1.17.0"`.
 
 ## 3. Histórico de versões (git)
 
@@ -80,10 +80,10 @@ Também dá para trabalhar só no computador, sem nenhum serviço.
 
 | Pasta | O que tem |
 |---|---|
-| `data/` | Listas (M3U, Xtream, arquivo), catálogo de filmes/séries, validade, KIDS/ESPORTES/NOVELAS, cache cifrado |
+| `data/` | Listas (M3U, Xtream, arquivo), catálogo de filmes/séries, validade, KIDS/ESPORTES/NOVELAS, cache cifrado, o que cada perfil assiste (`ProfileFeed.kt`) |
 | `epg/` | Guia de programação (XMLTV), eventos esportivos ao vivo |
 | `player/` | Player (Media3/ExoPlayer), painel de canais e grupos, prévia do guia |
-| `ui/` | Tela inicial, seções, filmes/séries, detalhes, guia, ajustes, multi-tela, trailer |
+| `ui/` | Tela inicial, seções, filmes/séries, detalhes, guia, ajustes, multi-tela, trailer, "Quem está assistindo?" (`profiles/ProfilesActivity.kt`) |
 | `security/` | Criptografia (Android Keystore), PIN dos pais, tela segura, campos de senha |
 
 ## 6. O GitHub

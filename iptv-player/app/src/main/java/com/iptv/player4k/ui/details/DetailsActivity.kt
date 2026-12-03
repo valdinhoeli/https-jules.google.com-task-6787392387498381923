@@ -216,8 +216,14 @@ class DetailsActivity : AppCompatActivity() {
         }
         val last = lastWatched()
         val ep = last?.let { l -> episodes.firstOrNull { it.url == l.url } }
-        b.btnPlay.text = if (ep != null) getString(R.string.resume_episode, ep.season, ep.number) else getString(R.string.watch)
-        b.pbResume.isVisible = ep != null && last.inProgress
+        // episódio terminado e há outro: o botão já diz qual é o próximo (playMain toca ele)
+        val next = ep?.takeIf { !last.inProgress && last.fraction >= 0.95f }?.let { episodes.getOrNull(episodes.indexOf(it) + 1) }
+        b.btnPlay.text = when {
+            next != null -> getString(R.string.resume_next_episode, next.season, next.number)
+            ep != null -> getString(R.string.resume_episode, ep.season, ep.number)
+            else -> getString(R.string.watch)
+        }
+        b.pbResume.isVisible = ep != null && next == null && last.inProgress
         if (ep != null) b.pbResume.progress = (last.fraction * 1000).toInt()
         b.btnPlay.isEnabled = episodes.isNotEmpty()
     }

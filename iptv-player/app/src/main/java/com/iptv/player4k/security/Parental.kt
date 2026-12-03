@@ -169,17 +169,28 @@ object ParentalSession {
  * O PIN dos pais (menu Desbloquear) libera tudo por 30 min, menos no KIDS.
  */
 object ParentalPolicy {
-    fun rules(store: com.iptv.player4k.data.PlaylistStore, playlistId: String): ParentalRules {
-        val profile = store.currentProfile
-        val groups = store.lockedGroups(playlistId)
+    fun rules(store: com.iptv.player4k.data.PlaylistStore, playlistId: String): ParentalRules =
+        rulesFor(store, store.currentProfile, playlistId, ParentalSession.isUnlocked)
+
+    /**
+     * Regras de um perfil qualquer. [unlocked]: PIN dos pais digitado nesta sessão (só vale para o
+     * perfil em uso; a tela "Quem está assistindo?" usa sempre as regras travadas).
+     */
+    fun rulesFor(
+        store: com.iptv.player4k.data.PlaylistStore, profile: com.iptv.player4k.data.Profile,
+        playlistId: String, unlocked: Boolean = false,
+    ): ParentalRules {
+        val id = profile.id
+        val groups = store.lockedGroupsOf(id, playlistId)
+        val maxAge = store.maxAgeOf(id)
         if (profile.kids) return ParentalRules(
-            true, minOf(store.maxAge, com.iptv.player4k.data.Profile.KIDS_MAX_AGE), true, groups, blockUnrated = true,
+            true, minOf(maxAge, com.iptv.player4k.data.Profile.KIDS_MAX_AGE), true, groups, blockUnrated = true,
         )
-        if (store.hasPin && ParentalSession.isUnlocked) return ParentalRules.OPEN
-        if (store.hasPin || profile.id != com.iptv.player4k.data.Profile.MAIN_ID) {
-            return ParentalRules(true, store.maxAge, store.autoLockAdult, groups, store.unratedLock)
+        if (store.hasPin && unlocked) return ParentalRules.OPEN
+        if (store.hasPin || id != com.iptv.player4k.data.Profile.MAIN_ID) {
+            return ParentalRules(true, maxAge, store.adultLockOf(id), groups, store.unratedLockOf(id))
         }
-        return if (store.maxAge < 18 || groups.isNotEmpty()) ParentalRules(true, store.maxAge, false, groups, store.unratedLock)
+        return if (maxAge < 18 || groups.isNotEmpty()) ParentalRules(true, maxAge, false, groups, store.unratedLockOf(id))
         else ParentalRules.OPEN
     }
 }

@@ -9,6 +9,7 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.widget.Toast
+import com.iptv.player4k.data.ProfileFeed
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
@@ -133,6 +134,7 @@ class MainActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { vm.state.collect(::render) }
                 launch { vm.state.collect { maybeStartLastChannel(it) } }
+                launch { vm.parentalApplied.collect { maybeOpenPending() } }
                 launch {
                     kotlinx.coroutines.flow.combine(vm.state, vm.library, vm.home) { s, l, hs -> Triple(s, l, hs) }
                         .collect { (s, l, hs) -> renderHome(s, l, hs) }
@@ -264,6 +266,8 @@ class MainActivity : AppCompatActivity() {
         applyProfile()
         // recentes/favoritos/progresso e controle dos pais podem ter mudado (só refaz o necessário)
         vm.onScreenResumed()
+        // título tocado na tela "Quem está assistindo?" (mesmo perfil: as listas já estão prontas)
+        b.root.post { maybeOpenPending() }
         // chaves da tela inicial (Ajustes): rodapé de esportes e novidades
         renderSports(vm.sports.value, vm.epg.value)
         invalidateOptionsMenu()
@@ -840,8 +844,60 @@ class MainActivity : AppCompatActivity() {
         } else if (vm.store.currentAccess(plId.orEmpty())?.isEmpty != true) emptyAccessWarned = null
     }
 
+    /**
+     * Abre o título tocado na tela "Quem está assistindo?" depois que o perfil entrou e as listas
+     * foram filtradas para ele (o painel de canais e os detalhes já mostram só o que ele pode ver).
+     */
+    private fun maybeOpenPending() {
+        val pend = com.iptv.player4k.data.Session.pendingOpen ?: return
+        val S = com.iptv.player4k.data.Session
+        if (android.os.SystemClock.uptimeMillis() - pend.at > 120_000 || pend.profileId != vm.store.currentProfileId) {
+            S.pendingOpen = null; return
+        }
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        if (vm.appliedProfileId != pend.profileId) return
+        val item = pend.item
+        val ch = item.channel
+        if (ch != null) {
+            val live = S.live
+            if (live.isEmpty()) return // canais ainda carregando
+            S.pendingOpen = null
+            vm.autoStartDone = true
+            val found = live.firstOrNull { it.url == ch.url }
+            if (found == null) { Toast.makeText(this, R.string.feed_unavailable, Toast.LENGTH_SHORT).show(); return }
+            val group = live.filter { it.group == found.group }
+            com.iptv.player4k.data.PlaybackQueue.set(vm.state.value.playlist, group)
+            startActivity(
+                Intent(this, com.iptv.player4k.player.PlayerActivity::class.java)
+                    .putExtra(com.iptv.player4k.player.PlayerActivity.EXTRA_INDEX, group.indexOf(found).coerceAtLeast(0))
+            )
+            return
+        }
+        if (!vm.appliedVod) return // filmes e séries ainda carregando
+        S.pendingOpen = null
+        vm.autoStartDone = true
+        val lib = S.library
+        val m = item.movie?.let { lib.movie(it.id) }
+        val s = item.series?.let { lib.series(it.id) }
+        val ep = item.episode
+        when {
+            m != null && item.kind == ProfileFeed.Kind.CONTINUE -> com.iptv.player4k.ui.vod.VodRows.playMovie(this, m)
+            m != null -> openDetails(com.iptv.player4k.ui.vod.VodRows.poster(m))
+            s != null && ep != null && item.kind in setOf(ProfileFeed.Kind.CONTINUE, ProfileFeed.Kind.NEXT_EPISODE, ProfileFeed.Kind.NEW_EPISODE) -> {
+                val season = s.episodes.filter { it.season == ep.season }
+                val i = season.indexOfFirst { it.url == ep.url }
+                if (i >= 0) com.iptv.player4k.ui.vod.VodRows.playEpisodes(this, s, season, i)
+                else openDetails(com.iptv.player4k.ui.vod.VodRows.poster(s))
+            }
+            s != null -> openDetails(com.iptv.player4k.ui.vod.VodRows.poster(s))
+            else -> Toast.makeText(this, R.string.feed_unavailable, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun maybeStartLastChannel(s: UiState) {
         if (waitingProfile) return
+        // um título foi escolhido na tela de perfis: ele abre no lugar do último canal
+        if (com.iptv.player4k.data.Session.pendingOpen != null) { vm.autoStartDone = true; return }
         if (vm.autoStartDone || s.playlist == null) return
         if (!vm.store.startLastChannel) { vm.autoStartDone = true; return }
         if (s.totalCount == 0) { if (!s.loading && s.error != null) vm.autoStartDone = true; return }

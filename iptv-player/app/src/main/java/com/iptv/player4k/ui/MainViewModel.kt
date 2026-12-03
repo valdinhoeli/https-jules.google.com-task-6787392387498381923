@@ -405,7 +405,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Aplica o controle dos pais à lista. A filtragem roda em segundo plano: com 50–100 mil
      * itens, numa TV Box com Android 7, ela travava a tela ("o app trava depois da lista").
      */
+    /** Perfil para o qual as listas (Session.live/library) já foram filtradas. */
+    @Volatile var appliedProfileId: String? = null
+        private set
+    /** O catálogo de filmes/séries já foi filtrado para [appliedProfileId]. */
+    @Volatile var appliedVod = false
+        private set
+    private val _parentalApplied = MutableStateFlow(0)
+    /** Muda a cada filtragem concluída (a tela inicial abre o título escolhido na tela de perfis). */
+    val parentalApplied: StateFlow<Int> = _parentalApplied
+
     private suspend fun applyParental() {
+        val appliedFor = store.currentProfileId
         val r = rules()
         // perfis adicionados (inclusive KIDS): só o conteúdo que o responsável liberou; o Principal vê tudo.
         // Vale para tudo o que vem daqui: listas, guia, busca, temas, novidades, painel do player, multi-tela.
@@ -435,6 +446,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         Session.live = live
         Session.allGroups = groups
         _state.update { it.copy(totalCount = live.size) }
+        appliedProfileId = appliedFor
+        appliedVod = rawLoaded
+        _parentalApplied.value++
         recomputeKids()
     }
 

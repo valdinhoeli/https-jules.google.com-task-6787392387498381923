@@ -156,7 +156,10 @@ class PlaylistStore(context: Context) {
 
     /** Dados por perfil: o principal mantém as chaves antigas; os outros ganham "~id". */
     private fun scoped(key: String): String =
-        prefs.getString(K_PROFILE, Profile.MAIN_ID).orEmpty().let { if (it.isEmpty()) key else "$key~$it" }
+        scopedFor(key, prefs.getString(K_PROFILE, Profile.MAIN_ID).orEmpty())
+
+    /** Mesma regra para um perfil qualquer (tela "Quem está assistindo?" mostra o que cada um assiste). */
+    private fun scopedFor(key: String, profileId: String): String = if (profileId.isEmpty()) key else "$key~$profileId"
 
     // ---- Limpar dados do perfil em uso (todas as listas) ----
     /** Chaves "<base><playlist>" do perfil atual (o principal não tem "~"). */
@@ -181,6 +184,7 @@ class PlaylistStore(context: Context) {
 
     // ---- Favoritos ----
     fun favorites(playlistId: String): Set<String> = readList(scoped("fav_$playlistId")).toSet()
+    fun favoritesOf(profileId: String, playlistId: String): Set<String> = readList(scopedFor("fav_$playlistId", profileId)).toSet()
 
     /** @return true se passou a ser favorito. */
     fun toggleFavorite(playlistId: String, url: String): Boolean {
@@ -192,6 +196,7 @@ class PlaylistStore(context: Context) {
 
     // ---- Recentes ----
     fun recents(playlistId: String): List<String> = readList(scoped("rec_$playlistId"))
+    fun recentsOf(profileId: String, playlistId: String): List<String> = readList(scopedFor("rec_$playlistId", profileId))
 
     fun addRecent(playlistId: String, url: String) {
         val list = recents(playlistId).toMutableList()
@@ -201,8 +206,12 @@ class PlaylistStore(context: Context) {
     }
 
     // ---- Progresso de filmes/séries ----
-    fun progressMap(playlistId: String): Map<String, Progress> {
-        val o = runCatching { JSONObject(getSecure(scoped("prog_$playlistId")) ?: "{}") }.getOrElse { JSONObject() }
+    fun progressMap(playlistId: String): Map<String, Progress> = readProgress(scoped("prog_$playlistId"))
+    fun progressMapOf(profileId: String, playlistId: String): Map<String, Progress> =
+        readProgress(scopedFor("prog_$playlistId", profileId))
+
+    private fun readProgress(key: String): Map<String, Progress> {
+        val o = runCatching { JSONObject(getSecure(key) ?: "{}") }.getOrElse { JSONObject() }
         val out = HashMap<String, Progress>()
         o.keys().forEach { url ->
             val e = o.optJSONObject(url) ?: return@forEach
@@ -238,6 +247,8 @@ class PlaylistStore(context: Context) {
     // ---- Minha lista (filmes "m:<id>" e séries "s:<id>") ----
     fun myList(playlistId: String): Set<String> =
         prefs.getStringSet(scoped("my_$playlistId"), emptySet())?.toSet() ?: emptySet()
+    fun myListOf(profileId: String, playlistId: String): Set<String> =
+        prefs.getStringSet(scopedFor("my_$playlistId", profileId), emptySet())?.toSet() ?: emptySet()
 
     fun toggleMyList(playlistId: String, key: String): Boolean {
         val set = myList(playlistId).toMutableSet()
