@@ -11,16 +11,22 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.GeolocationPermissions;
@@ -46,16 +52,21 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import androidx.core.graphics.Insets;
+import androidx.core.location.LocationManagerCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.webkit.WebViewAssetLoader;
 
+import org.json.JSONObject;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * MotoGestão PRO - app Android.
@@ -77,6 +88,21 @@ public class MainActivity extends AppCompatActivity {
     private ActivityResultLauncher<String[]> locationPermission;
     private String geoOrigin;
     private GeolocationPermissions.Callback geoCallback;
+
+    // Localização nativa (GPS + rede) para marcar postos: mais confiável que o GPS da WebView
+    private static final long GEO_TIMEOUT_MS = 30000;   // tempo máximo esperando o sinal
+    private static final long GEO_SETTLE_MS = 6000;     // após a 1ª posição, espera uma mais precisa
+    private static final float GEO_GOOD_ACCURACY = 50f; // precisão boa o suficiente (metros)
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final List<String> geoPending = new ArrayList<>();
+    private long geoMaxAge;
+    private boolean geoWaitingPermission;
+    private boolean geoActive;
+    private Location geoBest;
+    private Location geoLast;
+    private LocationListener geoListener;
+    private final Runnable geoTimeoutTask = this::onGeoTimeout;
+    private final Runnable geoSettleTask = () -> { if (geoBest != null) deliverLocation(geoBest); };
     private String pendingPage;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -224,6 +250,17 @@ public class MainActivity extends AppCompatActivity {
                 geoCallback = null;
                 geoOrigin = null;
             }
+            if (geoWaitingPermission) {
+                geoWaitingPermission = false;
+                if (granted) {
+                    beginLocation();
+                } else {
+                    // sem o pedido de justificativa = "não perguntar de novo": só pelas configurações
+                    boolean permanent = !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
+                            && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_COARSE_LOCATION);
+                    deliverGeoError(permanent ? "denied_forever" : "denied");
+                }
+            }
         });
         Reminders.ensureChannel(this);
 
@@ -275,6 +312,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        stopLocationUpdates();
         if (webView != null) {
             webView.removeJavascriptInterface("AndroidBridge");
             webView.destroy();
@@ -297,6 +335,155 @@ public class MainActivity extends AppCompatActivity {
     private boolean hasLocationPermission() {
         return ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                 || ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private boolean hasFineLocation() {
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** Pedido de localização vindo do JS. Pedidos simultâneos recebem a mesma posição. */
+    private void requestNativeLocation(String id, long maxAgeMs) {
+        if (geoPending.isEmpty()) geoMaxAge = maxAgeMs;
+        else geoMaxAge = Math.min(geoMaxAge, maxAgeMs);
+        geoPending.add(id);
+        if (geoActive || geoWaitingPermission) return;
+        if (!hasLocationPermission()) {
+            geoWaitingPermission = true;
+            locationPermission.launch(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION});
+            return;
+        }
+        beginLocation();
+    }
+
+    @SuppressLint("MissingPermission")
+    private void beginLocation() {
+        LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+        if (lm == null) { deliverGeoError("unavailable"); return; }
+        if (!hasLocationPermission()) { deliverGeoError("denied"); return; }
+        if (!LocationManagerCompat.isLocationEnabled(lm)) { deliverGeoError("off"); return; }
+
+        // Última posição conhecida de qualquer fonte (serve de resposta rápida ou de reserva)
+        geoLast = null;
+        for (String p : lm.getAllProviders()) {
+            try {
+                Location l = lm.getLastKnownLocation(p);
+                if (l != null && (geoLast == null || l.getTime() > geoLast.getTime())) geoLast = l;
+            } catch (Exception ignored) {
+            }
+        }
+        if (geoLast != null && geoMaxAge > 0 && ageMs(geoLast) <= geoMaxAge) {
+            deliverLocation(geoLast);
+            return;
+        }
+
+        List<String> providers = new ArrayList<>();
+        if (hasFineLocation() && lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) providers.add(LocationManager.GPS_PROVIDER);
+        if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) providers.add(LocationManager.NETWORK_PROVIDER);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && lm.isProviderEnabled(LocationManager.FUSED_PROVIDER)) {
+            providers.add(LocationManager.FUSED_PROVIDER);
+        }
+        if (providers.isEmpty()) {
+            if (geoLast != null && ageMs(geoLast) <= 10 * 60000) deliverLocation(geoLast);
+            else deliverGeoError("off");
+            return;
+        }
+
+        geoActive = true;
+        geoBest = null;
+        // todos os métodos implementados: em Android < 11 eles não têm implementação padrão
+        geoListener = new LocationListener() {
+            @Override public void onLocationChanged(Location l) { onGeoFix(l); }
+            @Override public void onProviderEnabled(String provider) { }
+            @Override public void onProviderDisabled(String provider) { }
+            @Override public void onStatusChanged(String provider, int status, Bundle extras) { }
+        };
+        int started = 0;
+        for (String p : providers) {
+            try {
+                lm.requestLocationUpdates(p, 1000, 0, geoListener, Looper.getMainLooper());
+                started++;
+            } catch (Exception ignored) {
+            }
+        }
+        if (started == 0) {
+            stopLocationUpdates();
+            deliverGeoError("unavailable");
+            return;
+        }
+        mainHandler.postDelayed(geoTimeoutTask, GEO_TIMEOUT_MS);
+    }
+
+    private void onGeoFix(Location l) {
+        if (!geoActive || l == null) return;
+        boolean first = geoBest == null;
+        if (first || l.getAccuracy() < geoBest.getAccuracy()) geoBest = l;
+        if (geoBest.hasAccuracy() && geoBest.getAccuracy() <= GEO_GOOD_ACCURACY) {
+            deliverLocation(geoBest);
+        } else if (first) {
+            mainHandler.postDelayed(geoSettleTask, GEO_SETTLE_MS);
+        }
+    }
+
+    private void onGeoTimeout() {
+        if (!geoActive) return;
+        if (geoBest != null) deliverLocation(geoBest);
+        else if (geoLast != null && ageMs(geoLast) <= 30 * 60000) deliverLocation(geoLast);
+        else deliverGeoError("timeout");
+    }
+
+    private static long ageMs(Location l) {
+        return Math.max(0, System.currentTimeMillis() - l.getTime());
+    }
+
+    private void stopLocationUpdates() {
+        mainHandler.removeCallbacks(geoTimeoutTask);
+        mainHandler.removeCallbacks(geoSettleTask);
+        if (geoListener != null) {
+            LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+            try {
+                if (lm != null) lm.removeUpdates(geoListener);
+            } catch (Exception ignored) {
+            }
+            geoListener = null;
+        }
+        geoActive = false;
+    }
+
+    private void deliverLocation(Location l) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("lat", l.getLatitude());
+            o.put("lng", l.getLongitude());
+            o.put("acc", l.hasAccuracy() ? l.getAccuracy() : 0);
+            o.put("age", ageMs(l));
+            o.put("provider", l.getProvider());
+            o.put("approx", !hasFineLocation());
+            sendGeoResult(o.toString());
+        } catch (Exception e) {
+            deliverGeoError("unavailable");
+        }
+    }
+
+    private void deliverGeoError(String code) {
+        sendGeoResult("{\"error\":\"" + code + "\"}");
+    }
+
+    private void sendGeoResult(String json) {
+        stopLocationUpdates();
+        String arg = JSONObject.quote(json);
+        for (String id : geoPending) {
+            webView.evaluateJavascript("window.__nativeGeoResult&&window.__nativeGeoResult('" + id + "'," + arg + ")", null);
+        }
+        geoPending.clear();
+    }
+
+    private void openSettingsScreen(Intent i) {
+        try {
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "Não foi possível abrir as configurações", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void openExternal(String url) {
@@ -470,6 +657,24 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public int scheduleReminders(String json) {
             return Reminders.schedule(MainActivity.this, json);
+        }
+
+        /** Localização para os postos. A resposta chega em window.__nativeGeoResult(id, json). */
+        @JavascriptInterface
+        public void getLocation(String id, int maxAgeMs) {
+            if (id == null || !id.matches("[A-Za-z0-9_]{1,32}")) return;
+            runOnUiThread(() -> requestNativeLocation(id, Math.max(0, maxAgeMs)));
+        }
+
+        @JavascriptInterface
+        public void openLocationSettings() {
+            runOnUiThread(() -> openSettingsScreen(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)));
+        }
+
+        @JavascriptInterface
+        public void openAppSettings() {
+            runOnUiThread(() -> openSettingsScreen(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", getPackageName(), null))));
         }
 
         /** Android 13+: pede a permissão de notificações (uma vez). */

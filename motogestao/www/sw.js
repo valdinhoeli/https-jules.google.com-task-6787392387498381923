@@ -1,5 +1,5 @@
 /* Service worker: deixa o MotoGestão PRO funcionando offline quando instalado como PWA */
-const CACHE = 'motogestao-v7.1';
+const CACHE = 'motogestao-v7.2';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));

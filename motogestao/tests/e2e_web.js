@@ -306,6 +306,18 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
   assert(m71.oil.kmInterval === 5000 && m71.oil.avgCost === 80 && m71.mine && m71.wash && m71.n === items.n + 1, 'migração v7.0: mantém ajustes e itens próprios, acrescenta os novos');
   assert(m71.st.length === 1 && m71.st[0] === 'Posto Antigo' && m71.link, 'postos criados a partir dos abastecimentos antigos');
 
+  // navegador: se a alta precisão falhar (GPS sem sinal), tenta a localização aproximada
+  const geoFallback = await p.evaluate(async () => {
+    const opts = [];
+    const orig = navigator.geolocation.getCurrentPosition;
+    navigator.geolocation.getCurrentPosition = (ok, fail, o) => {
+      opts.push(o.enableHighAccuracy);
+      if (o.enableHighAccuracy) fail({ code: 3 }); else ok({ coords: { latitude: -23.5, longitude: -46.6, accuracy: 800 } });
+    };
+    try { const pos = await getPosition(); return { opts, acc: pos.acc, note: geoQualityNote(pos) }; }
+    finally { navigator.geolocation.getCurrentPosition = orig; }
+  });
+  assert(geoFallback.opts.join() === 'true,false' && geoFallback.acc === 800 && geoFallback.note.includes('Sinal fraco'), 'GPS sem sinal: usa localização aproximada e avisa');
   assert(errors.length === 0, 'sem erros JS ' + errors.join(' | '));
   await b.close();
 })();

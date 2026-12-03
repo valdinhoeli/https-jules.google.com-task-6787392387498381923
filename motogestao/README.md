@@ -1,4 +1,4 @@
-# 🏍️ MotoGestão PRO v7.1
+# 🏍️ MotoGestão PRO v7.2
 
 App para controlar a **manutenção e os gastos da sua moto**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
@@ -6,13 +6,25 @@ Funciona 100% offline: os dados ficam somente no aparelho.
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v7.1.apk`](dist/MotoGestaoPRO-v7.1.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v7.2.apk`](dist/MotoGestaoPRO-v7.2.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
-Quem já tem a v6.0 ou v7.0 instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
+Quem já tem a v6.0, v7.0 ou v7.1 instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v7.1
+## 🆕 O que mudou na v7.2
+
+**GPS dos postos corrigido.** No app Android a localização agora vem direto do Android
+(GPS + rede/Wi-Fi + última posição conhecida), no lugar do GPS da WebView, que podia
+não responder dentro de casa ou sob cobertura.
+- Mostra "Buscando sua localização..." enquanto espera o sinal, por até 30 segundos.
+- **Localização do celular desligada:** avisa e oferece abrir a tela para ligar.
+- **Permissão bloqueada:** oferece abrir as configurações do app.
+- **Só "localização aproximada" permitida:** avisa que é preciso permitir a "localização precisa"
+  para o app reconhecer o posto.
+- No navegador, se a alta precisão falhar, tenta a localização aproximada.
+
+## O que mudou na v7.1
 
 **Manutenção completa:** a lista passou de 8 para **34 itens**, agrupados em 8 categorias:
 - **Motor:** óleo, filtros de óleo, ar e combustível, válvulas, bicos/carburador, cabo do acelerador, arrefecimento.

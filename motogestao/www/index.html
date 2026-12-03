@@ -1308,7 +1308,7 @@ button.badge{border:none;cursor:pointer}
 /* =====================================================
    MotoGestão PRO v7.0 — manutenção e gastos da moto
    ===================================================== */
-const APP_VERSION = '7.1';
+const APP_VERSION = '7.2';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -2606,21 +2606,72 @@ let stationType = 'all';
 let editingStationId = null;
 let stationDraft = { lat: null, lng: null, rating: 0 };
 
+// Localização para os postos. No app Android usa o GPS nativo (GPS + rede/Wi-Fi + última posição),
+// que funciona melhor que o da WebView; no navegador tenta alta precisão e depois a aproximada.
+const nativeGeo = {};
+let nativeGeoSeq = 0;
+window.__nativeGeoResult = (id, json) => {
+  const req = nativeGeo[id];
+  if (!req) return;
+  delete nativeGeo[id];
+  clearTimeout(req.timer);
+  let r;
+  try { r = JSON.parse(json); } catch (e) { r = { error: 'unavailable' }; }
+  if (r.error) {
+    const code = { denied: 1, denied_forever: 1, off: 2, unavailable: 2, timeout: 3 }[r.error] || 2;
+    req.reject({ code, reason: r.error });
+  } else req.resolve(r);
+};
 function getPosition(cached) { // marcar posto: sempre posição nova; "mais perto": aceita 1 min
   return new Promise((resolve, reject) => {
+    const done = p => {
+      lastPosition = { lat: p.lat, lng: p.lng, acc: p.acc || 0, approx: !!p.approx, age: p.age || 0 };
+      resolve(lastPosition);
+    };
+    if (IS_ANDROID && window.AndroidBridge.getLocation) {
+      const id = 'g' + (++nativeGeoSeq);
+      nativeGeo[id] = {
+        resolve: done, reject,
+        // garantia caso o app não responda (ex.: tela de permissão fechada de forma inesperada)
+        timer: setTimeout(() => { if (nativeGeo[id]) { delete nativeGeo[id]; reject({ code: 3, reason: 'timeout' }); } }, 120000)
+      };
+      window.AndroidBridge.getLocation(id, cached ? 60000 : 0);
+      return;
+    }
     if (!navigator.geolocation) { reject({ code: 0 }); return; }
-    navigator.geolocation.getCurrentPosition(
-      p => { lastPosition = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy || 0 }; resolve(lastPosition); },
-      reject,
-      { enableHighAccuracy: true, timeout: 20000, maximumAge: cached ? 60000 : 0 }
+    const attempt = high => navigator.geolocation.getCurrentPosition(
+      p => done({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }),
+      e => { if (high && e.code !== 1) attempt(false); else reject(e); },
+      high ? { enableHighAccuracy: true, timeout: 15000, maximumAge: cached ? 60000 : 0 }
+        : { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 }
     );
+    attempt(true);
   });
 }
 function geoErrorMsg(e) {
+  const r = e && e.reason;
+  if (r === 'denied_forever') return '📍 Localização bloqueada para o app. Libere em Configurações > Apps > MotoGestão > Permissões';
   if (e && e.code === 1) return '📍 Permita o acesso à localização para marcar o posto';
-  if (e && e.code === 3) return '📍 GPS demorou demais. Tente de novo em local aberto';
+  if (r === 'off') return '📍 A localização do celular está desligada. Ligue o GPS e tente de novo';
+  if (e && e.code === 3) return '📍 Não chegou sinal de localização. Tente de novo perto de uma janela ou em local aberto';
   if (e && e.code === 0) return '📍 Localização não disponível neste aparelho';
   return '📍 Não foi possível obter a localização (o GPS está ligado?)';
+}
+// Mostra o erro e, no app Android, oferece abrir a tela certa de configurações
+function handleGeoError(e) {
+  showToast(geoErrorMsg(e), 'error');
+  if (!IS_ANDROID) return;
+  const b = window.AndroidBridge, r = e && e.reason;
+  if (r === 'off' && b.openLocationSettings) {
+    setTimeout(() => { if (confirm('A localização do celular está desligada.\n\nAbrir as configurações para ligar?')) b.openLocationSettings(); }, 50);
+  } else if (r === 'denied_forever' && b.openAppSettings) {
+    setTimeout(() => { if (confirm('O app não tem permissão de localização.\n\nAbrir as configurações do app para permitir (Permissões > Localização)?')) b.openAppSettings(); }, 50);
+  }
+}
+function geoQualityNote(pos) {
+  if (pos.approx) return ' ⚠️ Localização aproximada: permita "Localização precisa" nas permissões do app para reconhecer o posto.';
+  if (pos.acc > 300) return ' ⚠️ Sinal fraco: a posição pode estar imprecisa.';
+  return '';
 }
 function distanceM(a, b) {
   const R = 6371000, rad = x => x * Math.PI / 180;
@@ -2682,6 +2733,8 @@ function showFuelGeoInfo(text) {
 async function captureFuelLocation() {
   const btn = $('fuelGpsBtn');
   btn.disabled = true; btn.textContent = '⏳';
+  const info = $('fuelGeoInfo'), prevInfo = info && !info.classList.contains('hidden') ? info.textContent : '';
+  showFuelGeoInfo('📍 Buscando sua localização...');
   try {
     const pos = await getPosition();
     fuelGeo = pos;
@@ -2690,12 +2743,13 @@ async function captureFuelLocation() {
       $('fuelStation').value = n.s.name;
       showFuelGeoInfo(`📍 Você está no posto ${n.s.name} (a ${fmtDist(n.d)}).`);
     } else {
-      showFuelGeoInfo(`📍 Local marcado (precisão ±${Math.round(pos.acc)} m)${n ? ` • posto salvo mais perto: ${n.s.name}, a ${fmtDist(n.d)}` : ''}. ${$('fuelStation').value ? '' : 'Digite o nome do posto.'}`);
+      showFuelGeoInfo(`📍 Local marcado (precisão ±${Math.round(pos.acc)} m)${n ? ` • posto salvo mais perto: ${n.s.name}, a ${fmtDist(n.d)}` : ''}. ${$('fuelStation').value ? '' : 'Digite o nome do posto.'}${geoQualityNote(pos)}`);
       if (!$('fuelStation').value) $('fuelStation').focus();
     }
     vibrate(30);
   } catch (e) {
-    showToast(geoErrorMsg(e), 'error');
+    showFuelGeoInfo(prevInfo);
+    handleGeoError(e);
   } finally {
     btn.disabled = false; btn.textContent = '📍';
   }
@@ -2808,7 +2862,7 @@ function renderStations() {
   }).join('');
   if (sort === 'near' && !lastPosition && !renderStations.locating) {
     renderStations.locating = true;
-    getPosition(true).then(renderStations).catch(e => showToast(geoErrorMsg(e), 'error')).finally(() => { renderStations.locating = false; });
+    getPosition(true).then(renderStations).catch(handleGeoError).finally(() => { renderStations.locating = false; });
   }
 }
 
@@ -2829,8 +2883,8 @@ async function setStationHere(id) {
     st.lat = +pos.lat.toFixed(6); st.lng = +pos.lng.toFixed(6);
     persist();
     renderStations();
-    showToast('📍 Localização do posto salva', 'success');
-  } catch (e) { showToast(geoErrorMsg(e), 'error'); }
+    showToast('📍 Localização do posto salva' + (pos.approx || pos.acc > 300 ? ' (aproximada)' : ''), pos.approx || pos.acc > 300 ? 'warning' : 'success');
+  } catch (e) { handleGeoError(e); }
 }
 
 function openExternal(url) {
@@ -2871,7 +2925,8 @@ async function captureStationLocation() {
     const pos = await getPosition();
     stationDraft.lat = +pos.lat.toFixed(6); stationDraft.lng = +pos.lng.toFixed(6);
     renderStationDraft();
-  } catch (e) { showToast(geoErrorMsg(e), 'error'); }
+    if (pos.approx || pos.acc > 300) showToast(geoQualityNote(pos).trim(), 'warning');
+  } catch (e) { handleGeoError(e); }
   finally { btn.disabled = false; btn.textContent = '📍'; }
 }
 function clearStationLocation() {
