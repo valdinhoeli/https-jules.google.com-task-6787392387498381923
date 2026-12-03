@@ -109,7 +109,7 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
   assert(await p.evaluate(() => APP.settings.currentKm === 1720 && APP.kmLog.length === 1) && (await p.textContent('#dOdometer')) === '1.720', 'atualizar odômetro');
 
   // ---- Despesas
-  await p.click('.tab-item[data-page=expenses]'); await p.waitForTimeout(100);
+  await p.evaluate(() => navigateTo('expenses')); await p.waitForTimeout(100);
   await p.click('#page-expenses button.btn-primary');
   await p.fill('#expDesc', 'Seguro anual'); await p.fill('#expValue', '150'); await p.selectOption('#expCategory', 'seguro');
   await p.click('#modalNewExpense button[type=submit]');
@@ -203,7 +203,7 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
   assert(await p.evaluate(() => APP.fuel.length === 3 && APP.settings.model === 'Honda CG 160'), 'restaurar backup v7');
   const v6 = JSON.stringify({ app: 'MotoGestaoPRO', version: '6.0', data: { trips: [{ id: 9, value: 10, distance: 2, app: '99', date: '2026-10-01' }], fuel: [{ id: 7, liters: 5, value: 30, km: 500, date: '2026-10-01' }], settings: { fuelPrice: 6, consumption: 30, currentKm: 500 } } });
   await p.evaluate(b => restoreBackup(b), v6);
-  assert(await p.evaluate(() => APP.fuel.length === 1 && APP.maintenanceItems.length === 8 && !('trips' in APP)), 'restaurar backup da v6 (sem corridas)');
+  assert(await p.evaluate(() => APP.fuel.length === 1 && APP.maintenanceItems.length === DEFAULT_ITEMS.length && !('trips' in APP)), 'restaurar backup da v6 (sem corridas)');
 
   // ---- Voltar do Android e tema
   await p.evaluate(() => navigateTo('docs'));
@@ -212,6 +212,99 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
   assert(await p.evaluate(() => handleAndroidBack() && currentPage === 'dashboard'), 'voltar retorna ao painel');
   assert(await p.evaluate(() => handleAndroidBack() === false), 'voltar no painel sai do app');
   await p.evaluate(() => { toggleTheme(); toggleTheme(); });
+
+  // ---- v7.1: lista completa de peças/serviços
+  const items = await p.evaluate(() => ({ n: APP.maintenanceItems.length, off: APP.maintenanceItems.filter(i => i.active === false).map(i => i.name), cats: new Set(APP.maintenanceItems.map(i => i.category)).size }));
+  assert(items.n >= 34 && items.cats === 8 && items.off.length === 3 && items.off.some(n => n.includes('Correia')), 'lista completa de itens em 8 categorias (' + items.n + ', ' + items.off.length + ' desativados)');
+  await p.click('.tab-item[data-page=maintenance]'); await p.waitForTimeout(150);
+  assert((await p.locator('#maintList .maint-group').count()) === 8 && (await p.locator('#maintList details.maint-off .list-item').count()) === 3, 'itens agrupados por categoria + seção de não acompanhados');
+  const cvt = await p.evaluate(() => APP.maintenanceItems.find(i => i.name.startsWith('Correia')).id);
+  await p.evaluate(id => openEditItem(id), cvt);
+  await p.check('#eiActive'); await p.click('#modalEditItem button[type=submit]');
+  assert(await p.evaluate(() => APP.maintenanceItems.find(i => i.name.startsWith('Correia')).active === true && $('maintList').querySelectorAll('details.maint-off .list-item').length === 2), 'ativar item desativado');
+
+  // ---- Lavagem como manutenção (pelo botão ➕)
+  await p.click('#fab'); await p.click('[onclick="quickAction(\'wash\')"]');
+  assert((await p.textContent('#mdItemName')).includes('Lavagem'), 'registro rápido de lavagem');
+  await p.fill('#mdValue', '30'); await p.fill('#mdKm', '500'); await p.fill('#mdPlace', 'Lava-jato Bolha');
+  await p.click('#modalMarkDone button[type=submit]');
+  const wash = await p.evaluate(() => { const i = APP.maintenanceItems.find(x => x.name === 'Lavagem'); return { st: maintStatus(i), rec: APP.maintenance.find(m => m.type === 'Lavagem') }; });
+  assert(wash.rec && wash.rec.value === 30 && wash.rec.place === 'Lava-jato Bolha' && wash.st.status === 'ok' && wash.st.daysLeft === 15, 'lavagem registrada, próxima em 15 dias');
+
+  // ---- Área de lembretes
+  await p.click('.tab-item[data-page=reminders]'); await p.waitForTimeout(150);
+  const remText = await p.textContent('#remindersList');
+  assert(remText.includes('Lavagem') && remText.includes('Faltam') && remText.includes('15 dias') && remText.includes('Previsão'), 'lembrete mostra quanto falta e a previsão');
+  assert((await p.textContent('#remOk')) === '1' && Number(await p.textContent('#remNone')) === items.n - 3 + 1 - 1, 'contadores de lembretes');
+  await p.click('#remTabs [data-f=ok]');
+  assert((await p.locator('#remindersList .rem-card').count()) === 1, 'filtro "em dia"');
+  await p.evaluate(() => { APP.maintenance.push({ id: 77, type: 'Troca de Óleo', value: 60, km: 100, date: '2026-01-01' }); persist(); afterDataChange(); });
+  await p.click('#remTabs [data-f=danger]');
+  assert((await p.textContent('#remindersList')).includes('atrasado') && (await p.textContent('#remBadge')) === '1' && await p.isVisible('#remBadge'), 'vencido aparece com atraso e contador na aba');
+  await p.click('#remTabs [data-f=all]');
+
+  // ---- Postos com GPS
+  await ctx.grantPermissions(['geolocation'], { origin: 'http://127.0.0.1:8765' });
+  await ctx.setGeolocation({ latitude: -23.5505, longitude: -46.6333, accuracy: 15 });
+  await p.click('.tab-item[data-page=fuel]'); await p.waitForTimeout(100);
+  const addFuel = async (l, v, km, d, name, gps) => {
+    await p.fill('#fuelLiters', String(l)); await p.fill('#fuelValue', String(v)); await p.fill('#fuelKm', String(km)); await p.fill('#fuelDate', d);
+    if (name !== null) await p.fill('#fuelStation', name);
+    if (gps) { await p.click('#fuelGpsBtn'); await p.waitForFunction(() => !$('fuelGeoInfo').classList.contains('hidden')); }
+    await p.click('#fuelSubmit');
+  };
+  await addFuel(10, 60, 1000, '2026-11-01', 'Shell Centro', true);
+  await addFuel(10, 59, 1400, '2026-11-15', 'Ipiranga Norte', false);
+  // só o GPS (sem nome): reconhece o posto salvo a menos de 300 m
+  await p.fill('#fuelLiters', '10'); await p.fill('#fuelValue', '61'); await p.fill('#fuelKm', '1720'); await p.fill('#fuelDate', '2026-12-01');
+  await p.click('#fuelGpsBtn'); await p.waitForFunction(() => $('fuelStation').value !== '');
+  assert(await p.inputValue('#fuelStation') === 'Shell Centro' && (await p.textContent('#fuelGeoInfo')).includes('Você está no posto'), 'GPS reconhece o posto onde você está');
+  await p.click('#fuelSubmit');
+  await addFuel(9, 53.1, 2000, '2026-12-02', 'ipiranga norte', false);
+  const sts = await p.evaluate(() => stationStats('all').map(x => ({ n: x.st.name, lat: x.st.lat, fills: x.fills, price: +x.avgPrice.toFixed(2), kml: +x.kml.toFixed(2) })));
+  const shell = sts.find(x => x.n === 'Shell Centro'), ipi = sts.find(x => x.n === 'Ipiranga Norte');
+  assert(sts.length === 2 && shell.lat === -23.5505 && ipi.lat === null, 'postos criados (nome sem diferença de maiúsculas) e GPS salvo');
+  assert(shell.fills === 2 && shell.price === 6.05 && shell.kml === 35.79 && ipi.price === 5.9 && ipi.kml === 32, 'preço médio e rendimento por posto ' + JSON.stringify(sts));
+  assert(await p.evaluate(() => APP.fuel.filter(f => f.lat != null).length === 2 && $('stationNames').options.length === 2), 'local salvo no abastecimento e sugestões de nomes');
+  await p.evaluate(() => navigateTo('stations')); await p.waitForTimeout(150);
+  const hl = await p.textContent('#stHighlights');
+  assert(/Mais barato\s*Ipiranga Norte/.test(hl) && /Rende mais\s*Shell Centro/.test(hl) && hl.includes('Menor custo por km'), 'destaques: mais barato x rende mais');
+  assert((await p.locator('#stationsList .station-card').first().textContent()).includes('Ipiranga Norte'), 'ordenado pelo mais barato');
+  await p.selectOption('#stSort', 'kml');
+  assert((await p.locator('#stationsList .station-card').first().textContent()).includes('Shell Centro'), 'ordenar por rendimento');
+  await p.locator('#stationsList .station-card').first().locator('.star').nth(3).click();
+  assert(await p.evaluate(() => APP.stations.find(s => s.name === 'Shell Centro').rating === 4), 'nota do posto (estrelas)');
+  await p.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); }; });
+  await p.locator('#stationsList .station-card').first().locator('text=Mapa').click();
+  assert(await p.evaluate(() => window.__opened[0] === 'https://www.google.com/maps/search/?api=1&query=-23.5505,-46.6333'), 'abrir posto no mapa');
+  await ctx.setGeolocation({ latitude: -23.5605, longitude: -46.6333 });
+  await p.locator('.station-card', { hasText: 'Ipiranga Norte' }).locator('text=Marcar aqui').click();
+  await p.waitForFunction(() => APP.stations.find(s => s.name === 'Ipiranga Norte').lat !== null);
+  await p.selectOption('#stSort', 'near'); await p.waitForTimeout(300);
+  const nearTxt = await p.locator('#stationsList .station-card').first().textContent();
+  assert(nearTxt.includes('Ipiranga Norte') && nearTxt.includes('a 0 m') && (await p.textContent('#stationsList')).includes('1,1 km'), 'ordenar pelo mais perto com distância');
+  await p.evaluate(() => openStationModal(APP.stations.find(s => s.name === 'Ipiranga Norte').id));
+  await p.fill('#stName', 'Ipiranga BR'); await p.click('#modalStation button[type=submit]');
+  assert(await p.evaluate(() => APP.fuel.filter(f => f.station === 'Ipiranga BR').length === 2), 'renomear posto atualiza os abastecimentos');
+  await p.evaluate(() => setStationType('etanol'));
+  assert((await p.textContent('#stationsList')).includes('Nenhum abastecimento deste tipo'), 'filtro por tipo de combustível');
+  await p.evaluate(() => setStationType('all'));
+  await p.evaluate(() => openStationModal()); await p.fill('#stName', 'Posto Novo'); await p.click('#stGpsBtn');
+  await p.waitForFunction(() => $('stCoords').value !== ''); await p.click('#modalStation button[type=submit]');
+  assert(await p.evaluate(() => APP.stations.length === 3 && APP.stations.find(s => s.name === 'Posto Novo').lat !== null), 'cadastrar posto manualmente com GPS');
+  await ctx.clearPermissions();
+  await p.evaluate(() => { lastPosition = null; navigateTo('fuel'); }); await p.waitForTimeout(100);
+  await p.click('#fuelGpsBtn'); await p.waitForTimeout(500);
+  assert((await p.textContent('#toastContainer')).includes('Permita o acesso à localização'), 'aviso quando a localização é negada');
+
+  // ---- Migração de quem já usa a v7.0: só acrescenta itens, mantém ajustes
+  const v70 = JSON.stringify({ app: 'MotoGestaoPRO', version: '7.0', data: { schema: 7, settings: { currentKm: 3000 },
+    maintenanceItems: [{ id: 1, name: 'Troca de Óleo', icon: '🛢️', category: 'motor', kmInterval: 5000, dayInterval: 0, avgCost: 80 }, { id: 99, name: 'Meu item', icon: '🔧', category: 'geral', kmInterval: 1000, dayInterval: 0, avgCost: 10 }],
+    fuel: [{ id: 5, liters: 8, value: 48, km: 3000, date: '2026-11-20', station: 'Posto Antigo' }] } });
+  await p.evaluate(b => restoreBackup(b), v70);
+  const m71 = await p.evaluate(() => ({ oil: APP.maintenanceItems.find(i => i.name === 'Troca de Óleo'), mine: !!APP.maintenanceItems.find(i => i.name === 'Meu item'), n: APP.maintenanceItems.length, st: APP.stations.map(s => s.name), link: APP.fuel[0].stationId === APP.stations[0]?.id, wash: !!APP.maintenanceItems.find(i => i.name === 'Lavagem') }));
+  assert(m71.oil.kmInterval === 5000 && m71.oil.avgCost === 80 && m71.mine && m71.wash && m71.n === items.n + 1, 'migração v7.0: mantém ajustes e itens próprios, acrescenta os novos');
+  assert(m71.st.length === 1 && m71.st[0] === 'Posto Antigo' && m71.link, 'postos criados a partir dos abastecimentos antigos');
 
   assert(errors.length === 0, 'sem erros JS ' + errors.join(' | '));
   await b.close();

@@ -1,4 +1,4 @@
-# 🏍️ MotoGestão PRO v7.0
+# 🏍️ MotoGestão PRO v7.1
 
 App para controlar a **manutenção e os gastos da sua moto**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
@@ -6,13 +6,45 @@ Funciona 100% offline: os dados ficam somente no aparelho.
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v7.0.apk`](dist/MotoGestaoPRO-v7.0.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v7.1.apk`](dist/MotoGestaoPRO-v7.1.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
-Quem já tem a v6.0 instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
+Quem já tem a v6.0 ou v7.0 instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v7.0
+## 🆕 O que mudou na v7.1
+
+**Manutenção completa:** a lista passou de 8 para **34 itens**, agrupados em 8 categorias:
+- **Motor:** óleo, filtros de óleo, ar e combustível, válvulas, bicos/carburador, cabo do acelerador, arrefecimento.
+- **Transmissão:** relação, lubrificação e ajuste da corrente, embreagem, cabo de embreagem, correia CVT e roletes (scooter).
+- **Freios:** pastilhas, fluido, lona/sapata, disco.
+- **Rodas e pneus:** pneus, calibragem, rolamentos das rodas e da caixa de direção.
+- **Suspensão:** óleo da bengala, retentores, amortecedor traseiro.
+- **Elétrica:** bateria, vela, lâmpadas e setas.
+- **Geral:** revisão, lubrificação de cabos, reaperto de parafusos.
+- **Limpeza:** **lavagem** (lava-jato, a cada 15 dias) e polimento/cera.
+
+Itens que não existem em toda moto (arrefecimento, correia CVT, roletes) começam **desativados** e podem ser
+ligados em ✏️. Ao atualizar, os itens novos são **acrescentados** sem mexer nos itens, prazos e registros que você já tinha.
+
+**🔔 Lembretes** (nova aba na barra inferior): mostra **quanto falta** para cada troca, em km e em dias,
+com barra de progresso, % usado, data prevista e filtros (vencidos, próximos, em dia, sem registro).
+Também lista documentos, multas e equipamentos a vencer. A aba mostra quantos itens estão vencidos.
+A aba "Despesas" saiu da barra, mas continua no menu e no botão ➕.
+
+**⛽ Postos:** no abastecimento, digite o nome do posto ou toque em 📍 para marcar pelo **GPS**.
+Se você já está num posto salvo, ele é reconhecido sozinho, num raio de 300 m.
+A tela de Postos mostra, por tipo de combustível:
+- o **mais barato**, o que **rende mais** (km/L) e o de **menor custo por km**;
+- o preço médio e o último preço de cada posto, além do rendimento medido de tanque cheio a tanque cheio;
+- ordenação por preço, km/L, custo por km, visitas, nota ou **mais perto**;
+- nota de 1 a 5 estrelas, observações e um botão que abre o posto no mapa.
+
+**Botão ➕:** novo atalho **Lavagem**.
+
+No Android, o app pede a permissão de **localização** só quando você usa o GPS pela primeira vez.
+
+## O que mudou na v7.0
 
 O app deixou de ser voltado a corridas de aplicativo (Uber, 99, iFood, mototáxi) e passou a ser
 um controle de **manutenção e gastos da moto**.
@@ -32,13 +64,13 @@ Os dados dessas funções **não foram apagados**: ficam guardados à parte no a
 - Alertas: manutenção vencida ou próxima, documentos e multas a vencer, equipamentos vencidos, orçamento estourado.
 
 **Combustível**
-- Tipo (comum, aditivada, etanol), posto e "tanque cheio".
+- Tipo (comum, aditivada, etanol), posto (nome ou GPS) e "tanque cheio".
 - **Consumo real** pelo método tanque cheio → tanque cheio, km/L de cada abastecimento e autonomia do tanque.
 - Prévia do preço do litro comparado ao último; editar e excluir.
 
 **Manutenção**
-- Itens padrão: troca de óleo, pneus, relação, freios, bateria, revisão geral, filtro de ar e vela.
-  Dá para criar, editar ou remover itens (prazo em km e/ou em dias).
+- 34 itens padrão por categoria (veja v7.1). Dá para criar, editar, desativar ou remover itens
+  (prazo em km e/ou em dias).
 - **Previsão da data** da próxima troca pela sua média de km por dia.
 - Registro com oficina e observações; o custo médio acompanha o preço real; editar e excluir.
 

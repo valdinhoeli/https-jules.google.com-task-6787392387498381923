@@ -90,7 +90,7 @@
         <div class="chart-box" style="height:210px"><canvas id="monthChart"></canvas></div>
       </div>
       <div class="card">
-        <div class="card-header"><h3 class="card-title">🔧 Próximas manutenções</h3><button class="btn btn-sm btn-ghost" onclick="navigateTo('maintenance')">Ver tudo ›</button></div>
+        <div class="card-header"><h3 class="card-title">🔔 Próximas manutenções</h3><button class="btn btn-sm btn-ghost" onclick="navigateTo('reminders')">Ver tudo ›</button></div>
         <div id="nextMaint" class="list"></div>
       </div>
       <div class="card">
@@ -117,8 +117,12 @@
           </div>
           <div class="form-row">
             <div class="form-group"><label class="form-label">🛢️ Tipo</label><select class="form-control" id="fuelType"><option value="gasolina">Gasolina comum</option><option value="aditivada">Gasolina aditivada</option><option value="etanol">Etanol</option></select></div>
-            <div class="form-group"><label class="form-label">🏪 Posto (opcional)</label><input type="text" class="form-control" id="fuelStation" maxlength="40"></div>
+            <div class="form-group"><label class="form-label">🏪 Posto (opcional)</label>
+              <div class="input-row"><input type="text" class="form-control" id="fuelStation" maxlength="40" list="stationNames" placeholder="Nome do posto" autocomplete="off"><button type="button" class="btn btn-secondary gps-btn" id="fuelGpsBtn" onclick="captureFuelLocation()" title="Marcar pelo GPS" aria-label="Marcar posto pelo GPS">📍</button></div>
+              <datalist id="stationNames"></datalist>
+            </div>
           </div>
+          <p class="hint hidden" id="fuelGeoInfo" style="margin-top:0"></p>
           <label class="checkbox"><input type="checkbox" id="fuelFull" checked> Tanque cheio</label>
           <div id="fuelPreview" class="trip-preview hidden"></div>
           <button type="submit" class="btn btn-primary btn-block btn-lg" id="fuelSubmit">⛽ Registrar Abastecimento</button>
@@ -163,7 +167,7 @@
               <button class="btn btn-sm btn-primary" onclick="openModal('modalNewItem')">➕ Novo</button>
             </div>
           </div>
-          <p class="hint" style="margin-top:0">Toque em ✅ quando fizer o serviço. A previsão de data usa sua média de km por dia.</p>
+          <p class="hint" style="margin-top:0">Toque em ✅ quando fizer o serviço. A previsão de data usa sua média de km por dia. Itens que sua moto não tem (ex.: correia de scooter) podem ser desativados no ✏️.</p>
           <div id="maintList" class="list"></div>
         </div>
       </div>
@@ -179,6 +183,68 @@
           <div class="chart-box"><canvas id="maintChart"></canvas></div>
         </div>
       </div>
+    </section>
+
+    <!-- LEMBRETES -->
+    <section class="page" id="page-reminders">
+      <div class="page-header">
+        <h1 class="page-title">🔔 Lembretes</h1>
+        <p class="page-subtitle" id="remSub">Quanto falta para cada troca</p>
+      </div>
+      <div class="maint-summary">
+        <div class="maint-stat maint-danger"><div class="value" id="remDanger">0</div><div class="label">🚨 Vencidos</div></div>
+        <div class="maint-stat maint-warning"><div class="value" id="remWarn">0</div><div class="label">⚠️ Próximos</div></div>
+        <div class="maint-stat maint-ok"><div class="value" id="remOk">0</div><div class="label">✅ Em dia</div></div>
+        <div class="maint-stat maint-total"><div class="value" id="remNone">0</div><div class="label">📝 Sem registro</div></div>
+      </div>
+      <div class="tabs scroll" id="remTabs">
+        <button class="tab active" data-f="all" onclick="setRemFilter('all')">Todos</button>
+        <button class="tab" data-f="danger" onclick="setRemFilter('danger')">🚨 Vencidos</button>
+        <button class="tab" data-f="warning" onclick="setRemFilter('warning')">⚠️ Próximos</button>
+        <button class="tab" data-f="ok" onclick="setRemFilter('ok')">✅ Em dia</button>
+        <button class="tab" data-f="none" onclick="setRemFilter('none')">📝 Sem registro</button>
+      </div>
+      <div id="remindersList"></div>
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">📄 Documentos e multas</h3><button class="btn btn-sm btn-ghost" onclick="navigateTo('docs')">Abrir ›</button></div>
+        <div id="remDocs" class="list"></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">🦺 Equipamentos</h3><button class="btn btn-sm btn-ghost" onclick="navigateTo('epis')">Abrir ›</button></div>
+        <div id="remEpis" class="list"></div>
+      </div>
+      <p class="hint text-center" id="remNotifHint"></p>
+    </section>
+
+    <!-- POSTOS -->
+    <section class="page" id="page-stations">
+      <div class="page-header">
+        <h1 class="page-title">⛽ Postos</h1>
+        <p class="page-subtitle">Onde você abastece, quem é mais barato e quem rende mais</p>
+      </div>
+      <div class="chip-row" id="stFuelTabs">
+        <button type="button" class="btn btn-sm btn-primary" data-t="all" onclick="setStationType('all')">Todos</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-t="gasolina" onclick="setStationType('gasolina')">Comum</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-t="aditivada" onclick="setStationType('aditivada')">Aditivada</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-t="etanol" onclick="setStationType('etanol')">Etanol</button>
+      </div>
+      <div class="card hidden" id="stHighlights"></div>
+      <div class="form-row" style="align-items:end">
+        <div class="form-group"><label class="form-label">Ordenar por</label>
+          <select class="form-control" id="stSort" onchange="renderStations()">
+            <option value="price">💰 Mais barato</option>
+            <option value="kml">🏆 Melhor rendimento</option>
+            <option value="cpk">⭐ Menor custo por km</option>
+            <option value="visits">🔁 Mais usado</option>
+            <option value="rating">❤️ Minha nota</option>
+            <option value="near">📍 Mais perto</option>
+          </select>
+        </div>
+        <div class="form-group"><button class="btn btn-primary btn-block" onclick="openStationModal()">➕ Novo posto</button></div>
+      </div>
+      <p class="hint hidden" id="stNearInfo" style="margin-top:0"></p>
+      <div id="stationsList"></div>
+      <p class="hint">O <b>rendimento</b> (km/L) é medido entre dois abastecimentos de tanque cheio e atribuído ao posto onde o tanque foi enchido. Marque o posto com 📍 ao abastecer para ver a localização no mapa.</p>
     </section>
 
     <!-- DESPESAS -->
@@ -502,7 +568,7 @@
     <button class="tab-item active" onclick="navigateTo('dashboard',this)" data-page="dashboard"><span class="tab-icon">📊</span><span>Painel</span></button>
     <button class="tab-item" onclick="navigateTo('fuel',this)" data-page="fuel"><span class="tab-icon">⛽</span><span>Combustível</span></button>
     <button class="tab-item" onclick="navigateTo('maintenance',this)" data-page="maintenance"><span class="tab-icon">🔧</span><span>Manutenção</span></button>
-    <button class="tab-item" onclick="navigateTo('expenses',this)" data-page="expenses"><span class="tab-icon">🧾</span><span>Despesas</span></button>
+    <button class="tab-item" onclick="navigateTo('reminders',this)" data-page="reminders"><span class="tab-icon">🔔<span class="tab-badge hidden" id="remBadge">0</span></span><span>Lembretes</span></button>
     <button class="tab-item" onclick="toggleDrawer()"><span class="tab-icon">☰</span><span>Menu</span></button>
   </nav>
 </div>
@@ -528,6 +594,8 @@
     <button class="drawer-nav-item" data-page="dashboard" onclick="navigateTo('dashboard');toggleDrawer()"><span class="drawer-nav-icon">📊</span> Painel</button>
     <button class="drawer-nav-item" data-page="fuel" onclick="navigateTo('fuel');toggleDrawer()"><span class="drawer-nav-icon">⛽</span> Combustível</button>
     <button class="drawer-nav-item" data-page="maintenance" onclick="navigateTo('maintenance');toggleDrawer()"><span class="drawer-nav-icon">🔧</span> Manutenção</button>
+    <button class="drawer-nav-item" data-page="reminders" onclick="navigateTo('reminders');toggleDrawer()"><span class="drawer-nav-icon">🔔</span> Lembretes</button>
+    <button class="drawer-nav-item" data-page="stations" onclick="navigateTo('stations');toggleDrawer()"><span class="drawer-nav-icon">🏪</span> Postos</button>
     <button class="drawer-nav-item" data-page="expenses" onclick="navigateTo('expenses');toggleDrawer()"><span class="drawer-nav-icon">🧾</span> Outras despesas</button>
     <button class="drawer-nav-item" data-page="docs" onclick="navigateTo('docs');toggleDrawer()"><span class="drawer-nav-icon">📄</span> Documentos & Multas</button>
     <div class="drawer-section">Ferramentas</div>
@@ -560,6 +628,7 @@
       <button class="backup-option" onclick="quickAction('fuel')"><span class="backup-option-icon">⛽</span><span class="backup-option-title">Abastecimento</span></button>
       <button class="backup-option" onclick="quickAction('maint')"><span class="backup-option-icon">🔧</span><span class="backup-option-title">Manutenção</span></button>
       <button class="backup-option" onclick="quickAction('expense')"><span class="backup-option-icon">🧾</span><span class="backup-option-title">Despesa</span></button>
+      <button class="backup-option" onclick="quickAction('wash')"><span class="backup-option-icon">🧽</span><span class="backup-option-title">Lavagem</span></button>
       <button class="backup-option" onclick="quickAction('km')"><span class="backup-option-icon">📏</span><span class="backup-option-title">Atualizar km</span></button>
       <button class="backup-option" onclick="quickAction('doc')"><span class="backup-option-icon">📄</span><span class="backup-option-title">Documento</span></button>
       <button class="backup-option" onclick="quickAction('fine')"><span class="backup-option-icon">🚨</span><span class="backup-option-title">Multa</span></button>
@@ -612,27 +681,10 @@
     <form onsubmit="createNewItem(event)">
       <div class="form-group"><label class="form-label">📝 Nome</label><input type="text" class="form-control" id="niName" required maxlength="40"></div>
       <div class="form-group"><label class="form-label">🎨 Ícone</label>
-        <div class="icon-picker" id="niIcons">
-          <button type="button" class="active" onclick="selectIcon(this)">🔧</button>
-          <button type="button" onclick="selectIcon(this)">🛢️</button>
-          <button type="button" onclick="selectIcon(this)">🛞</button>
-          <button type="button" onclick="selectIcon(this)">🔋</button>
-          <button type="button" onclick="selectIcon(this)">🛑</button>
-          <button type="button" onclick="selectIcon(this)">⛓️</button>
-          <button type="button" onclick="selectIcon(this)">💡</button>
-          <button type="button" onclick="selectIcon(this)">🌬️</button>
-          <button type="button" onclick="selectIcon(this)">⚡</button>
-          <button type="button" onclick="selectIcon(this)">🧰</button>
-        </div>
+        <div class="icon-picker" id="niIcons"></div>
       </div>
       <div class="form-group"><label class="form-label">📂 Categoria</label>
-        <select class="form-control" id="niCategory">
-          <option value="motor">🔴 Motor</option>
-          <option value="rodagem">🟡 Rodagem</option>
-          <option value="freios">🟣 Freios</option>
-          <option value="eletrica">🔵 Elétrica</option>
-          <option value="geral">🟢 Geral</option>
-        </select>
+        <select class="form-control maint-cat-select" id="niCategory"></select>
       </div>
       <div class="form-row">
         <div class="form-group"><label class="form-label">📏 A cada (km)</label><input type="number" class="form-control" id="niKmInterval" min="0"></div>
@@ -656,19 +708,14 @@
         <div class="icon-picker" id="eiIcons"></div>
       </div>
       <div class="form-group"><label class="form-label">📂 Categoria</label>
-        <select class="form-control" id="eiCategory">
-          <option value="motor">🔴 Motor</option>
-          <option value="rodagem">🟡 Rodagem</option>
-          <option value="freios">🟣 Freios</option>
-          <option value="eletrica">🔵 Elétrica</option>
-          <option value="geral">🟢 Geral</option>
-        </select>
+        <select class="form-control maint-cat-select" id="eiCategory"></select>
       </div>
       <div class="form-row">
         <div class="form-group"><label class="form-label">📏 A cada (km)</label><input type="number" class="form-control" id="eiKm" min="0"></div>
         <div class="form-group"><label class="form-label">📅 A cada (dias)</label><input type="number" class="form-control" id="eiDays" min="0"></div>
       </div>
       <div class="form-group"><label class="form-label">💰 Custo Médio</label><input type="number" class="form-control" id="eiCost" step="0.01" min="0"></div>
+      <label class="checkbox"><input type="checkbox" id="eiActive"> 🔔 Acompanhar este item (lembretes e alertas)</label>
       <div class="modal-footer">
         <button type="button" class="btn btn-danger" onclick="deleteMaintItem()" title="Remover item">🗑️</button>
         <button type="button" class="btn btn-secondary" onclick="restoreDefaultItem()" title="Restaurar itens padrão">🔄</button>
@@ -689,7 +736,7 @@
       </div>
       <div class="form-row">
         <div class="form-group"><label class="form-label">📅 Data</label><input type="date" class="form-control" id="mdDate"></div>
-        <div class="form-group"><label class="form-label">🏪 Oficina (opcional)</label><input type="text" class="form-control" id="mdPlace" maxlength="40"></div>
+        <div class="form-group"><label class="form-label">🏪 Oficina / lava-jato (opcional)</label><input type="text" class="form-control" id="mdPlace" maxlength="40"></div>
       </div>
       <div class="form-group"><label class="form-label">📝 Observações (opcional)</label><input type="text" class="form-control" id="mdNotes" maxlength="80"></div>
       <div class="modal-footer">
@@ -825,6 +872,26 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" onclick="closeModal('modalNewEpi')">Cancelar</button>
+        <button type="submit" class="btn btn-primary">💾 Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalStation">
+  <div class="modal">
+    <div class="modal-header"><h3 class="modal-title" id="stModalTitle">🏪 Novo Posto</h3><button class="modal-close" onclick="closeModal('modalStation')">✕</button></div>
+    <form onsubmit="saveStation(event)">
+      <div class="form-group"><label class="form-label">🏪 Nome do posto</label><input type="text" class="form-control" id="stName" required maxlength="40" placeholder="Ex.: Shell da Av. Brasil"></div>
+      <div class="form-group"><label class="form-label">📍 Localização</label>
+        <div class="input-row"><input type="text" class="form-control" id="stCoords" placeholder="Sem localização" readonly><button type="button" class="btn btn-secondary gps-btn" id="stGpsBtn" onclick="captureStationLocation()" aria-label="Usar localização atual">📍</button></div>
+        <button type="button" class="link-btn" onclick="clearStationLocation()">Remover localização</button>
+      </div>
+      <div class="form-group"><label class="form-label">❤️ Minha nota</label><div class="stars" id="stStars"></div></div>
+      <div class="form-group"><label class="form-label">📝 Observações (opcional)</label><input type="text" class="form-control" id="stNotes" maxlength="80" placeholder="Ex.: aceita cartão, calibrador grátis"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-danger hidden" id="stDelete" onclick="deleteStation()">🗑️</button>
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modalStation')">Cancelar</button>
         <button type="submit" class="btn btn-primary">💾 Salvar</button>
       </div>
     </form>

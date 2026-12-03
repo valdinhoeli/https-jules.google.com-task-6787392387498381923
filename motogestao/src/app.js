@@ -1,8 +1,8 @@
 /* =====================================================
    MotoGestão PRO v7.0 — manutenção e gastos da moto
    ===================================================== */
-const APP_VERSION = '7.0';
-const SCHEMA = 7;
+const APP_VERSION = '7.1';
+const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
 const DEFAULT_SETTINGS = {
@@ -25,6 +25,7 @@ const APP = {
   goals: [],
   epis: [],
   kmLog: [],
+  stations: [],
   checklist: [],
   checklistDate: '',
   checklistLog: [],
@@ -37,19 +38,68 @@ const APP = {
   folder: null
 };
 const TRANSIENT_KEYS = ['user', 'folder'];
-const COLLECTIONS = ['fuel', 'maintenance', 'maintenanceItems', 'expenses', 'documents', 'fines', 'goals', 'epis', 'kmLog', 'checklist', 'checklistLog'];
+const COLLECTIONS = ['fuel', 'maintenance', 'maintenanceItems', 'expenses', 'documents', 'fines', 'goals', 'epis', 'kmLog', 'stations', 'checklist', 'checklistLog'];
 const LEGACY_KEYS = ['trips', 'workSessions', 'clients', 'privateTrips', 'meiDas', 'communityPosts', 'health', 'vacation', 'calcApp'];
 
+/* Itens de manutenção. Intervalos de referência para motos de baixa/média cilindrada:
+   confira o manual da sua moto e ajuste no ✏️. "active: false" = começa desativado
+   (só existe em alguns modelos, ex.: scooters ou motor refrigerado a água). */
 const DEFAULT_ITEMS = [
+  // Motor
   { id: 1, name: 'Troca de Óleo', icon: '🛢️', category: 'motor', kmInterval: 3000, dayInterval: 180, avgCost: 60 },
-  { id: 2, name: 'Pneus', icon: '🛞', category: 'rodagem', kmInterval: 15000, dayInterval: 1095, avgCost: 350 },
-  { id: 3, name: 'Relação', icon: '⛓️', category: 'rodagem', kmInterval: 12000, dayInterval: 0, avgCost: 180 },
-  { id: 4, name: 'Freios', icon: '🛑', category: 'freios', kmInterval: 8000, dayInterval: 365, avgCost: 80 },
-  { id: 5, name: 'Bateria', icon: '🔋', category: 'eletrica', kmInterval: 0, dayInterval: 730, avgCost: 220 },
-  { id: 6, name: 'Revisão Geral', icon: '🧰', category: 'geral', kmInterval: 6000, dayInterval: 365, avgCost: 250 },
+  { id: 9, name: 'Filtro de Óleo', icon: '🧴', category: 'motor', kmInterval: 6000, dayInterval: 365, avgCost: 35 },
   { id: 7, name: 'Filtro de Ar', icon: '🌬️', category: 'motor', kmInterval: 6000, dayInterval: 365, avgCost: 40 },
-  { id: 8, name: 'Vela de Ignição', icon: '⚡', category: 'eletrica', kmInterval: 10000, dayInterval: 0, avgCost: 30 }
+  { id: 10, name: 'Filtro de Combustível', icon: '⛽', category: 'motor', kmInterval: 10000, dayInterval: 730, avgCost: 40 },
+  { id: 11, name: 'Regulagem de Válvulas', icon: '🔩', category: 'motor', kmInterval: 12000, dayInterval: 0, avgCost: 90 },
+  { id: 12, name: 'Limpeza de Bicos / Carburador', icon: '💨', category: 'motor', kmInterval: 10000, dayInterval: 365, avgCost: 100 },
+  { id: 13, name: 'Cabo do Acelerador', icon: '🪢', category: 'motor', kmInterval: 12000, dayInterval: 730, avgCost: 35 },
+  { id: 14, name: 'Líquido de Arrefecimento', icon: '🌡️', category: 'motor', kmInterval: 0, dayInterval: 730, avgCost: 60, active: false },
+  // Transmissão
+  { id: 3, name: 'Relação', icon: '⛓️', category: 'transmissao', kmInterval: 12000, dayInterval: 0, avgCost: 180 },
+  { id: 15, name: 'Lubrificação da Corrente', icon: '🫗', category: 'transmissao', kmInterval: 500, dayInterval: 15, avgCost: 0 },
+  { id: 16, name: 'Ajuste da Corrente', icon: '🔧', category: 'transmissao', kmInterval: 1000, dayInterval: 30, avgCost: 0 },
+  { id: 17, name: 'Embreagem (discos)', icon: '⚙️', category: 'transmissao', kmInterval: 20000, dayInterval: 0, avgCost: 150 },
+  { id: 18, name: 'Cabo de Embreagem', icon: '🪢', category: 'transmissao', kmInterval: 10000, dayInterval: 730, avgCost: 30 },
+  { id: 19, name: 'Correia CVT (scooter)', icon: '🔁', category: 'transmissao', kmInterval: 20000, dayInterval: 0, avgCost: 200, active: false },
+  { id: 20, name: 'Roletes do Variador (scooter)', icon: '⚪', category: 'transmissao', kmInterval: 15000, dayInterval: 0, avgCost: 60, active: false },
+  // Freios
+  { id: 4, name: 'Freios', icon: '🛑', category: 'freios', kmInterval: 8000, dayInterval: 365, avgCost: 80 },
+  { id: 21, name: 'Fluido de Freio', icon: '💧', category: 'freios', kmInterval: 0, dayInterval: 730, avgCost: 40 },
+  { id: 22, name: 'Lona / Sapata Traseira', icon: '🥁', category: 'freios', kmInterval: 12000, dayInterval: 0, avgCost: 45 },
+  { id: 23, name: 'Disco de Freio', icon: '💿', category: 'freios', kmInterval: 30000, dayInterval: 0, avgCost: 180 },
+  // Rodagem
+  { id: 2, name: 'Pneus', icon: '🛞', category: 'rodagem', kmInterval: 15000, dayInterval: 1095, avgCost: 350 },
+  { id: 24, name: 'Calibragem dos Pneus', icon: '🎈', category: 'rodagem', kmInterval: 0, dayInterval: 15, avgCost: 0 },
+  { id: 25, name: 'Rolamentos das Rodas', icon: '🧿', category: 'rodagem', kmInterval: 20000, dayInterval: 0, avgCost: 80 },
+  { id: 26, name: 'Rolamentos da Caixa de Direção', icon: '🧭', category: 'rodagem', kmInterval: 20000, dayInterval: 0, avgCost: 100 },
+  // Suspensão
+  { id: 27, name: 'Óleo da Suspensão Dianteira', icon: '🛢️', category: 'suspensao', kmInterval: 10000, dayInterval: 730, avgCost: 90 },
+  { id: 28, name: 'Retentores da Bengala', icon: '⭕', category: 'suspensao', kmInterval: 20000, dayInterval: 0, avgCost: 80 },
+  { id: 29, name: 'Amortecedor Traseiro', icon: '🌀', category: 'suspensao', kmInterval: 30000, dayInterval: 0, avgCost: 250 },
+  // Elétrica
+  { id: 5, name: 'Bateria', icon: '🔋', category: 'eletrica', kmInterval: 0, dayInterval: 730, avgCost: 220 },
+  { id: 8, name: 'Vela de Ignição', icon: '⚡', category: 'eletrica', kmInterval: 10000, dayInterval: 0, avgCost: 30 },
+  { id: 30, name: 'Lâmpadas e Setas', icon: '💡', category: 'eletrica', kmInterval: 0, dayInterval: 365, avgCost: 20 },
+  // Geral
+  { id: 6, name: 'Revisão Geral', icon: '🧰', category: 'geral', kmInterval: 6000, dayInterval: 365, avgCost: 250 },
+  { id: 31, name: 'Lubrificação de Cabos e Articulações', icon: '🧪', category: 'geral', kmInterval: 3000, dayInterval: 90, avgCost: 0 },
+  { id: 32, name: 'Reaperto Geral de Parafusos', icon: '🪛', category: 'geral', kmInterval: 3000, dayInterval: 180, avgCost: 0 },
+  // Limpeza
+  { id: 33, name: 'Lavagem', icon: '🧽', category: 'limpeza', kmInterval: 0, dayInterval: 15, avgCost: 25 },
+  { id: 34, name: 'Polimento / Cera', icon: '✨', category: 'limpeza', kmInterval: 0, dayInterval: 90, avgCost: 60 }
 ];
+const MAINT_CATS = {
+  motor: { name: 'Motor', icon: '🔴', color: '#ef4444' },
+  transmissao: { name: 'Transmissão', icon: '🟠', color: '#f97316' },
+  freios: { name: 'Freios', icon: '🟣', color: '#a855f7' },
+  rodagem: { name: 'Rodagem', icon: '🟡', color: '#f59e0b' },
+  suspensao: { name: 'Suspensão', icon: '🟤', color: '#92400e' },
+  eletrica: { name: 'Elétrica', icon: '🔵', color: '#3b82f6' },
+  geral: { name: 'Geral', icon: '🟢', color: '#10b981' },
+  limpeza: { name: 'Limpeza', icon: '⚪', color: '#06b6d4' }
+};
+const ITEM_ICONS = ['🔧', '🛢️', '🧴', '🌬️', '⛽', '🔩', '💨', '🪢', '🌡️', '⛓️', '🫗', '⚙️', '🔁', '⚪', '🛑', '💧', '🥁', '💿', '🛞', '🎈', '🧿', '🧭', '⭕', '🌀', '🔋', '⚡', '💡', '🧰', '🧪', '🪛', '🧽', '✨'];
+const isActive = item => item.active !== false;
 
 const CHECKLIST_ITEMS = [
   '🛞 Pneus calibrados e sem cortes', '🛑 Freios dianteiro e traseiro', '💡 Farol, lanterna e setas',
@@ -76,7 +126,7 @@ const ACHIEVEMENTS = [
   { id: 'first_fuel', name: 'Tanque Cheio', desc: '1º abastecimento', icon: '⛽', check: s => s.fuel.length >= 1 },
   { id: 'ten_fuel', name: 'Frequentador', desc: '10 abastecimentos', icon: '🏪', check: s => s.fuel.length >= 10 },
   { id: 'first_maint', name: 'Moto Cuidada', desc: '1ª manutenção', icon: '🔧', check: s => s.maintenance.length >= 1 },
-  { id: 'all_ok', name: 'Tudo em Dia', desc: 'Todos os itens em dia', icon: '💯', check: s => s.maintenanceItems.length > 0 && s.maintenanceItems.every(i => maintStatus(i).status === 'ok') },
+  { id: 'all_ok', name: 'Tudo em Dia', desc: '3+ itens registrados, todos em dia', icon: '💯', check: s => { const st = s.maintenanceItems.filter(isActive).map(maintStatus).filter(x => x.last); return st.length >= 3 && st.every(x => x.status === 'ok'); } },
   { id: 'budget', name: 'Na Linha', desc: 'Fechar um mês dentro do orçamento', icon: '💰', check: () => monthWithinBudget() },
   { id: 'km_1000', name: 'Estradeiro', desc: '1.000 km registrados', icon: '🛣️', check: () => trackedKm() >= 1000 },
   { id: 'km_10000', name: 'Rei da Estrada', desc: '10.000 km registrados', icon: '👑', check: () => trackedKm() >= 10000 },
@@ -141,7 +191,13 @@ function escapeHtml(text) {
   if (text === null || text === undefined) return '';
   return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
-function uid() { return Date.now() * 1000 + Math.floor(Math.random() * 1000); }
+let lastUid = 0;
+function uid() { // único mesmo quando chamado várias vezes no mesmo milissegundo
+  let id = Date.now() * 1000 + Math.floor(Math.random() * 1000);
+  if (id <= lastUid) id = lastUid + 1;
+  lastUid = id;
+  return id;
+}
 function num(id) { return parseFloat(($(id) || {}).value) || 0; }
 function sum(arr, f) { return arr.reduce((s, x) => s + (Number(f ? f(x) : x) || 0), 0); }
 function sortByDateDesc(arr) {
@@ -230,18 +286,22 @@ function normalizeState() {
   if (!APP.settings.consumption) APP.settings.consumption = DEFAULT_SETTINGS.consumption;
   if (!['month', '3months', 'year', 'all'].includes(APP.dashPeriod)) APP.dashPeriod = 'month';
 
+  const from = APP.schema || 0;
   // Migração da v6 (app de corridas) para a v7 (manutenção e gastos)
-  if ((APP.schema || 0) < 7) {
+  if (from < 7) {
     APP.maintenanceItems = APP.maintenanceItems.filter(i => i && i.type !== 'daily' && i.category !== 'fixas');
     APP.maintenance = APP.maintenance.filter(m => m && m.type !== 'Alimentação');
-    if (APP.maintenanceItems.length) {
-      DEFAULT_ITEMS.forEach(d => {
-        if (!APP.maintenanceItems.some(i => i.name === d.name)) APP.maintenanceItems.push({ ...d, id: uid() + d.id });
-      });
-    }
-    APP.schema = SCHEMA;
   }
+  // v7.1: só acrescenta os novos itens padrão (não altera nem remove os do usuário)
+  if (from < 8 && APP.maintenanceItems.length) {
+    addMissingDefaultItems();
+    const rel = APP.maintenanceItems.find(i => i.name === 'Relação' && i.category === 'rodagem');
+    if (rel) rel.category = 'transmissao';
+  }
+  APP.schema = SCHEMA;
   if (!APP.maintenanceItems.length) APP.maintenanceItems = DEFAULT_ITEMS.map(i => ({ ...i }));
+  APP.maintenanceItems.forEach(i => { if (!MAINT_CATS[i.category]) i.category = 'geral'; });
+  linkFuelStations();
 
   APP.fuel.forEach(f => { f.value = +f.value || 0; f.liters = +f.liters || 0; f.km = +f.km || 0; if (f.full === undefined) f.full = true; });
   APP.maintenance.forEach(m => { m.value = +m.value || 0; m.km = +m.km || 0; });
@@ -252,6 +312,20 @@ function normalizeState() {
   APP.goals.forEach(g => { g.current = +g.current || 0; g.target = +g.target || 0; });
   APP.settings.currentKm = Math.max(APP.settings.currentKm || 0, ...odometerReadings().map(r => r.km));
   resetDailyCounters();
+}
+
+function addMissingDefaultItems() {
+  let added = 0;
+  DEFAULT_ITEMS.forEach(d => {
+    if (!APP.maintenanceItems.some(i => i.name.toLowerCase() === d.name.toLowerCase())) {
+      APP.maintenanceItems.push({ ...d, id: uid() + d.id });
+      added++;
+    }
+  });
+  // mantém a ordem por categoria
+  const order = Object.keys(MAINT_CATS);
+  APP.maintenanceItems.sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category));
+  return added;
 }
 
 function resetDailyCounters() {
@@ -390,6 +464,7 @@ function wearCostPerKm() {
    ===================================================== */
 document.addEventListener('DOMContentLoaded', () => {
   document.body.classList.toggle('is-android', IS_ANDROID);
+  fillItemForms();
   loadFromStorage();
   initDateInputs();
   updateCurrentDate();
@@ -443,6 +518,8 @@ function renderAll() {
   renderFuel();
   renderMaintenanceItems();
   renderMaintenanceHistory();
+  renderReminders();
+  renderStations();
   renderExpenses();
   renderDocs();
   renderGoals();
@@ -609,6 +686,8 @@ const PAGE_INFO = {
   dashboard: { title: 'Painel', sub: 'Visão geral' },
   fuel: { title: 'Combustível', sub: 'Abastecimentos' },
   maintenance: { title: 'Manutenção', sub: 'Revisões e trocas' },
+  reminders: { title: 'Lembretes', sub: 'Quanto falta' },
+  stations: { title: 'Postos', sub: 'Preço e rendimento' },
   expenses: { title: 'Despesas', sub: 'Outros gastos' },
   docs: { title: 'Documentos', sub: 'IPVA e multas' },
   calculator: { title: 'Calculadoras', sub: 'Viagem e combustível' },
@@ -628,6 +707,8 @@ const PAGE_RENDERERS = {
   dashboard: updateDashboard,
   fuel: renderFuel,
   maintenance: () => { renderMaintenanceItems(); renderMaintenanceHistory(); },
+  reminders: renderReminders,
+  stations: renderStations,
   expenses: renderExpenses,
   docs: renderDocs,
   calculator: () => { prefillCalculator(); calcTrip(); calcFlex(); },
@@ -934,7 +1015,7 @@ function renderNextMaint() {
   const c = $('nextMaint');
   if (!c) return;
   const order = { danger: 0, warning: 1, ok: 2, none: 3 };
-  const list = APP.maintenanceItems.map(i => ({ i, s: maintStatus(i) }))
+  const list = APP.maintenanceItems.filter(isActive).map(i => ({ i, s: maintStatus(i) }))
     .sort((a, b) => order[a.s.status] - order[b.s.status] || (a.s.dueDate || '9999').localeCompare(b.s.dueDate || '9999'))
     .slice(0, 3);
   c.innerHTML = list.map(({ i, s }) => maintItemRow(i, s, true)).join('');
@@ -991,6 +1072,8 @@ function afterDataChange() {
   renderFuel();
   renderMaintenanceItems();
   renderMaintenanceHistory();
+  renderReminders();
+  renderStations();
   renderExpenses();
   renderDocs();
   renderEpis();
@@ -1033,9 +1116,12 @@ function registerFuel(e) {
     liters, value, km,
     date: $('fuelDate').value || todayStr(),
     full: $('fuelFull').checked,
-    fuelType: $('fuelType').value,
-    station: $('fuelStation').value.trim()
+    fuelType: $('fuelType').value
   };
+  const st = resolveStation($('fuelStation').value, fuelGeo);
+  data.station = st ? st.name : '';
+  data.stationId = st ? st.id : null;
+  if (fuelGeo) { data.lat = +fuelGeo.lat.toFixed(6); data.lng = +fuelGeo.lng.toFixed(6); }
   const wasEditing = !!editingFuelId;
   if (editingFuelId) {
     const f = APP.fuel.find(x => x.id === editingFuelId);
@@ -1064,6 +1150,8 @@ function editFuel(id) {
   $('fuelType').value = f.fuelType || 'gasolina';
   $('fuelStation').value = f.station || '';
   $('fuelFull').checked = f.full !== false;
+  fuelGeo = null;
+  showFuelGeoInfo(f.lat != null ? '📍 Este abastecimento tem localização salva. Toque em 📍 para marcar de novo.' : '');
   $('fuelSubmit').textContent = '💾 Salvar alterações';
   $('fuelCancelEdit').classList.remove('hidden');
   updateFuelPreview();
@@ -1071,9 +1159,11 @@ function editFuel(id) {
 
 function cancelFuelEdit() {
   editingFuelId = null;
+  fuelGeo = null;
   const form = $('fuelForm');
   if (!form) return;
   form.reset();
+  showFuelGeoInfo('');
   $('fuelFull').checked = true;
   $('fuelSubmit').textContent = '⛽ Registrar Abastecimento';
   $('fuelCancelEdit').classList.add('hidden');
@@ -1087,6 +1177,8 @@ function cancelFuelEdit() {
 function renderFuel() {
   const c = $('fuelList');
   if (!c) return;
+  const dl = $('stationNames');
+  if (dl) dl.innerHTML = APP.stations.slice().sort((a, b) => a.name.localeCompare(b.name)).map(st => `<option value="${escapeHtml(st.name)}">`).join('');
   const cons = realConsumption();
   const month = APP.fuel.filter(f => monthKey(f.date) === monthKey(todayStr()));
   const last = sortByDateDesc(APP.fuel)[0];
@@ -1103,16 +1195,8 @@ function renderFuel() {
     return;
   }
   // km/L de cada abastecimento (tanque cheio → tanque cheio)
-  const byKm = APP.fuel.filter(f => f.km > 0).sort((a, b) => a.km - b.km);
   const perFill = {};
-  let lastFull = null, acc = 0;
-  byKm.forEach(f => {
-    if (lastFull) acc += f.liters;
-    if (f.full) {
-      if (lastFull && f.km > lastFull.km && acc > 0) perFill[f.id] = (f.km - lastFull.km) / acc;
-      lastFull = f; acc = 0;
-    }
-  });
+  fillSegments().forEach(sg => { perFill[sg.end.id] = sg.kml; });
   c.innerHTML = sortByDateDesc(APP.fuel).slice(0, 50).map(f => `
     <div class="list-item wrap">
       <div class="list-item-icon">⛽</div>
@@ -1128,6 +1212,333 @@ function renderFuel() {
         </div>
       </div>
     </div>`).join('');
+}
+
+/* Trechos tanque cheio → tanque cheio. O consumo do trecho é do combustível
+   colocado no início (start), por isso é atribuído ao posto do início. */
+function fillSegments() {
+  const byKm = APP.fuel.filter(f => f.km > 0).sort((a, b) => a.km - b.km || (a.date || '').localeCompare(b.date || ''));
+  const segs = [];
+  let lastFull = null, acc = 0;
+  byKm.forEach(f => {
+    if (lastFull) acc += f.liters;
+    if (f.full) {
+      if (lastFull && f.km > lastFull.km && acc > 0) segs.push({ start: lastFull, end: f, km: f.km - lastFull.km, liters: acc, kml: (f.km - lastFull.km) / acc });
+      lastFull = f; acc = 0;
+    }
+  });
+  return segs;
+}
+
+/* =====================================================
+   POSTOS + GPS
+   ===================================================== */
+let fuelGeo = null;        // local marcado no formulário de abastecimento
+let lastPosition = null;   // última posição obtida (para "mais perto")
+let stationType = 'all';
+let editingStationId = null;
+let stationDraft = { lat: null, lng: null, rating: 0 };
+
+function getPosition(cached) { // marcar posto: sempre posição nova; "mais perto": aceita 1 min
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) { reject({ code: 0 }); return; }
+    navigator.geolocation.getCurrentPosition(
+      p => { lastPosition = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy || 0 }; resolve(lastPosition); },
+      reject,
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: cached ? 60000 : 0 }
+    );
+  });
+}
+function geoErrorMsg(e) {
+  if (e && e.code === 1) return '📍 Permita o acesso à localização para marcar o posto';
+  if (e && e.code === 3) return '📍 GPS demorou demais. Tente de novo em local aberto';
+  if (e && e.code === 0) return '📍 Localização não disponível neste aparelho';
+  return '📍 Não foi possível obter a localização (o GPS está ligado?)';
+}
+function distanceM(a, b) {
+  const R = 6371000, rad = x => x * Math.PI / 180;
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function fmtDist(m) { return m < 1000 ? Math.round(m) + ' m' : fmtNum(m / 1000) + ' km'; }
+const hasCoords = st => st && st.lat != null && st.lng != null;
+function findStationByName(name) {
+  const n = (name || '').trim().toLowerCase();
+  return n ? APP.stations.find(st => st.name.toLowerCase() === n) : null;
+}
+function nearestStation(pos) {
+  let best = null;
+  APP.stations.filter(hasCoords).forEach(st => {
+    const d = distanceM(pos, st);
+    if (!best || d < best.d) best = { s: st, d };
+  });
+  return best;
+}
+function newStation(name, geo) {
+  const st = { id: uid(), name: name.trim(), lat: null, lng: null, rating: 0, notes: '', createdAt: todayStr() };
+  if (geo) { st.lat = +geo.lat.toFixed(6); st.lng = +geo.lng.toFixed(6); }
+  APP.stations.push(st);
+  return st;
+}
+/* Nome digitado → posto salvo (ou cria). Sem nome, usa o posto salvo a até 300 m do GPS. */
+function resolveStation(name, geo) {
+  name = (name || '').trim();
+  let st = name ? findStationByName(name) : null;
+  if (!st && !name && geo) { const n = nearestStation(geo); if (n && n.d <= 300) st = n.s; }
+  if (!st && name) st = newStation(name, geo);
+  if (st && geo && !hasCoords(st)) { st.lat = +geo.lat.toFixed(6); st.lng = +geo.lng.toFixed(6); }
+  return st;
+}
+/* Liga abastecimentos antigos (só com o nome do posto) ao cadastro de postos */
+function linkFuelStations() {
+  APP.stations = APP.stations.filter(st => st && st.name);
+  APP.fuel.forEach(f => {
+    const linked = f.stationId && APP.stations.find(st => st.id === f.stationId);
+    if (linked) { f.station = linked.name; return; }
+    delete f.stationId;
+    const name = (f.station || '').trim();
+    if (!name) return;
+    const st = findStationByName(name) || newStation(name, null);
+    f.stationId = st.id;
+    f.station = st.name;
+  });
+}
+
+function showFuelGeoInfo(text) {
+  const el = $('fuelGeoInfo');
+  if (!el) return;
+  el.textContent = text;
+  el.classList.toggle('hidden', !text);
+}
+
+async function captureFuelLocation() {
+  const btn = $('fuelGpsBtn');
+  btn.disabled = true; btn.textContent = '⏳';
+  try {
+    const pos = await getPosition();
+    fuelGeo = pos;
+    const n = nearestStation(pos);
+    if (n && n.d <= 300) {
+      $('fuelStation').value = n.s.name;
+      showFuelGeoInfo(`📍 Você está no posto ${n.s.name} (a ${fmtDist(n.d)}).`);
+    } else {
+      showFuelGeoInfo(`📍 Local marcado (precisão ±${Math.round(pos.acc)} m)${n ? ` • posto salvo mais perto: ${n.s.name}, a ${fmtDist(n.d)}` : ''}. ${$('fuelStation').value ? '' : 'Digite o nome do posto.'}`);
+      if (!$('fuelStation').value) $('fuelStation').focus();
+    }
+    vibrate(30);
+  } catch (e) {
+    showToast(geoErrorMsg(e), 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = '📍';
+  }
+}
+
+function setStationType(t) {
+  stationType = t;
+  renderStations();
+}
+
+function stationStats(type) {
+  const segs = fillSegments();
+  const typeOk = f => type === 'all' || (f.fuelType || 'gasolina') === type;
+  return APP.stations.map(st => {
+    const fills = APP.fuel.filter(f => f.stationId === st.id && typeOk(f));
+    const liters = sum(fills, f => f.liters), total = sum(fills, f => f.value);
+    const recent = sortByDateDesc(fills);
+    const prices = fills.filter(f => f.liters > 0).map(f => f.value / f.liters);
+    const sg = segs.filter(x => x.start.stationId === st.id && typeOk(x.start));
+    const kml = sg.length ? sum(sg, x => x.km) / sum(sg, x => x.liters) : 0;
+    const avgPrice = liters > 0 ? total / liters : 0;
+    return {
+      st, fills: fills.length, liters, total, avgPrice, kml, segs: sg.length,
+      minPrice: prices.length ? Math.min(...prices) : 0,
+      lastPrice: recent[0] && recent[0].liters ? recent[0].value / recent[0].liters : 0,
+      lastDate: recent[0] ? recent[0].date : '',
+      cpk: kml && avgPrice ? avgPrice / kml : 0,
+      dist: lastPosition && hasCoords(st) ? distanceM(lastPosition, st) : null
+    };
+  });
+}
+
+function starsHtml(n, onclickFn) {
+  return [1, 2, 3, 4, 5].map(i => `<button type="button" class="star ${i <= n ? 'on' : ''}" onclick="${onclickFn}(${i})" aria-label="${i} estrela(s)">★</button>`).join('');
+}
+
+function renderStations() {
+  const c = $('stationsList');
+  if (!c) return;
+  document.querySelectorAll('#stFuelTabs button').forEach(b => {
+    b.classList.toggle('btn-primary', b.dataset.t === stationType);
+    b.classList.toggle('btn-secondary', b.dataset.t !== stationType);
+  });
+  let stats = stationStats(stationType);
+  if (stationType !== 'all') stats = stats.filter(x => x.fills > 0);
+  const sort = $('stSort').value;
+  const asc0 = (a, b) => (a || Infinity) - (b || Infinity);
+  const sorters = {
+    price: (a, b) => asc0(a.avgPrice, b.avgPrice),
+    kml: (a, b) => b.kml - a.kml,
+    cpk: (a, b) => asc0(a.cpk, b.cpk),
+    visits: (a, b) => b.fills - a.fills,
+    rating: (a, b) => (b.st.rating || 0) - (a.st.rating || 0),
+    near: (a, b) => (a.dist === null ? Infinity : a.dist) - (b.dist === null ? Infinity : b.dist)
+  };
+  stats.sort((a, b) => sorters[sort](a, b) || b.fills - a.fills || a.st.name.localeCompare(b.st.name));
+  const near = $('stNearInfo');
+  near.classList.toggle('hidden', sort !== 'near');
+  if (sort === 'near') near.textContent = lastPosition ? `📍 Distâncias a partir da sua localização (±${Math.round(lastPosition.acc)} m). Postos sem 📍 ficam no fim.` : '📍 Obtendo sua localização...';
+
+  // destaques
+  const withFills = stats.filter(x => x.fills > 0);
+  const best = (arr, f, better) => arr.filter(f).reduce((m, x) => (!m || better(x, m) ? x : m), null);
+  const cheap = best(withFills, x => x.avgPrice > 0, (x, m) => x.avgPrice < m.avgPrice);
+  const top = best(withFills, x => x.kml > 0, (x, m) => x.kml > m.kml);
+  const cpk = best(withFills, x => x.cpk > 0, (x, m) => x.cpk < m.cpk);
+  const hl = $('stHighlights');
+  const types = new Set(APP.fuel.filter(f => f.stationId).map(f => f.fuelType || 'gasolina'));
+  if (cheap || top) {
+    hl.classList.remove('hidden');
+    hl.innerHTML = `<div class="card-header"><h3 class="card-title">🏅 Destaques${stationType !== 'all' ? ' • ' + FUEL_NAMES[stationType] : ''}</h3></div>
+      ${cheap ? `<div class="kv"><span>💰 Mais barato</span><b>${escapeHtml(cheap.st.name)} • ${fmt(cheap.avgPrice)}/L</b></div>` : ''}
+      ${top ? `<div class="kv"><span>🏆 Rende mais</span><b>${escapeHtml(top.st.name)} • ${fmtNum(top.kml)} km/L</b></div>` : ''}
+      ${cpk ? `<div class="kv"><span>⭐ Menor custo por km</span><b>${escapeHtml(cpk.st.name)} • ${fmt(cpk.cpk)}/km</b></div>` : ''}
+      ${stationType === 'all' && types.size > 1 ? '<p class="hint" style="margin:var(--sp-2) 0 0">Você usa mais de um tipo de combustível: filtre por tipo acima para comparar preços de forma justa.</p>' : ''}`;
+  } else hl.classList.add('hidden');
+
+  if (!stats.length) {
+    c.innerHTML = `<div class="card"><div class="empty-state"><div class="empty-state-icon">🏪</div><div class="empty-state-title">${APP.stations.length ? 'Nenhum abastecimento deste tipo' : 'Nenhum posto ainda'}</div><div class="empty-state-text">Ao abastecer, digite o nome do posto ou toque em 📍 para marcar pelo GPS.</div></div></div>`;
+    return;
+  }
+  c.innerHTML = stats.map(x => {
+    const st = x.st;
+    const badges = [];
+    if (cheap && cheap.st.id === st.id) badges.push('<span class="badge badge-success">💰 Mais barato</span>');
+    if (top && top.st.id === st.id) badges.push('<span class="badge badge-primary">🏆 Rende mais</span>');
+    if (cpk && cpk.st.id === st.id && withFills.length > 1) badges.push('<span class="badge badge-warning">⭐ Melhor custo/km</span>');
+    return `
+      <div class="card station-card">
+        <div class="st-head">
+          <div style="min-width:0">
+            <div class="st-name">🏪 ${escapeHtml(st.name)}</div>
+            ${badges.length ? `<div class="st-badges">${badges.join('')}</div>` : ''}
+          </div>
+          <button class="icon-btn" onclick="openStationModal(${st.id})" aria-label="Editar posto">✏️</button>
+        </div>
+        <div class="stars small">${starsHtml(st.rating || 0, 'setStationRating.bind(null,' + st.id + ')')}</div>
+        <div class="st-grid">
+          <div><span>Preço médio</span><b>${x.avgPrice ? fmt(x.avgPrice) : '—'}</b><small>${x.minPrice && x.minPrice < x.avgPrice - 0.005 ? 'menor: ' + fmt(x.minPrice) : 'por litro'}</small></div>
+          <div><span>Último preço</span><b>${x.lastPrice ? fmt(x.lastPrice) : '—'}</b><small>${x.lastDate ? fmtDate(x.lastDate) : ''}</small></div>
+          <div><span>Rendimento</span><b>${x.kml ? fmtNum(x.kml) + ' km/L' : '—'}</b><small>${x.segs ? x.segs + ' medição(ões)' : 'precisa 2 tanques cheios'}</small></div>
+          <div><span>Custo por km</span><b>${x.cpk ? fmt(x.cpk) : '—'}</b><small>só combustível</small></div>
+        </div>
+        <div class="st-foot">
+          <span>${x.fills} abastecimento(s)${x.fills ? ' • ' + fmtNum(x.liters) + ' L • ' + fmt(x.total) : ''}${x.dist !== null ? ' • 📍 a ' + fmtDist(x.dist) : ''}</span>
+          ${hasCoords(st) ? `<button class="btn btn-sm btn-outline" onclick="openStationMap(${st.id})">🗺️ Mapa</button>` : `<button class="btn btn-sm btn-secondary" onclick="setStationHere(${st.id})">📍 Marcar aqui</button>`}
+        </div>
+        ${st.notes ? `<div class="hint" style="margin:var(--sp-2) 0 0">📝 ${escapeHtml(st.notes)}</div>` : ''}
+      </div>`;
+  }).join('');
+  if (sort === 'near' && !lastPosition && !renderStations.locating) {
+    renderStations.locating = true;
+    getPosition(true).then(renderStations).catch(e => showToast(geoErrorMsg(e), 'error')).finally(() => { renderStations.locating = false; });
+  }
+}
+
+function setStationRating(id, n) {
+  const st = APP.stations.find(x => x.id === id);
+  if (!st) return;
+  st.rating = st.rating === n ? 0 : n;
+  persist();
+  renderStations();
+  vibrate(20);
+}
+
+async function setStationHere(id) {
+  const st = APP.stations.find(x => x.id === id);
+  if (!st) return;
+  try {
+    const pos = await getPosition();
+    st.lat = +pos.lat.toFixed(6); st.lng = +pos.lng.toFixed(6);
+    persist();
+    renderStations();
+    showToast('📍 Localização do posto salva', 'success');
+  } catch (e) { showToast(geoErrorMsg(e), 'error'); }
+}
+
+function openExternal(url) {
+  if (IS_ANDROID && window.AndroidBridge.openUrl) { window.AndroidBridge.openUrl(url); return; }
+  window.open(url, '_blank', 'noopener');
+}
+
+function openStationMap(id) {
+  const st = APP.stations.find(x => x.id === id);
+  if (hasCoords(st)) openExternal(`https://www.google.com/maps/search/?api=1&query=${st.lat},${st.lng}`);
+}
+
+function renderStationDraft() {
+  $('stCoords').value = stationDraft.lat != null ? `${fmtNum(stationDraft.lat, 5)}, ${fmtNum(stationDraft.lng, 5)}` : '';
+  $('stStars').innerHTML = starsHtml(stationDraft.rating, 'setDraftRating');
+}
+function setDraftRating(n) {
+  stationDraft.rating = stationDraft.rating === n ? 0 : n;
+  renderStationDraft();
+}
+
+function openStationModal(id) {
+  const st = id ? APP.stations.find(x => x.id === id) : null;
+  editingStationId = st ? st.id : null;
+  $('stModalTitle').textContent = st ? '✏️ Editar Posto' : '🏪 Novo Posto';
+  $('stName').value = st ? st.name : '';
+  $('stNotes').value = st ? st.notes || '' : '';
+  stationDraft = { lat: st ? st.lat : null, lng: st ? st.lng : null, rating: st ? st.rating || 0 : 0 };
+  $('stDelete').classList.toggle('hidden', !st);
+  renderStationDraft();
+  openModal('modalStation');
+}
+
+async function captureStationLocation() {
+  const btn = $('stGpsBtn');
+  btn.disabled = true; btn.textContent = '⏳';
+  try {
+    const pos = await getPosition();
+    stationDraft.lat = +pos.lat.toFixed(6); stationDraft.lng = +pos.lng.toFixed(6);
+    renderStationDraft();
+  } catch (e) { showToast(geoErrorMsg(e), 'error'); }
+  finally { btn.disabled = false; btn.textContent = '📍'; }
+}
+function clearStationLocation() {
+  stationDraft.lat = null; stationDraft.lng = null;
+  renderStationDraft();
+}
+
+function saveStation(e) {
+  e.preventDefault();
+  const name = $('stName').value.trim();
+  const dup = findStationByName(name);
+  if (dup && dup.id !== editingStationId) { showToast('Já existe um posto com esse nome', 'warning'); return; }
+  let st = editingStationId ? APP.stations.find(x => x.id === editingStationId) : null;
+  if (!st) st = newStation(name, null);
+  st.name = name;
+  st.notes = $('stNotes').value.trim();
+  st.lat = stationDraft.lat; st.lng = stationDraft.lng;
+  st.rating = stationDraft.rating;
+  APP.fuel.forEach(f => { if (f.stationId === st.id) f.station = name; });
+  persist();
+  closeModal('modalStation');
+  afterDataChange();
+  showToast('🏪 Posto salvo!', 'success');
+}
+
+function deleteStation() {
+  const st = APP.stations.find(x => x.id === editingStationId);
+  if (!st || !confirm(`Excluir o posto "${st.name}"? Os abastecimentos continuam salvos, só ficam sem posto.`)) return;
+  APP.stations = APP.stations.filter(x => x.id !== st.id);
+  APP.fuel.forEach(f => { if (f.stationId === st.id) { delete f.stationId; f.station = ''; } });
+  persist();
+  closeModal('modalStation');
+  afterDataChange();
+  showToast('🗑️ Posto excluído', 'warning');
 }
 
 /* =====================================================
@@ -1194,7 +1605,8 @@ function lastServiceOf(item) {
 /* Status de um item: prazo por km e/ou por tempo, com previsão de data pela média de km/dia */
 function maintStatus(item) {
   const last = lastServiceOf(item);
-  if (!last) return { status: 'none', text: 'Sem registro', detail: 'Toque em ✅ e registre a última troca', last: null, dueDate: null };
+  if (!isActive(item)) return { status: 'off', text: 'Desativado', detail: 'Não acompanhado', last, dueDate: null, pct: 0, kmLeft: Infinity, daysLeft: Infinity };
+  if (!last) return { status: 'none', text: 'Sem registro', detail: 'Toque em ✅ e registre a última troca', last: null, dueDate: null, pct: 0, kmLeft: Infinity, daysLeft: Infinity };
   const today = todayStr();
   const curKm = APP.settings.currentKm || 0;
   const kmSince = Math.max(0, curKm - (last.km || 0));
@@ -1211,23 +1623,28 @@ function maintStatus(item) {
   if (daysLeft !== Infinity) parts.push(daysLeft >= 0 ? `${daysLeft} dias` : `${-daysLeft} dias atrasado`);
   if (dueDate && kmLeft > 0 && daysLeft > 0) parts.push('previsão ' + fmtDate(dueDate));
   const detail = parts.join(' • ');
-  if (kmLeft <= 0 || daysLeft <= 0) return { status: 'danger', text: 'Vencido', detail, last, dueDate };
-  const near = (item.kmInterval > 0 && kmSince >= item.kmInterval * 0.85) || (item.dayInterval > 0 && daysSince >= item.dayInterval * 0.85) || (dueDate && daysBetween(today, dueDate) <= 15);
-  if (near) return { status: 'warning', text: 'Atenção', detail, last, dueDate };
-  return { status: 'ok', text: 'Em dia', detail, last, dueDate };
+  const pct = Math.max(item.kmInterval > 0 ? kmSince / item.kmInterval : 0, item.dayInterval > 0 ? daysSince / item.dayInterval : 0) * 100;
+  const base = { detail, last, dueDate, pct, kmLeft, daysLeft, kmSince, daysSince };
+  if (kmLeft <= 0 || daysLeft <= 0) return { status: 'danger', text: 'Vencido', ...base };
+  // "atenção": 85% do intervalo, ou previsão em até 15 dias (itens de intervalo curto: só o percentual)
+  const shortItem = item.dayInterval > 0 && item.dayInterval <= 30;
+  const near = pct >= 85 || (!shortItem && dueDate && daysBetween(today, dueDate) <= 15);
+  if (near) return { status: 'warning', text: 'Atenção', ...base };
+  return { status: 'ok', text: 'Em dia', ...base };
 }
 
+const BADGE = { ok: 'success', none: 'primary', off: 'secondary', warning: 'warning', danger: 'danger' };
 function maintItemRow(item, st, compact) {
   const intervals = [item.kmInterval ? 'a cada ' + fmtKm(item.kmInterval) + ' km' : '', item.dayInterval ? (item.dayInterval % 365 === 0 ? (item.dayInterval / 365) + ' ano(s)' : item.dayInterval + ' dias') : ''].filter(Boolean).join(' ou ');
   return `
-    <div class="list-item wrap"${compact ? ` onclick="navigateTo('maintenance')" style="cursor:pointer"` : ''}>
+    <div class="list-item wrap"${compact ? ` onclick="navigateTo('reminders')" style="cursor:pointer"` : ''}>
       <div class="list-item-icon">${escapeHtml(item.icon)}</div>
       <div class="list-item-content">
         <div class="list-item-title">${escapeHtml(item.name)}</div>
         <div class="list-item-subtitle">${st.detail || intervals}${!compact && st.last ? ' • última: ' + fmtDate(st.last.date) : ''}</div>
       </div>
       <div class="row-side">
-        <span class="badge badge-${({ ok: 'success', none: 'primary' })[st.status] || st.status}">${st.text}</span>
+        <span class="badge badge-${BADGE[st.status]}">${st.text}</span>
         ${compact ? '' : `<div class="row-actions">
           <button class="icon-btn" onclick="openEditItem(${item.id})" aria-label="Editar">✏️</button>
           <button class="icon-btn" onclick="openMarkDone(${item.id})" aria-label="Marcar como feito">✅</button>
@@ -1240,11 +1657,20 @@ function renderMaintenanceItems() {
   const c = $('maintList');
   if (!c) return;
   let ok = 0, warn = 0, danger = 0;
-  c.innerHTML = APP.maintenanceItems.map(item => {
-    const st = maintStatus(item);
-    if (st.status === 'ok') ok++; else if (st.status === 'warning') warn++; else if (st.status === 'danger') danger++;
-    return maintItemRow(item, st, false);
-  }).join('');
+  const rows = APP.maintenanceItems.map(item => ({ item, st: maintStatus(item) }));
+  rows.forEach(({ st }) => { if (st.status === 'ok') ok++; else if (st.status === 'warning') warn++; else if (st.status === 'danger') danger++; });
+  let html = '';
+  Object.keys(MAINT_CATS).forEach(cat => {
+    const list = rows.filter(r => r.item.category === cat && isActive(r.item));
+    if (!list.length) return;
+    html += `<div class="maint-group">${MAINT_CATS[cat].icon} ${MAINT_CATS[cat].name} <span>${list.length}</span></div>`;
+    html += list.map(r => maintItemRow(r.item, r.st, false)).join('');
+  });
+  const off = rows.filter(r => !isActive(r.item));
+  if (off.length) {
+    html += `<details class="maint-off"><summary>⏸️ Não acompanhados (${off.length}) • toque no ✏️ para ativar</summary><div class="list">${off.map(r => maintItemRow(r.item, r.st, false)).join('')}</div></details>`;
+  }
+  c.innerHTML = html;
   $('maintOk').textContent = ok;
   $('maintWarn').textContent = warn;
   $('maintDanger').textContent = danger;
@@ -1340,11 +1766,11 @@ function createNewItem(e) {
   afterDataChange();
   closeModal('modalNewItem');
   e.target.reset();
+  fillItemForms();
   showToast('➕ Item criado!', 'success');
   vibrate([50, 50, 50]);
 }
 
-const ITEM_ICONS = ['🔧', '🛢️', '🛞', '🔋', '🛑', '⛓️', '💡', '🌬️', '⚡', '🧰'];
 let currentEditId = null;
 function openEditItem(id) {
   const item = APP.maintenanceItems.find(i => i.id === id);
@@ -1355,12 +1781,20 @@ function openEditItem(id) {
   $('eiKm').value = item.kmInterval;
   $('eiDays').value = item.dayInterval;
   $('eiCost').value = item.avgCost;
+  $('eiActive').checked = isActive(item);
   const icons = ITEM_ICONS.slice();
   if (!icons.includes(item.icon)) icons.push(item.icon);
   $('eiIcons').innerHTML = icons.map(i =>
     `<button type="button" class="${i === item.icon ? 'active' : ''}" onclick="selectIcon(this)">${escapeHtml(i)}</button>`
   ).join('');
   openModal('modalEditItem');
+}
+
+function fillItemForms() {
+  const opts = Object.keys(MAINT_CATS).map(k => `<option value="${k}">${MAINT_CATS[k].icon} ${MAINT_CATS[k].name}</option>`).join('');
+  document.querySelectorAll('.maint-cat-select').forEach(sel => { const v = sel.value; sel.innerHTML = opts; sel.value = v || 'motor'; });
+  const ni = $('niIcons');
+  if (ni) ni.innerHTML = ITEM_ICONS.map((i, n) => `<button type="button" class="${n === 0 ? 'active' : ''}" onclick="selectIcon(this)">${i}</button>`).join('');
 }
 
 function selectIcon(btn) {
@@ -1379,6 +1813,7 @@ function saveEditedItem(e) {
   item.kmInterval = num('eiKm');
   item.dayInterval = num('eiDays');
   item.avgCost = num('eiCost');
+  item.active = $('eiActive').checked;
   // mantém o histórico ligado ao item renomeado
   if (oldName !== item.name) APP.maintenance.forEach(m => { if (m.type === oldName) m.type = item.name; });
   persist();
@@ -1399,12 +1834,12 @@ function deleteMaintItem() {
 }
 
 function restoreDefaultItem() {
-  if (confirm('Restaurar a lista de itens padrão? Itens personalizados serão removidos (o histórico é mantido).')) {
-    APP.maintenanceItems = DEFAULT_ITEMS.map(i => ({ ...i }));
+  if (confirm('Recolocar os itens padrão que foram removidos? Seus itens e ajustes atuais são mantidos.')) {
+    const n = addMissingDefaultItems();
     persist();
     afterDataChange();
     closeModal('modalEditItem');
-    showToast('🔄 Padrão restaurado', 'warning');
+    showToast(n ? `🔄 ${n} item(ns) padrão recolocado(s)` : 'Todos os itens padrão já estão na lista', 'success');
   }
 }
 
@@ -1451,6 +1886,103 @@ function confirmMarkDone(e) {
 }
 
 /* =====================================================
+   LEMBRETES: quanto falta para cada troca
+   ===================================================== */
+let remFilter = 'all';
+function setRemFilter(f) {
+  remFilter = f;
+  renderReminders();
+}
+
+function remainingText(item, st) {
+  if (st.status === 'none') return 'Registre a última troca para calcular';
+  const parts = [];
+  if (st.kmLeft !== Infinity) parts.push(st.kmLeft >= 0 ? `<b>${fmtKm(st.kmLeft)} km</b>` : `<b class="txt-danger">${fmtKm(-st.kmLeft)} km atrasado</b>`);
+  if (st.daysLeft !== Infinity) parts.push(st.daysLeft >= 0 ? `<b>${st.daysLeft} ${st.daysLeft === 1 ? 'dia' : 'dias'}</b>` : `<b class="txt-danger">${-st.daysLeft} dias atrasado</b>`);
+  const late = st.kmLeft < 0 || st.daysLeft < 0;
+  return (late ? '' : 'Faltam ') + parts.join(' ou ');
+}
+
+function reminderCard(item, st) {
+  const pct = Math.min(100, Math.max(0, st.pct || 0));
+  const color = { danger: 'var(--c-danger)', warning: 'var(--c-warning)', ok: 'var(--c-success)', none: 'var(--border)' }[st.status];
+  const every = [item.kmInterval ? fmtKm(item.kmInterval) + ' km' : '', item.dayInterval ? (item.dayInterval % 365 === 0 ? (item.dayInterval / 365) + (item.dayInterval === 365 ? ' ano' : ' anos') : item.dayInterval + ' dias') : ''].filter(Boolean).join(' ou ');
+  const info = [];
+  if (st.last) info.push(`Última: ${fmtDate(st.last.date)}${st.last.km ? ' com ' + fmtKm(st.last.km) + ' km' : ''}`);
+  if (st.dueDate && st.status !== 'danger') info.push(`Previsão: ${fmtDate(st.dueDate)}`);
+  if (every) info.push('A cada ' + every);
+  return `
+    <div class="rem-card rem-${st.status}">
+      <div class="rem-top">
+        <div class="list-item-icon">${escapeHtml(item.icon)}</div>
+        <div class="list-item-content">
+          <div class="list-item-title" style="white-space:normal">${escapeHtml(item.name)}</div>
+          <div class="rem-left">${remainingText(item, st)}</div>
+        </div>
+        <div class="row-side">
+          <span class="badge badge-${BADGE[st.status]}">${st.text}</span>
+          <div class="row-actions">
+            <button class="icon-btn" onclick="openEditItem(${item.id})" aria-label="Editar">✏️</button>
+            <button class="icon-btn" onclick="openMarkDone(${item.id})" aria-label="Marcar como feito">✅</button>
+          </div>
+        </div>
+      </div>
+      <div class="rem-bar"><div style="width:${pct}%;background:${color}"></div></div>
+      <div class="rem-info">${info.map(escapeHtml).join(' • ')}${st.status !== 'none' ? `<span>${Math.round(st.pct)}% usado</span>` : ''}</div>
+    </div>`;
+}
+
+function renderReminders() {
+  const c = $('remindersList');
+  if (!c) return;
+  const order = { danger: 0, warning: 1, ok: 2, none: 3 };
+  const rows = APP.maintenanceItems.filter(isActive).map(item => ({ item, st: maintStatus(item) }));
+  const count = k => rows.filter(r => r.st.status === k).length;
+  $('remDanger').textContent = count('danger');
+  $('remWarn').textContent = count('warning');
+  $('remOk').textContent = count('ok');
+  $('remNone').textContent = count('none');
+  updateRemBadge(count('danger') + count('warning'));
+  document.querySelectorAll('#remTabs .tab').forEach(t => t.classList.toggle('active', t.dataset.f === remFilter));
+  const kpd = kmPerDay();
+  $('remSub').textContent = `Odômetro ${fmtKm(APP.settings.currentKm)} km${kpd ? ' • média ' + fmtNum(kpd) + ' km/dia' : ' • atualize o km para prever as datas'}`;
+  const list = rows.filter(r => remFilter === 'all' || r.st.status === remFilter)
+    .sort((a, b) => order[a.st.status] - order[b.st.status] || (b.st.pct || 0) - (a.st.pct || 0) || a.item.name.localeCompare(b.item.name));
+  c.innerHTML = list.length ? list.map(r => reminderCard(r.item, r.st)).join('')
+    : '<div class="card"><div class="empty-state"><div class="empty-state-icon">🎉</div><div class="empty-state-title">Nada aqui</div></div></div>';
+
+  const today = todayStr();
+  const docs = [...APP.documents.map(d => ({ d, k: 'doc' })), ...APP.fines.map(d => ({ d, k: 'fine' }))]
+    .filter(x => !x.d.paid && x.d.dueDate).sort((a, b) => a.d.dueDate.localeCompare(b.d.dueDate));
+  $('remDocs').innerHTML = docs.length ? docs.map(({ d, k }) => {
+    const left = daysBetween(today, d.dueDate);
+    const cls = left < 0 ? 'danger' : left <= 15 ? 'warning' : 'success';
+    return `<div class="list-item wrap"><div class="list-item-icon">${k === 'fine' ? '🚨' : (DOC_ICONS[d.type] || '📄')}</div>
+      <div class="list-item-content"><div class="list-item-title">${escapeHtml(d.desc)}</div><div class="list-item-subtitle">${fmt(d.value)} • vence ${fmtDate(d.dueDate)}</div></div>
+      <span class="badge badge-${cls}">${left < 0 ? -left + 'd atrasado' : left === 0 ? 'Hoje' : 'Faltam ' + left + 'd'}</span></div>`;
+  }).join('') : '<div class="list-item-subtitle">Nenhum documento ou multa pendente.</div>';
+
+  $('remEpis').innerHTML = APP.epis.length ? APP.epis.slice().sort((a, b) => epiMonthsLeft(a) - epiMonthsLeft(b)).map(ep => {
+    const left = epiMonthsLeft(ep);
+    const cls = left > 3 ? 'success' : left > 0 ? 'warning' : 'danger';
+    return `<div class="list-item wrap"><div class="list-item-icon">${EPI_ICONS[ep.type] || '🦺'}</div>
+      <div class="list-item-content"><div class="list-item-title">${EPI_NAMES[ep.type] || escapeHtml(ep.type)}</div><div class="list-item-subtitle">Validade até ${fmtDate(epiExpiry(ep))}</div></div>
+      <span class="badge badge-${cls}">${left > 0 ? 'Faltam ' + Math.ceil(left) + ' meses' : 'Vencido'}</span></div>`;
+  }).join('') : '<div class="list-item-subtitle">Nenhum equipamento cadastrado.</div>';
+
+  $('remNotifHint').textContent = IS_ANDROID
+    ? (APP.settings.reminders ? '🔔 Você recebe notificação às 9h: 7 dias antes e no dia previsto.' : '🔕 Notificações desligadas em Configurações.')
+    : '🔔 No app Android estes lembretes também chegam como notificação.';
+}
+
+function updateRemBadge(n) {
+  const b = $('remBadge');
+  if (!b) return;
+  b.textContent = n > 9 ? '9+' : n;
+  b.classList.toggle('hidden', !n);
+}
+
+/* =====================================================
    GRÁFICOS (canvas puro, sem bibliotecas)
    ===================================================== */
 function prepCanvas(canvas) {
@@ -1480,21 +2012,20 @@ function getCSS(varName) {
   return getComputedStyle(document.documentElement).getPropertyValue(varName).trim() || '#475569';
 }
 
-const MAINT_CATS = { motor: 'Motor', rodagem: 'Rodagem', freios: 'Freios', eletrica: 'Elétrica', geral: 'Geral' };
 function renderMaintChart() {
   const canvas = $('maintChart');
   if (!canvas || !canvas.offsetParent) return;
   const ctx = prepCanvas(canvas);
-  const cats = { motor: 0, rodagem: 0, freios: 0, eletrica: 0, geral: 0 };
+  const cats = {};
+  Object.keys(MAINT_CATS).forEach(k => { cats[k] = 0; });
   APP.maintenance.forEach(m => {
     const item = APP.maintenanceItems.find(i => i.name === m.type);
     const cat = item && cats[item.category] !== undefined ? item.category : 'geral';
     cats[cat] += m.value;
   });
-  const vals = Object.values(cats);
-  const colors = ['#ef4444', '#f59e0b', '#a855f7', '#3b82f6', '#10b981'];
-  if (sum(vals) === 0) { drawEmpty(ctx, canvas, 'Sem dados de manutenção'); return; }
-  drawDoughnut(ctx, canvas, Object.values(MAINT_CATS), vals, colors);
+  const keys = Object.keys(cats).filter(k => cats[k] > 0);
+  if (!keys.length) { drawEmpty(ctx, canvas, 'Sem dados de manutenção'); return; }
+  drawDoughnut(ctx, canvas, keys.map(k => MAINT_CATS[k].name), keys.map(k => cats[k]), keys.map(k => MAINT_CATS[k].color));
 }
 
 function drawDoughnut(ctx, canvas, labels, data, colors) {
@@ -2215,7 +2746,7 @@ function computeReminders() {
   APP.maintenanceItems.forEach(item => {
     const st = maintStatus(item);
     if (!st.last || !st.dueDate || st.status === 'danger') return;
-    add(addDays(st.dueDate, -7), `🔧 ${item.name} em breve`, `Previsão para ${fmtDate(st.dueDate)} • ${st.detail.replace(/ • previsão .*$/, '')}`);
+    if (!(item.dayInterval > 0 && item.dayInterval <= 30)) add(addDays(st.dueDate, -7), `🔧 ${item.name} em breve`, `Previsão para ${fmtDate(st.dueDate)} • ${st.detail.replace(/ • previsão .*$/, '')}`);
     add(st.dueDate, `🔧 Hora de fazer: ${item.name}`, 'Prazo previsto para hoje. Confira o km no app.');
   });
   APP.epis.forEach(ep => {
@@ -2223,7 +2754,7 @@ function computeReminders() {
     add(addDays(exp, -15), `🦺 ${EPI_NAMES[ep.type] || 'Equipamento'} vence em 15 dias`, 'Planeje a troca do equipamento.');
   });
   out.sort((a, b) => a.at - b.at);
-  return out.slice(0, 40);
+  return out.slice(0, 60);
 }
 
 function syncReminders() {
@@ -2430,7 +2961,7 @@ function importJSON(e) {
 
 function clearAllData() {
   if (confirm('⚠️ Apagar TODOS os registros?') && confirm('Certeza? Esta ação não pode ser desfeita! (Dica: faça um backup antes)')) {
-    ['fuel', 'maintenance', 'expenses', 'documents', 'fines', 'goals', 'epis', 'kmLog', 'checklist', 'checklistLog'].forEach(k => { APP[k] = []; });
+    ['fuel', 'maintenance', 'expenses', 'documents', 'fines', 'goals', 'epis', 'kmLog', 'stations', 'checklist', 'checklistLog'].forEach(k => { APP[k] = []; });
     APP.maintenanceItems = DEFAULT_ITEMS.map(i => ({ ...i }));
     APP.settings.currentKm = 0;
     persist();
@@ -2530,6 +3061,11 @@ function quickAction(kind) {
   if (kind === 'maint') openRegisterMaint();
   if (kind === 'expense') openNewExpense();
   if (kind === 'km') openUpdateKm();
+  if (kind === 'wash') {
+    let wash = APP.maintenanceItems.find(i => i.name === 'Lavagem');
+    if (!wash) { wash = { ...DEFAULT_ITEMS.find(i => i.name === 'Lavagem'), id: uid() }; APP.maintenanceItems.push(wash); persist(); }
+    openMarkDone(wash.id);
+  }
   if (kind === 'doc') { navigateTo('docs'); openModal('modalNewDoc'); }
   if (kind === 'fine') { navigateTo('docs'); openModal('modalNewFine'); }
 }

@@ -66,6 +66,10 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
   assert(c.some(x => x[0] === 'setTheme'), 'tema sincroniza barras do sistema');
   await p.evaluate(() => { window.__failSave = true; window.__r = saveFile('a.json', 'application/json', '{}'); });
   assert(await p.evaluate(() => window.__r === false && $('toastContainer').textContent.includes('disco cheio')), 'erro ao salvar é mostrado');
+  await p.evaluate(() => { APP.stations.push({ id: 9, name: 'Posto X', lat: -23.5, lng: -46.6, rating: 0 }); openStationMap(9); }); c = await calls();
+  assert(c.some(x => x[0] === 'openUrl' && x[1].includes('query=-23.5,-46.6')), 'mapa do posto abre pelo app nativo');
+  await p.evaluate(() => navigateTo('reminders')); await p.waitForTimeout(100);
+  assert((await p.textContent('#remNotifHint')).includes('notificação às 9h'), 'lembretes informam notificação no Android');
   // atalho do Android (motogestao://page/fuel) chama navigateTo via APP global
   assert(await p.evaluate(() => typeof window.APP === 'object' && (navigateTo('maintenance'), currentPage === 'maintenance')), 'APP exposto para o shell nativo');
   assert(errors.length === 0, 'sem erros JS ' + errors.join(' | '));

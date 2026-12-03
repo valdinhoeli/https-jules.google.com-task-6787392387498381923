@@ -324,3 +324,42 @@ button.badge{border:none;cursor:pointer}
 .list-item.wrap{align-items:center}
 .row-side{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0}
 .row-side .row-actions{gap:2px}
+/* v7.1: lembretes, postos, grupos de manutenção */
+.badge-secondary{background:var(--muted);color:var(--text-3)}
+.txt-danger{color:var(--c-danger)}
+.tab-icon{position:relative}
+.tab-badge{position:absolute;top:-4px;right:-10px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--c-danger);color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center;font-style:normal}
+.maint-group{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-3);margin:var(--sp-3) 0 var(--sp-1)}
+.maint-group:first-child{margin-top:0}
+.maint-group span{background:var(--muted);border-radius:10px;padding:1px 7px;font-size:11px}
+.maint-off{margin-top:var(--sp-3);border-top:1px solid var(--divider);padding-top:var(--sp-3)}
+.maint-off summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--text-3);padding:var(--sp-2) 0}
+.maint-off .list{margin-top:var(--sp-2);opacity:.75}
+.rem-card{background:var(--surface);border:1px solid var(--divider);border-left:4px solid var(--border);border-radius:var(--r-m);padding:var(--sp-3);margin-bottom:var(--sp-2)}
+.rem-card.rem-danger{border-left-color:var(--c-danger)}
+.rem-card.rem-warning{border-left-color:var(--c-warning)}
+.rem-card.rem-ok{border-left-color:var(--c-success)}
+.rem-top{display:flex;align-items:center;gap:var(--sp-3)}
+.rem-left{font-size:13px;color:var(--text-2);margin-top:2px}
+.rem-bar{height:8px;background:var(--muted);border-radius:4px;overflow:hidden;margin:var(--sp-3) 0 var(--sp-2)}
+.rem-bar div{height:100%;border-radius:4px;transition:width .4s}
+.rem-info{display:flex;justify-content:space-between;gap:var(--sp-2);font-size:11px;color:var(--text-3)}
+.rem-info span{white-space:nowrap;font-weight:700}
+.input-row{display:flex;gap:var(--sp-2)}
+.input-row .form-control{flex:1;min-width:0}
+.gps-btn{flex-shrink:0;width:48px;padding:0;font-size:18px}
+.stars{display:flex;gap:2px}
+.star{background:none;border:none;font-size:26px;line-height:1;color:var(--border);cursor:pointer;padding:0 2px}
+.star.on{color:#f59e0b}
+.stars.small .star{font-size:20px}
+.station-card .st-head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--sp-2)}
+.st-name{font-weight:800;font-size:16px;word-break:break-word}
+.st-badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.station-card .stars{margin:var(--sp-1) 0 var(--sp-2)}
+.st-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-2)}
+.st-grid>div{background:var(--muted);border-radius:var(--r-m);padding:var(--sp-2) var(--sp-3)}
+.st-grid span{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:var(--text-3);font-weight:700}
+.st-grid b{display:block;font-size:16px;margin-top:2px}
+.st-grid small{display:block;font-size:11px;color:var(--text-3)}
+.st-foot{display:flex;justify-content:space-between;align-items:center;gap:var(--sp-2);margin-top:var(--sp-3);font-size:12px;color:var(--text-3)}
+.st-foot .btn{flex-shrink:0}

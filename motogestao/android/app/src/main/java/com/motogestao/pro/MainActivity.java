@@ -23,6 +23,7 @@ import android.print.PrintManager;
 import android.provider.MediaStore;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.JsPromptResult;
 import android.webkit.JsResult;
@@ -60,7 +61,7 @@ import java.nio.charset.StandardCharsets;
  * MotoGestão PRO - app Android.
  * Carrega o app web (assets/index.html) numa WebView e oferece uma ponte
  * (window.AndroidBridge) para recursos nativos: salvar/compartilhar arquivos,
- * imprimir/salvar PDF, lembretes com notificação, vibrar e abrir links externos.
+ * imprimir/salvar PDF, lembretes com notificação, GPS dos postos, vibrar e abrir links externos.
  */
 public class MainActivity extends AppCompatActivity {
 
@@ -73,6 +74,9 @@ public class MainActivity extends AppCompatActivity {
     private ValueCallback<Uri[]> filePathCallback;
     private ActivityResultLauncher<String[]> filePicker;
     private ActivityResultLauncher<String> notificationPermission;
+    private ActivityResultLauncher<String[]> locationPermission;
+    private String geoOrigin;
+    private GeolocationPermissions.Callback geoCallback;
     private String pendingPage;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -108,6 +112,7 @@ public class MainActivity extends AppCompatActivity {
         s.setAllowContentAccess(true);
         s.setSupportZoom(false);
         s.setMediaPlaybackRequiresUserGesture(true);
+        s.setGeolocationEnabled(true);
 
         final WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
@@ -149,6 +154,18 @@ public class MainActivity extends AppCompatActivity {
                     return false;
                 }
                 return true;
+            }
+
+            /** GPS para marcar o posto de combustível: pede a permissão do Android se preciso. */
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                if (hasLocationPermission()) {
+                    callback.invoke(origin, true, false);
+                    return;
+                }
+                geoOrigin = origin;
+                geoCallback = callback;
+                locationPermission.launch(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION});
             }
 
             @Override
@@ -199,6 +216,14 @@ public class MainActivity extends AppCompatActivity {
 
         notificationPermission = registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
             if (!granted) Toast.makeText(this, "Ative as notificações nas configurações para receber lembretes", Toast.LENGTH_LONG).show();
+        });
+        locationPermission = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> {
+            boolean granted = hasLocationPermission();
+            if (geoCallback != null) {
+                geoCallback.invoke(geoOrigin, granted, false);
+                geoCallback = null;
+                geoOrigin = null;
+            }
         });
         Reminders.ensureChannel(this);
 
@@ -267,6 +292,11 @@ public class MainActivity extends AppCompatActivity {
 
     private void goToPage(String page) {
         webView.evaluateJavascript("try{if(typeof APP!=='undefined'&&APP.user)navigateTo('" + page + "')}catch(e){}", null);
+    }
+
+    private boolean hasLocationPermission() {
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                || ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
     }
 
     private void openExternal(String url) {
