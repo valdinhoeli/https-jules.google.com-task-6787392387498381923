@@ -29,6 +29,14 @@ class PreviewPlayer(
 
     fun play(ch: Channel) {
         if (current?.url == ch.url && player != null) return
+        // canal do YouTube: sem prévia (toca só no player oficial do YouTube, em tela cheia)
+        if (com.iptv.player4k.data.YouTube.isYoutube(ch.url)) {
+            player?.stop()
+            current = ch
+            loading.isVisible = false
+            placeholder.isVisible = true
+            return
+        }
         current = ch
         val p = player ?: ExoPlayer.Builder(context, DefaultRenderersFactory(context).setEnableDecoderFallback(true))
             .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(5_000, 20_000, 1_000, 2_000).build())

@@ -30,6 +30,7 @@ import com.iptv.player4k.data.Channel
 import com.iptv.player4k.data.PlaybackQueue
 import com.iptv.player4k.data.PlaylistStore
 import com.iptv.player4k.data.Session
+import com.iptv.player4k.data.YouTube
 import com.iptv.player4k.databinding.ActivityMultiviewBinding
 import com.iptv.player4k.databinding.DialogChannelPickerBinding
 import com.iptv.player4k.databinding.ItemMvSlotBinding
@@ -77,7 +78,8 @@ class MultiViewActivity : AppCompatActivity() {
         hideSystemUi()
 
         slots = listOf(b.slot0, b.slot1, b.slot2, b.slot3).map { Slot(it) }
-        val byUrl = Session.live.associateBy { it.url }
+        // canais do YouTube tocam só no player do YouTube (fora da multi-tela)
+        val byUrl = Session.live.filterNot { YouTube.isYoutube(it.url) }.associateBy { it.url }
         store.multiViewSlots().forEachIndexed { i, url -> slots[i].channel = byUrl[url] }
         intent.getStringExtra(EXTRA_URL)?.let { url ->
             byUrl[url]?.let { ch ->
@@ -255,7 +257,7 @@ class MultiViewActivity : AppCompatActivity() {
 
     /** Escolha de canal com busca. */
     private fun pick(i: Int) {
-        val channels = Session.live
+        val channels = Session.live.filterNot { YouTube.isYoutube(it.url) }
         if (channels.isEmpty()) {
             Toast.makeText(this, R.string.mv_no_channels, Toast.LENGTH_SHORT).show()
             return

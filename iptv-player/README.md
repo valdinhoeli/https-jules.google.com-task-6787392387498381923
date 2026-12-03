@@ -35,7 +35,7 @@ em **SD, HD, Full HD e 4K** (incluindo HDR10/HLG/Dolby Vision quando o aparelho 
 
 ## Instalar
 
-1. Baixe o APK `Eli-Player-4K-v1.17.0.apk` (pasta `release/`). Ele atualiza por cima das versões
+1. Baixe o APK `Eli-Player-4K-v1.18.0.apk` (pasta `release/`). Ele atualiza por cima das versões
    anteriores (IPTV Player 4K): o pacote e a assinatura são os mesmos, listas e ajustes são mantidos.
 2. No Android, permita "Instalar apps desconhecidos" para o navegador/gerenciador de arquivos.
 3. Abra o APK e instale. Na Android TV / TV Box, copie o APK via pendrive ou use
@@ -52,6 +52,17 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - Várias listas salvas, atualização manual, User-Agent configurável por lista
 - Parser tolerante: `tvg-logo`, `group-title`, `#EXTGRP`, `#EXTVLCOPT` (user-agent/referrer),
   `#EXTHTTP` e cabeçalhos estilo Kodi (`url|User-Agent=…`)
+
+**1.18.0 — canais do YouTube ao vivo**
+- Novo grupo **YouTube** nos canais ao vivo, com canais gratuitos que transmitem 24 h: CNN Brasil,
+  Jovem Pan News, Record News, SBT News, BandNews TV, TV Cultura, TV Brasil, CanalGov e Lofi Girl
+- Tocam no **player oficial do YouTube** dentro do app (pode haver os anúncios do próprio YouTube); o app
+  procura a transmissão que está no ar agora. Canal fora do ar: mensagem com "Tentar de novo"/"Abrir no YouTube"
+- **CH+/CH− e ▲/▼ trocam de canal** como nos outros canais (passa do YouTube para a lista e volta)
+- **Ajustes → Canais do YouTube**: adicionar pelo link do canal (`youtube.com/@nome`) ou de uma live,
+  renomear, remover e restaurar os sugeridos (pede o PIN dos pais quando houver)
+- Valem as regras de sempre: perfis só veem o grupo YouTube se o responsável liberar; no KIDS nada abre fora do app
+- Links do YouTube dentro de listas M3U também tocam pelo player do YouTube
 
 **1.17.0 — "Quem está assistindo?" com o que cada perfil assiste**
 - Perfis **um embaixo do outro** (celular e TV) e, **na frente de cada perfil, o que ele assiste**:

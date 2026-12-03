@@ -517,7 +517,7 @@ class PlayerActivity : AppCompatActivity() {
                     com.iptv.player4k.ui.PinDialog.requireText(this, getString(R.string.gate_pin, ch.name), onCancel = { finish() }) {
                         gating = false
                         approved += gateKey(ch)
-                        if (channels.getOrNull(index)?.url == ch.url) startMedia(ch)
+                        if (channels.getOrNull(index)?.url == ch.url) startLive(ch)
                     }
                 } else {
                     android.widget.Toast.makeText(this, R.string.live_blocked, android.widget.Toast.LENGTH_LONG).show()
@@ -525,8 +525,20 @@ class PlayerActivity : AppCompatActivity() {
                 }
                 return
             }
-            startMedia(ch)
+            startLive(ch)
         }
+    }
+
+    /** Canal do YouTube: toca no player oficial do YouTube (mesma fila, CH+/CH- continuam). */
+    private fun startLive(ch: Channel) {
+        if (com.iptv.player4k.data.YouTube.isYoutube(ch.url)) {
+            player?.stop()
+            com.iptv.player4k.ui.youtube.YoutubeActivity.start(this, index)
+            finish()
+            @Suppress("DEPRECATION") overridePendingTransition(0, 0)
+            return
+        }
+        startMedia(ch)
     }
 
     private var resumeDialog: androidx.appcompat.app.AlertDialog? = null

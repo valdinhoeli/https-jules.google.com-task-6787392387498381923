@@ -311,6 +311,25 @@ class PlaylistStore(context: Context) {
         get() = prefs.getBoolean("set_home_recent", true)
         set(v) = prefs.edit().putBoolean("set_home_recent", v).apply()
 
+    // ---- Canais do YouTube (valem para todas as listas; perfis/regras dos pais filtram) ----
+    /** Na primeira vez entram os canais sugeridos (24 h, gratuitos); o usuário pode remover. */
+    fun youtubeChannels(): List<YouTube.Entry> {
+        if (!prefs.getBoolean("yt_seeded", false)) {
+            prefs.edit().putBoolean("yt_seeded", true).apply()
+            setYoutubeChannels(YouTube.SUGGESTED)
+            return YouTube.SUGGESTED
+        }
+        return YouTube.fromJson(getSecure("yt_channels"))
+    }
+
+    fun setYoutubeChannels(list: List<YouTube.Entry>) {
+        putSecure("yt_channels", YouTube.toJson(list))
+        prefs.edit().putLong("yt_version", System.nanoTime()).apply()
+    }
+
+    /** Muda a cada alteração da lista do YouTube (a tela inicial recarrega os canais). */
+    val youtubeVersion: Long get() = prefs.getLong("yt_version", 0L)
+
     /** Ao abrir o app, começa a tocar o último canal ao vivo assistido. */
     var startLastChannel: Boolean
         get() = prefs.getBoolean("set_start_last", false)

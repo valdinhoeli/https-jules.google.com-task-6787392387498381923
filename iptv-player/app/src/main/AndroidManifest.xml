@@ -59,6 +59,14 @@
             android:theme="@style/Theme.IPTV.Player" />
 
         <activity
+            android:name=".ui.youtube.YoutubeActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|navigation|uiMode"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@style/Theme.IPTV.Player" />
+
+        <activity
             android:name=".ui.settings.SettingsActivity"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden"
             android:exported="false" />

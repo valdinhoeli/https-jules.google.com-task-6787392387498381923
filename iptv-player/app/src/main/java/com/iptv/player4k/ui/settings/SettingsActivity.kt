@@ -19,6 +19,11 @@ import com.iptv.player4k.R
 import com.iptv.player4k.data.Http
 import com.iptv.player4k.data.PlaylistStore
 import com.iptv.player4k.data.Session
+import com.iptv.player4k.data.YouTube
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.iptv.player4k.databinding.ActivitySettingsBinding
 import com.iptv.player4k.databinding.ItemSettingBinding
 import com.iptv.player4k.security.AgeRating
@@ -71,6 +76,24 @@ class SettingsActivity : AppCompatActivity() {
         switch(R.drawable.ic_refresh, R.string.set_large_buffer, R.string.set_large_buffer_sum, store.largeBuffer) { store.largeBuffer = it }
         switch(R.drawable.ic_tv, R.string.set_match_display, R.string.set_match_display_sum, store.matchDisplayMode) { store.matchDisplayMode = it }
         switch(R.drawable.ic_pip, R.string.set_pip, R.string.set_pip_sum, store.pipEnabled) { store.pipEnabled = it }
+
+        // ---- canais do YouTube (ao vivo, player oficial do YouTube) ----
+        header(R.string.sec_youtube)
+        info(R.string.yt_info)
+        val yt = store.youtubeChannels()
+        row(R.drawable.ic_add, getString(R.string.yt_add), getString(R.string.yt_add_sum)) { withPin { addYoutube() } }
+        yt.forEach { e ->
+            row(R.drawable.ic_tv, e.name, e.url.removePrefix("https://www.youtube.com")) { withPin { editYoutube(e) } }
+        }
+        if (YouTube.SUGGESTED.any { s -> yt.none { it.url == s.url } }) {
+            row(R.drawable.ic_refresh, getString(R.string.yt_restore), getString(R.string.yt_restore_sum)) {
+                withPin {
+                    val now = store.youtubeChannels()
+                    store.setYoutubeChannels(now + YouTube.SUGGESTED.filter { s -> now.none { it.url == s.url } })
+                    build()
+                }
+            }
+        }
 
         // ---- imagem, áudio e legendas (valem para canais, filmes e séries) ----
         header(R.string.sec_av)
@@ -178,6 +201,71 @@ class SettingsActivity : AppCompatActivity() {
         row(R.drawable.ic_movie, getString(R.string.about_no_sale), getString(R.string.about_no_sale_sum), clickable = false) {}
         row(R.drawable.ic_shield, getString(R.string.about_no_perm), getString(R.string.about_no_perm_sum), clickable = false) {}
         row(R.drawable.ic_send, getString(R.string.about_contact), getString(R.string.about_contact_phone)) { contact() }
+    }
+
+    private fun input(hint: Int, text: String = ""): android.widget.EditText =
+        android.widget.EditText(this).apply {
+            setHint(hint)
+            setText(text)
+            setSingleLine()
+            setSelection(text.length)
+        }
+
+    private fun inputBox(vararg fields: View): View {
+        val d = resources.displayMetrics.density
+        return android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding((22 * d).toInt(), (8 * d).toInt(), (22 * d).toInt(), 0)
+            fields.forEach { addView(it) }
+        }
+    }
+
+    /** Adiciona pelo link do canal (@nome, /channel/UC…) ou de uma transmissão; o nome é opcional. */
+    private fun addYoutube() {
+        val link = input(R.string.yt_link_hint)
+        val name = input(R.string.yt_name_hint)
+        MaterialAlertDialogBuilder(this).setTitle(R.string.yt_add)
+            .setView(inputBox(link, name))
+            .setPositiveButton(R.string.yt_add_btn) { _, _ ->
+                val raw = link.text.toString()
+                if (YouTube.parse(raw) == null) { toast(R.string.yt_bad_link); return@setPositiveButton }
+                val wait = MaterialAlertDialogBuilder(this).setMessage(R.string.yt_resolving).setCancelable(false).showTracked()
+                lifecycleScope.launch {
+                    val e = withContext(Dispatchers.IO) { YouTube.resolve(raw, name.text.toString()) }
+                    wait.dismiss()
+                    if (isFinishing) return@launch
+                    if (e == null) { toast(R.string.yt_not_found); return@launch }
+                    val now = store.youtubeChannels()
+                    if (now.any { it.url == e.url }) { toast(R.string.yt_exists); return@launch }
+                    store.setYoutubeChannels(now + e)
+                    Toast.makeText(this@SettingsActivity, getString(R.string.yt_added, e.name), Toast.LENGTH_SHORT).show()
+                    build()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .showTracked()
+    }
+
+    private fun editYoutube(e: YouTube.Entry) {
+        MaterialAlertDialogBuilder(this).setTitle(e.name)
+            .setItems(arrayOf(getString(R.string.yt_rename), getString(R.string.yt_remove))) { _, which ->
+                if (which == 0) {
+                    val name = input(R.string.yt_name_hint, e.name)
+                    MaterialAlertDialogBuilder(this).setTitle(R.string.yt_rename).setView(inputBox(name))
+                        .setPositiveButton(R.string.ok) { _, _ ->
+                            val n = name.text.toString().trim().ifEmpty { e.name }
+                            store.setYoutubeChannels(store.youtubeChannels().map { if (it.url == e.url) YouTube.Entry(n, it.url, it.logo) else it })
+                            build()
+                        }
+                        .setNegativeButton(R.string.cancel, null).showTracked()
+                } else {
+                    store.setYoutubeChannels(store.youtubeChannels().filter { it.url != e.url })
+                    toast(R.string.yt_removed)
+                    build()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .showTracked()
     }
 
     /** Telegram pelo número; sem Telegram/navegador (comum em TV) o número continua na tela. */

@@ -133,6 +133,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var all: List<Channel> = emptyList()
     /** todos os canais ao vivo (sem filtro dos pais) */
     private var liveAll: List<Channel> = emptyList()
+    /** canais ao vivo da lista (sem os do YouTube) */
+    private var liveBase: List<Channel> = emptyList()
+    private var ytVersion = -1L
+    private var ytLogosTried = false
     /** canais ao vivo visíveis com as regras do controle dos pais */
     private var live: List<Channel> = emptyList()
     /** catálogo completo (sem o filtro do perfil); as telas recebem só o que o perfil pode ver */
@@ -189,7 +193,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun clearData() {
-        all = emptyList(); liveAll = emptyList(); live = emptyList(); byUrl = emptyMap(); loadedId = null
+        all = emptyList(); liveAll = emptyList(); liveBase = emptyList(); live = emptyList(); byUrl = emptyMap(); loadedId = null
         rawLibrary = Library.EMPTY; rawLoaded = false; Session.rawLibrary = Library.EMPTY; Session.allLive = emptyList()
         libJob?.cancel(); epgJob?.cancel()
         _library.value = LibraryState()
@@ -230,7 +234,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 all = result.channels
                 // listas grandes (100 mil itens) em TV Box fraca: nada de laço longo na thread da tela
                 val everything = all
-                liveAll = withContext(Dispatchers.Default) { everything.filter { it.kind == ContentKind.LIVE } }
+                liveBase = withContext(Dispatchers.Default) { everything.filter { it.kind == ContentKind.LIVE } }
+                liveAll = withYoutube(liveBase)
                 applyParental()
                 loadedId = p.id
                 _state.update { it.copy(loading = false, error = null, totalCount = live.size, allCount = all.size) }
@@ -508,7 +513,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Regras dos pais iguais → só recentes/favoritos e progresso; refiltrar 50 mil canais e
      * recalcular KIDS/ESPORTES/NOVELAS a cada volta deixava o app pesado.
      */
+    /** Canais da lista + canais do YouTube (grupo "YouTube"), sem repetir o mesmo endereço. */
+    private suspend fun withYoutube(base: List<Channel>): List<Channel> {
+        ytVersion = store.youtubeVersion
+        val yt = withContext(Dispatchers.IO) { com.iptv.player4k.data.YouTube.toChannels(store.youtubeChannels()) }
+        if (yt.isEmpty()) return base
+        if (!ytLogosTried && yt.any { it.logo == null }) {
+            ytLogosTried = true
+            // canais sugeridos entram sem foto: busca a foto de cada canal uma vez
+            viewModelScope.launch(Dispatchers.IO) {
+                val logos = yt.filter { it.logo == null }.mapNotNull { c -> com.iptv.player4k.data.YouTube.logoOf(c.url)?.let { c.url to it } }.toMap()
+                if (logos.isEmpty()) return@launch
+                store.setYoutubeChannels(store.youtubeChannels().map { e ->
+                    if (e.logo == null && logos[e.url] != null) com.iptv.player4k.data.YouTube.Entry(e.name, e.url, logos[e.url]) else e
+                })
+                withContext(Dispatchers.Main) {
+                    if (loadedId != null) { liveAll = withYoutube(liveBase); parentalChanged() }
+                }
+            }
+        }
+        val urls = base.mapTo(HashSet()) { it.url }
+        return base + yt.filter { it.url !in urls }
+    }
+
     fun onScreenResumed() {
+        if (loadedId != null && ytVersion != store.youtubeVersion) {
+            viewModelScope.launch {
+                liveAll = withYoutube(liveBase)
+                parentalChanged()
+            }
+        }
         val pid = state.value.playlist?.id.orEmpty()
         val key = listOf(store.currentProfileId, store.currentProfile.kids, store.hasPin, ParentalSession.isUnlocked,
             store.maxAge, store.autoLockAdult, store.lockedGroups(pid).hashCode(), store.currentAccess(pid)?.signature())

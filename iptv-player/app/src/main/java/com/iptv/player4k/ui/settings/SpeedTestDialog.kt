@@ -163,7 +163,7 @@ object SpeedTestDialog {
 
     /** Canal para medir o servidor: o último assistido, senão o primeiro da lista. */
     private fun pickChannel(activity: AppCompatActivity): com.iptv.player4k.data.Channel? {
-        val live = Session.live
+        val live = Session.live.filterNot { com.iptv.player4k.data.YouTube.isYoutube(it.url) }
         if (live.isEmpty()) return null
         val pid = Session.playlist?.id ?: return live.first()
         val byUrl = live.associateBy { it.url }

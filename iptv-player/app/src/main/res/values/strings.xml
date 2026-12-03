@@ -549,4 +549,27 @@
     <string name="set_sub_auto_sum">Liga sozinha a legenda em português quando o filme, a série ou o canal tiver uma</string>
     <string name="set_sub_style">Aparência da legenda</string>
     <string name="set_sub_style_sum">Tamanho: %1$s · Fundo: %2$s</string>
+    <!-- Canais do YouTube -->
+    <string name="sec_youtube">CANAIS DO YOUTUBE</string>
+    <string name="yt_info">Canais do YouTube que transmitem ao vivo (jornais 24 h, TVs públicas, rádios) aparecem no grupo “YouTube” dos canais ao vivo. Tocam no player oficial do YouTube, que pode exibir os anúncios do próprio YouTube.</string>
+    <string name="yt_add">Adicionar canal do YouTube</string>
+    <string name="yt_add_sum">Cole o link do canal (youtube.com/@nome) ou de uma transmissão ao vivo</string>
+    <string name="yt_add_btn">Adicionar</string>
+    <string name="yt_link_hint">Link do canal ou da transmissão</string>
+    <string name="yt_name_hint">Nome (opcional)</string>
+    <string name="yt_bad_link">Link do YouTube inválido</string>
+    <string name="yt_resolving">Buscando o canal no YouTube…</string>
+    <string name="yt_not_found">Canal não encontrado. Confira o link e a internet.</string>
+    <string name="yt_exists">Este canal já está na lista</string>
+    <string name="yt_added">%1$s adicionado ao grupo YouTube</string>
+    <string name="yt_rename">Renomear</string>
+    <string name="yt_remove">Remover</string>
+    <string name="yt_removed">Canal removido</string>
+    <string name="yt_restore">Restaurar canais sugeridos</string>
+    <string name="yt_restore_sum">CNN Brasil, Jovem Pan News, Record News, SBT News, BandNews TV, TV Cultura, TV Brasil, CanalGov e Lofi Girl</string>
+    <string name="yt_sub">YouTube · ao vivo</string>
+    <string name="yt_error">Este canal não está transmitindo agora ou não permite exibição dentro do app.</string>
+    <string name="yt_ended">A transmissão terminou.</string>
+    <string name="yt_retry">Tentar de novo</string>
+    <string name="yt_zap_hint">▲/▼ ou CH+/CH− trocam de canal</string>
 </resources>
