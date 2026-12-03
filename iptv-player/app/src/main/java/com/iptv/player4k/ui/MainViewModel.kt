@@ -525,7 +525,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val logos = yt.filter { it.logo == null }.mapNotNull { c -> com.iptv.player4k.data.YouTube.logoOf(c.url)?.let { c.url to it } }.toMap()
                 if (logos.isEmpty()) return@launch
                 store.setYoutubeChannels(store.youtubeChannels().map { e ->
-                    if (e.logo == null && logos[e.url] != null) com.iptv.player4k.data.YouTube.Entry(e.name, e.url, logos[e.url]) else e
+                    if (e.logo == null && logos[e.url] != null) com.iptv.player4k.data.YouTube.Entry(e.name, e.url, logos[e.url], e.category) else e
                 })
                 withContext(Dispatchers.Main) {
                     if (loadedId != null) { liveAll = withYoutube(liveBase); parentalChanged() }

@@ -20,6 +20,7 @@ import com.iptv.player4k.data.Http
 import com.iptv.player4k.data.PlaylistStore
 import com.iptv.player4k.data.Session
 import com.iptv.player4k.data.YouTube
+import com.iptv.player4k.data.YouTubeCatalog
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -81,9 +82,11 @@ class SettingsActivity : AppCompatActivity() {
         header(R.string.sec_youtube)
         info(R.string.yt_info)
         val yt = store.youtubeChannels()
-        row(R.drawable.ic_add, getString(R.string.yt_add), getString(R.string.yt_add_sum)) { withPin { addYoutube() } }
-        yt.forEach { e ->
-            row(R.drawable.ic_tv, e.name, e.url.removePrefix("https://www.youtube.com")) { withPin { editYoutube(e) } }
+        row(R.drawable.ic_add, getString(R.string.yt_add), getString(R.string.yt_add_sum)) { withPin { chooseYoutube() } }
+        yt.sortedBy { YouTubeCatalog.categoryOf(it)?.ordinal ?: Int.MAX_VALUE }.forEach { e ->
+            val cat = YouTubeCatalog.categoryOf(e)?.label ?: getString(R.string.yt_other_short)
+            val allDay = YouTubeCatalog.item(e.url)?.allDay == true
+            row(R.drawable.ic_tv, e.name, if (allDay) "$cat · ${getString(R.string.yt_24h)}" else cat) { withPin { editYoutube(e) } }
         }
         if (YouTube.SUGGESTED.any { s -> yt.none { it.url == s.url } }) {
             row(R.drawable.ic_refresh, getString(R.string.yt_restore), getString(R.string.yt_restore_sum)) {
@@ -221,6 +224,58 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     /** Adiciona pelo link do canal (@nome, /channel/UC…) ou de uma transmissão; o nome é opcional. */
+    /** Escolher do catálogo por categoria (ou colar um link). */
+    private fun chooseYoutube() {
+        val now = store.youtubeChannels()
+        val cats = YouTubeCatalog.Category.entries
+        val labels = cats.map { c ->
+            val items = YouTubeCatalog.of(c)
+            getString(R.string.yt_cat_count, c.label, items.size, items.count { i -> now.any { it.url == i.url } })
+        } + getString(R.string.yt_link_item)
+        MaterialAlertDialogBuilder(this).setTitle(R.string.yt_add)
+            .setItems(labels.toTypedArray()) { _, which ->
+                if (which < cats.size) pickCatalog(cats[which]) else addYoutube()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .showTracked()
+    }
+
+    /** Lista da categoria com caixas de marcar: marcados entram no grupo, desmarcados saem. */
+    private fun pickCatalog(cat: YouTubeCatalog.Category) {
+        val items = YouTubeCatalog.of(cat)
+        val now = store.youtubeChannels()
+        val checked = BooleanArray(items.size) { i -> now.any { it.url == items[i].url } }
+        val labels = items.map { i ->
+            listOfNotNull(i.name, i.language, if (i.allDay) getString(R.string.yt_24h) else null).joinToString("  ·  ")
+        }.toTypedArray()
+        var refresh: () -> Unit = {}
+        val d = MaterialAlertDialogBuilder(this).setTitle(cat.label)
+            .setMultiChoiceItems(labels, checked) { _, i, v -> checked[i] = v; refresh() }
+            .setPositiveButton(R.string.yt_save) { _, _ ->
+                val current = store.youtubeChannels()
+                val urls = items.map { it.url }.toSet()
+                val chosen = items.filterIndexed { i, _ -> checked[i] }
+                val kept = current.filter { it.url !in urls || chosen.any { c -> c.url == it.url } }
+                val added = chosen.filter { c -> current.none { it.url == c.url } }.map { it.toEntry() }
+                store.setYoutubeChannels(kept + added)
+                Toast.makeText(this, getString(R.string.yt_saved, cat.label, chosen.size), Toast.LENGTH_SHORT).show()
+                build()
+            }
+            .setNeutralButton(R.string.yt_all, null)
+            .setNegativeButton(R.string.cancel, null)
+            .showTracked()
+        // "Marcar todos" / "Desmarcar todos" sem fechar a lista
+        val all = d.getButton(android.content.DialogInterface.BUTTON_NEUTRAL)
+        fun label() = all.setText(if (checked.all { it }) R.string.yt_none else R.string.yt_all)
+        label()
+        refresh = { label() }
+        all.setOnClickListener {
+            val v = !checked.all { it }
+            for (i in checked.indices) { checked[i] = v; d.listView.setItemChecked(i, v) }
+            label()
+        }
+    }
+
     private fun addYoutube() {
         val link = input(R.string.yt_link_hint)
         val name = input(R.string.yt_name_hint)
@@ -237,13 +292,29 @@ class SettingsActivity : AppCompatActivity() {
                     if (e == null) { toast(R.string.yt_not_found); return@launch }
                     val now = store.youtubeChannels()
                     if (now.any { it.url == e.url }) { toast(R.string.yt_exists); return@launch }
-                    store.setYoutubeChannels(now + e)
-                    Toast.makeText(this@SettingsActivity, getString(R.string.yt_added, e.name), Toast.LENGTH_SHORT).show()
-                    build()
+                    // do catálogo: já tem categoria; senão, pergunta
+                    if (YouTubeCatalog.item(e.url) != null) saveYoutube(e) else askCategory(e)
                 }
             }
             .setNegativeButton(R.string.cancel, null)
             .showTracked()
+    }
+
+    private fun askCategory(e: YouTube.Entry) {
+        val cats = YouTubeCatalog.Category.entries
+        val labels = cats.map { it.label } + getString(R.string.yt_other)
+        MaterialAlertDialogBuilder(this).setTitle(getString(R.string.yt_pick_cat, e.name))
+            .setItems(labels.toTypedArray()) { _, which ->
+                saveYoutube(YouTube.Entry(e.name, e.url, e.logo, cats.getOrNull(which)?.key))
+            }
+            .setCancelable(false)
+            .showTracked()
+    }
+
+    private fun saveYoutube(e: YouTube.Entry) {
+        store.setYoutubeChannels(store.youtubeChannels().filter { it.url != e.url } + e)
+        Toast.makeText(this, getString(R.string.yt_added, e.name, YouTube.groupOf(e)), Toast.LENGTH_SHORT).show()
+        build()
     }
 
     private fun editYoutube(e: YouTube.Entry) {
@@ -254,7 +325,7 @@ class SettingsActivity : AppCompatActivity() {
                     MaterialAlertDialogBuilder(this).setTitle(R.string.yt_rename).setView(inputBox(name))
                         .setPositiveButton(R.string.ok) { _, _ ->
                             val n = name.text.toString().trim().ifEmpty { e.name }
-                            store.setYoutubeChannels(store.youtubeChannels().map { if (it.url == e.url) YouTube.Entry(n, it.url, it.logo) else it })
+                            store.setYoutubeChannels(store.youtubeChannels().map { if (it.url == e.url) YouTube.Entry(n, it.url, it.logo, it.category) else it })
                             build()
                         }
                         .setNegativeButton(R.string.cancel, null).showTracked()

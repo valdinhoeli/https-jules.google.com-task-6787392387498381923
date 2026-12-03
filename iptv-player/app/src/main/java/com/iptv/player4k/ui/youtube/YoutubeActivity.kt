@@ -130,6 +130,7 @@ class YoutubeActivity : AppCompatActivity() {
         resolveJob?.cancel()
         handler.removeCallbacks(loadTimeout)
         b.tvTitle.text = ch.name
+        b.tvSub.text = getString(R.string.yt_sub_fmt, ch.group.ifBlank { YouTube.GROUP })
         b.errorBox.isVisible = false
         b.loading.isVisible = true
         showBar()
@@ -279,6 +280,12 @@ class YoutubeActivity : AppCompatActivity() {
             showBar()
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /** Celular: tocar em qualquer lugar (o player do YouTube fica com o toque) mostra a barra de cima. */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN && ::b.isInitialized) showBar()
+        return super.dispatchTouchEvent(ev)
     }
 
     private fun showBar() {

@@ -1,6 +1,7 @@
 package com.iptv.player4k
 
 import com.iptv.player4k.data.YouTube
+import com.iptv.player4k.data.YouTubeCatalog
 import com.iptv.player4k.data.YouTube.Embed
 import com.iptv.player4k.data.YouTube.Target
 import org.junit.Assert.assertEquals
@@ -73,7 +74,28 @@ class YouTubeTest {
         // entrada adulterada (não YouTube) é descartada
         assertTrue(YouTube.fromJson("""[{"n":"x","u":"http://mal.com/a.ts"}]""").isEmpty())
         val ch = YouTube.toChannels(back)
-        assertTrue(ch.all { it.group == YouTube.GROUP })
+        // CNN Brasil está no catálogo (Notícias); a live avulsa fica no grupo "YouTube"
+        assertEquals(listOf("YouTube · Notícias", "YouTube"), ch.map { it.group })
+        assertTrue(ch.all { YouTube.isYoutubeGroup(it.group) })
+        // categoria escolhida ao adicionar é guardada
+        val c = YouTube.fromJson(YouTube.toJson(listOf(YouTube.Entry("X", "https://www.youtube.com/watch?v=4t4AQ15yj1M", null, "travel"))))
+        assertEquals("YouTube · Viagem e natureza", YouTube.groupOf(c.single()))
+    }
+
+    @Test
+    fun catalogoPorCategoria() {
+        val items = YouTubeCatalog.ITEMS
+        assertTrue(items.size >= 60)
+        assertEquals(items.size, items.map { it.channelId }.toSet().size) // sem repetidos
+        YouTubeCatalog.Category.entries.forEach { c -> assertTrue(c.label, YouTubeCatalog.of(c).size >= 8) }
+        items.forEach {
+            assertEquals(it.name, Target.ChannelId(it.channelId), YouTube.parse(it.url))
+            assertEquals(it.category, YouTubeCatalog.categoryOf(it.toEntry()))
+        }
+        // canais salvos antes das categorias (sem "c") ganham a categoria do catálogo
+        assertEquals(YouTubeCatalog.Category.CULTURE,
+            YouTubeCatalog.categoryOf(YouTube.Entry("Lofi Girl", "https://www.youtube.com/channel/UCSJ4gkVC6NrvII8umztf0Ow/live")))
+        assertEquals(9, YouTube.SUGGESTED.size)
     }
 
     @Test
@@ -87,8 +109,12 @@ class YouTubeTest {
         // aparelho comum: /live redireciona para o vídeo da live
         assertEquals("aKSaxkxGNkw", YouTube.parseLivePage(
             """<link rel="canonical" href="https://www.youtube.com/watch?v=aKSaxkxGNkw">"videoDetails":{"videoId":"aKSaxkxGNkw","isLiveContent":true}"""))
-        // sem o link canônico, mas marcada como ao vivo
-        assertEquals("aKSaxkxGNkw", YouTube.parseLivePage(""""isLive":true ... "videoId":"aKSaxkxGNkw""""))
+        // sem o link canônico: só o vídeo principal (videoDetails), nunca uma recomendação qualquer
+        assertEquals("aKSaxkxGNkw", YouTube.parseLivePage(""""isLive":true ... "videoDetails":{"videoId":"aKSaxkxGNkw","x":1}"""))
+        assertNull(YouTube.parseLivePage(""""isLive":true ... "videoId":"recomendado"""))
+        // versão m.youtube.com (aspas escapadas)
+        assertEquals("aKSaxkxGNkw", YouTube.parseLivePage(YouTube.decodeMobile(
+            """\x22isLive\x22:true \x22videoDetails\x22:{\x22videoId\x22:\x22aKSaxkxGNkw\x22}""")))
         // live só agendada: usa a playlist do canal
         assertNull(YouTube.parseLivePage(
             """<link rel="canonical" href="https://www.youtube.com/watch?v=XpzkMfuppsg">"videoDetails":{"videoId":"XpzkMfuppsg","isUpcoming":true}"""))

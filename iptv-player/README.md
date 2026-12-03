@@ -35,7 +35,7 @@ em **SD, HD, Full HD e 4K** (incluindo HDR10/HLG/Dolby Vision quando o aparelho 
 
 ## Instalar
 
-1. Baixe o APK `Eli-Player-4K-v1.18.0.apk` (pasta `release/`). Ele atualiza por cima das versões
+1. Baixe o APK `Eli-Player-4K-v1.19.0.apk` (pasta `release/`). Ele atualiza por cima das versões
    anteriores (IPTV Player 4K): o pacote e a assinatura são os mesmos, listas e ajustes são mantidos.
 2. No Android, permita "Instalar apps desconhecidos" para o navegador/gerenciador de arquivos.
 3. Abra o APK e instale. Na Android TV / TV Box, copie o APK via pendrive ou use
@@ -52,6 +52,22 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - Várias listas salvas, atualização manual, User-Agent configurável por lista
 - Parser tolerante: `tvg-logo`, `group-title`, `#EXTGRP`, `#EXTVLCOPT` (user-agent/referrer),
   `#EXTHTTP` e cabeçalhos estilo Kodi (`url|User-Agent=…`)
+
+**1.19.0 — catálogo de canais do YouTube por categoria**
+- **Ajustes → Canais do YouTube → Escolher canais do YouTube**: mais de 80 canais com transmissão ao vivo,
+  conferidos um a um (transmitem ao vivo e permitem exibição dentro do app), em 6 categorias:
+  **Notícias** (CNN Brasil, Jovem Pan News, Record News, SBT News, CanalGov, TV Senado, Euronews em Português…),
+  **Notícias do mundo** (Al Jazeera, DW, France 24, Sky News, NBC, ABC, CBS, RTVE…),
+  **Economia** (Times Brasil, InfoMoney, Valor, Exame, Bloomberg, Yahoo Finance, CNBC…),
+  **Viagem e natureza** (câmeras ao vivo: EarthCam, safári, vulcões, trens, aves…),
+  **Cultura e música** (TV Cultura, Rede Minas, Canal Curta!, ARTE, Lofi Girl, jazz, clássica…),
+  **Conhecimento e ciência** (NASA, National Geographic, Terra vista do espaço, foguetes, TV USP, UNIVESP…)
+- Em cada categoria: marcar/desmarcar os canais (ou "Marcar todos"); mostra o idioma e quais são 24 h
+- Nos canais ao vivo, um grupo por categoria: "YouTube · Notícias", "YouTube · Economia"…
+- Canal adicionado por link: o app pergunta em qual categoria colocar
+- Player do YouTube: a barra de cima mostra a categoria e volta ao tocar na tela (celular)
+- Correções: busca do canal pelo link e da live no ar mais confiáveis (o YouTube mandava a versão de
+  celular da página; e o app nunca pega mais um vídeo recomendado no lugar da live)
 
 **1.18.0 — canais do YouTube ao vivo**
 - Novo grupo **YouTube** nos canais ao vivo, com canais gratuitos que transmitem 24 h: CNN Brasil,

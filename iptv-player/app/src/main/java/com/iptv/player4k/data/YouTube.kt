@@ -25,7 +25,8 @@ object YouTube {
         data class Video(val id: String) : Target()
     }
 
-    class Entry(val name: String, val url: String, val logo: String? = null)
+    /** [category] = chave de [YouTubeCatalog.Category] (null = descobre pelo catálogo, ou "YouTube") */
+    class Entry(val name: String, val url: String, val logo: String? = null, val category: String? = null)
 
     private val CHANNEL_ID = Regex("^UC[A-Za-z0-9_-]{22}$")
     private val HANDLE = Regex("^@[A-Za-z0-9._-]{3,30}$")
@@ -85,13 +86,15 @@ object YouTube {
     class PageInfo(val channelId: String, val title: String?, val image: String?)
 
     private val RX_EXTERNAL = Regex("\"externalId\":\"(UC[A-Za-z0-9_-]{22})\"")
+    private val RX_BROWSE = Regex("\"browseId\":\"(UC[A-Za-z0-9_-]{22})\"")
     private val RX_CANONICAL = Regex("<link rel=\"canonical\" href=\"https://www\\.youtube\\.com/channel/(UC[A-Za-z0-9_-]{22})\"")
     private val RX_CHANNEL_META = Regex("<meta itemprop=\"(?:identifier|channelId)\" content=\"(UC[A-Za-z0-9_-]{22})\"")
     private val RX_OG_TITLE = Regex("<meta property=\"og:title\" content=\"([^\"]*)\"")
     private val RX_OG_IMAGE = Regex("<meta property=\"og:image\" content=\"([^\"]*)\"")
 
     fun parsePage(html: String): PageInfo? {
-        val id = (RX_EXTERNAL.find(html) ?: RX_CANONICAL.find(html) ?: RX_CHANNEL_META.find(html))?.groupValues?.get(1) ?: return null
+        val id = (RX_EXTERNAL.find(html) ?: RX_CANONICAL.find(html) ?: RX_CHANNEL_META.find(html) ?: RX_BROWSE.find(html))
+            ?.groupValues?.get(1) ?: return null
         val title = RX_OG_TITLE.find(html)?.groupValues?.get(1)?.let(::unescape)?.trim()?.takeIf { it.isNotEmpty() }
         val image = RX_OG_IMAGE.find(html)?.groupValues?.get(1)?.let(::unescape)?.takeIf { it.startsWith("https://") }
         return PageInfo(id, title, image)
@@ -102,14 +105,18 @@ object YouTube {
 
     private fun get(url: String, timeoutSec: Long = 15): String? = runCatching {
         val req = Request.Builder().url(url)
-            .header("User-Agent", "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36")
+            // navegador de computador: com o de celular o YouTube manda a versão m.youtube.com (outro formato)
+            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
             .header("Accept-Language", "pt-BR,pt;q=0.9")
             // sem a tela de consentimento de cookies (Europa)
             .header("Cookie", "SOCS=CAI")
             .build()
         Http.client.newBuilder().callTimeout(timeoutSec, java.util.concurrent.TimeUnit.SECONDS).build()
             .newCall(req).execute().use { r -> if (r.isSuccessful) r.body?.string() else null }
-    }.getOrNull()
+    }.getOrNull()?.let(::decodeMobile)
+
+    /** A versão m.youtube.com guarda os dados com aspas escapadas (\x22): volta ao formato normal. */
+    internal fun decodeMobile(html: String): String = if (html.contains("\\x22")) html.replace("\\x22", "\"") else html
 
     /** Uma vez, ao adicionar: descobre id, nome e foto do canal. Bloqueia (chamar fora da thread da tela). */
     fun resolve(raw: String, name: String? = null): Entry? {
@@ -136,7 +143,6 @@ object YouTube {
 
     private val RX_CANON_WATCH = Regex("<link rel=\"canonical\" href=\"https://www\\.youtube\\.com/watch\\?v=([A-Za-z0-9_-]{11})\"")
     private val RX_DETAILS_ID = Regex("\"videoDetails\":\\{\"videoId\":\"([A-Za-z0-9_-]{11})\"")
-    private val RX_ANY_ID = Regex("\"videoId\":\"([A-Za-z0-9_-]{11})\"")
 
     /**
      * Página "/live" do canal: o vídeo da transmissão que está no ar agora. null = não está ao vivo
@@ -148,7 +154,8 @@ object YouTube {
         if (details?.contains("\"isUpcoming\":true") == true) return null
         RX_CANON_WATCH.find(html)?.let { return it.groupValues[1] }
         if (!html.contains("\"isLive\":true") && !html.contains("\"isLiveNow\":true")) return null
-        return (RX_DETAILS_ID.find(html) ?: RX_ANY_ID.find(html))?.groupValues?.get(1)
+        // só o vídeo principal da página: o "primeiro vídeo qualquer" costuma ser uma recomendação
+        return RX_DETAILS_ID.find(html)?.groupValues?.get(1)
     }
 
     /** Transmissão no ar agora (bloqueia: chamar fora da thread da tela). */
@@ -164,21 +171,17 @@ object YouTube {
         return get("https://www.youtube.com/channel/${t.id}")?.let(::parsePage)?.image
     }
 
-    /** Canais ao vivo 24 h, gratuitos e oficiais, colocados na primeira vez (dá para remover). */
-    val SUGGESTED: List<Entry> = listOf(
-        Entry("CNN Brasil", "https://www.youtube.com/channel/UCvdwhh_fDyWccR42-rReZLw/live"),
-        Entry("Jovem Pan News", "https://www.youtube.com/channel/UCP391YRAjSOdM_bwievgaZA/live"),
-        Entry("Record News", "https://www.youtube.com/channel/UCuiLR4p6wQ3xLEm15pEn1Xw/live"),
-        Entry("SBT News", "https://www.youtube.com/channel/UC376n347Ob5Lwzq2WGzF1AA/live"),
-        Entry("BandNews TV", "https://www.youtube.com/channel/UCoa-D_VfMkFrCYodrOC9-mA/live"),
-        Entry("TV Cultura", "https://www.youtube.com/channel/UCjOJvvYe6tyEHY21OD33h8A/live"),
-        Entry("TV Brasil", "https://www.youtube.com/channel/UCSv9d0kQegylHWpP83jWSQg/live"),
-        Entry("CanalGov", "https://www.youtube.com/channel/UCjaWLFTNqLkq3ZY2BJ4NYRg/live"),
-        Entry("Lofi Girl", "https://www.youtube.com/channel/UCSJ4gkVC6NrvII8umztf0Ow/live"),
-    )
+    /** Colocados na primeira vez (dá para remover e escolher outros no catálogo). */
+    private val SUGGESTED_NAMES = listOf("CNN Brasil", "Jovem Pan News", "Record News", "SBT News", "BandNews TV",
+        "TV Cultura", "TV Brasil", "CanalGov", "Lofi Girl")
+    val SUGGESTED: List<Entry> by lazy {
+        SUGGESTED_NAMES.mapNotNull { n -> YouTubeCatalog.ITEMS.firstOrNull { it.name == n }?.toEntry() }
+    }
 
     fun toJson(list: List<Entry>): String = JSONArray().apply {
-        list.forEach { e -> put(JSONObject().put("n", e.name).put("u", e.url).apply { e.logo?.let { put("l", it) } }) }
+        list.forEach { e ->
+            put(JSONObject().put("n", e.name).put("u", e.url).apply { e.logo?.let { put("l", it) }; e.category?.let { put("c", it) } })
+        }
     }.toString()
 
     fun fromJson(json: String?): List<Entry> {
@@ -187,9 +190,18 @@ object YouTube {
         return (0 until arr.length()).mapNotNull { i ->
             val o = arr.optJSONObject(i) ?: return@mapNotNull null
             val u = o.optString("u").takeIf { isYoutube(it) } ?: return@mapNotNull null
-            Entry(o.optString("n").ifBlank { u }, u, o.optString("l").takeIf { it.startsWith("https://") })
+            Entry(o.optString("n").ifBlank { u }, u, o.optString("l").takeIf { it.startsWith("https://") },
+                o.optString("c").takeIf { YouTubeCatalog.Category.of(it) != null })
         }
     }
 
-    fun toChannels(list: List<Entry>): List<Channel> = list.map { Channel(it.name, it.url, it.logo, GROUP) }
+    /** Grupo nos canais ao vivo: "YouTube · Notícias", "YouTube · Economia"… (sem categoria: "YouTube"). */
+    fun groupOf(e: Entry): String = YouTubeCatalog.categoryOf(e)?.group ?: GROUP
+
+    /** Agrupados por categoria (na ordem das categorias), mantendo a ordem em que foram adicionados. */
+    fun toChannels(list: List<Entry>): List<Channel> =
+        list.sortedBy { YouTubeCatalog.categoryOf(it)?.ordinal ?: Int.MAX_VALUE }
+            .map { Channel(it.name, it.url, it.logo, groupOf(it)) }
+
+    fun isYoutubeGroup(group: String?): Boolean = group == GROUP || group?.startsWith("$GROUP · ") == true
 }
