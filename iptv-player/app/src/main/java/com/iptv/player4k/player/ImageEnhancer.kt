@@ -104,8 +104,19 @@ object ImageEnhancer {
     private class UpscaleProgram(private val height: Int, useHdr: Boolean) :
         BaseGlShaderProgram(/* useHighPrecisionColorComponents= */ useHdr, /* texturePoolCapacity= */ 1) {
 
+        /**
+         * A ampliação bicúbica precisa de precisão alta na placa de vídeo (Mali-400/450 de TV Box não
+         * têm): sem ela, o quadro só passa adiante do tamanho original, sem estragar a imagem.
+         */
+        private val highp: Boolean = runCatching {
+            val range = IntArray(2)
+            val precision = IntArray(1)
+            GLES20.glGetShaderPrecisionFormat(GLES20.GL_FRAGMENT_SHADER, GLES20.GL_HIGH_FLOAT, range, 0, precision, 0)
+            precision[0] >= 16
+        }.getOrDefault(false)
+
         private val program: GlProgram = try {
-            GlProgram(VERTEX, UPSCALE_FRAGMENT)
+            GlProgram(VERTEX, if (highp) UPSCALE_FRAGMENT else COPY_FRAGMENT)
         } catch (ex: GlUtil.GlException) {
             throw VideoFrameProcessingException(ex)
         }
@@ -119,7 +130,7 @@ object ImageEnhancer {
 
         override fun configure(inputWidth: Int, inputHeight: Int): Size {
             inSize = floatArrayOf(inputWidth.coerceAtLeast(1).toFloat(), inputHeight.coerceAtLeast(1).toFloat())
-            if (inputHeight * 10 >= height * 9) return Size(inputWidth, inputHeight)
+            if (!highp || inputHeight * 10 >= height * 9) return Size(inputWidth, inputHeight)
             val w = (inputWidth.toLong() * height / inputHeight.coerceAtLeast(1)).toInt().let { it + (it and 1) }
             return Size(w.coerceIn(2, 4096), height)
         }
@@ -128,7 +139,7 @@ object ImageEnhancer {
             try {
                 program.use()
                 program.setSamplerTexIdUniform("uTexSampler", inputTexId, /* texUnitIndex= */ 0)
-                program.setFloatsUniform("uInSize", inSize)
+                if (highp) program.setFloatsUniform("uInSize", inSize)
                 program.bindAttributesAndUniforms()
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
                 GlUtil.checkGlError()
@@ -185,6 +196,16 @@ void main() {
   float luma = dot(col, vec3(0.299, 0.587, 0.114));
   col = mix(vec3(luma), col, 1.0 + uSaturation);
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), c4.a);
+}
+"""
+
+    /** Cópia simples (placa de vídeo sem precisão alta para a ampliação). */
+    private const val COPY_FRAGMENT = """
+precision mediump float;
+uniform sampler2D uTexSampler;
+varying vec2 vTexSamplingCoord;
+void main() {
+  gl_FragColor = texture2D(uTexSampler, vTexSamplingCoord);
 }
 """
 

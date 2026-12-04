@@ -541,6 +541,7 @@
     <string name="enhance_title">Melhorar imagem</string>
     <string name="enhance_menu">Melhorar imagem: %1$s</string>
     <string name="enhance_max_heavy">O nível Máximo ficou pesado para este aparelho: a imagem continua melhorada no nível Forte.</string>
+    <string name="no_video_codec">Este canal está tocando só o som: o aparelho não conseguiu mostrar o vídeo (formato %1$s). Tente outra versão do canal no botão HQ.</string>
     <string name="enhance_off_device">(desligada neste aparelho)</string>
     <string name="enhance_failed">Este aparelho não aguentou a melhoria de imagem: ela foi desligada e o vídeo continua normal.</string>
     <string-array name="enhance_levels">

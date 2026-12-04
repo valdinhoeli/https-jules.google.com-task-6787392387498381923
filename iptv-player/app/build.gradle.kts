@@ -21,8 +21,8 @@ android {
         applicationId = "com.iptv.player4k"
         minSdk = 21
         targetSdk = 35
-        versionCode = 37
-        versionName = "1.20.0"
+        versionCode = 38
+        versionName = "1.20.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

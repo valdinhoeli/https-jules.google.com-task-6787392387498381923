@@ -9,6 +9,14 @@ import android.view.WindowManager
 object DeviceVideo {
     @Volatile private var decode4k: Boolean? = null
     @Volatile private var screen4k: Boolean? = null
+    @Volatile private var hevc: Boolean? = null
+
+    /** Tem decodificador de H.265/HEVC (sem ele, canal "H265" toca só o som). */
+    fun canDecodeHevc(): Boolean = hevc ?: runCatching {
+        MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
+            !info.isEncoder && info.supportedTypes.any { it.equals("video/hevc", true) }
+        }
+    }.getOrDefault(true).also { hevc = it }
 
     /** Algum decodificador de H.264/H.265 aceita 3840x2160. */
     fun canDecode4k(): Boolean = decode4k ?: runCatching {

@@ -56,6 +56,20 @@ class ChannelVersionsTest {
     }
 
     @Test
+    fun h265SoQuandoOAparelhoMostra() {
+        val hd = ch("ESPN HD", 30)
+        val f265 = ch("ESPN FHD H265", 31)
+        val f264 = ch("ESPN FHD", 32)
+        val idx = ChannelVersions.indexOf(listOf(hd, f265, f264))
+        assertTrue(ChannelVersions.isHevc("BR: ESPN FHD [H265]") && ChannelVersions.isHevc("ESPN HEVC"))
+        // mesma qualidade: a H.264 vem primeiro
+        assertEquals(f264, ChannelVersions.betterThan(hd, idx, uhdOk = false).first())
+        // sem decodificador H.265: a versão H.265 nunca é escolhida sozinha
+        assertEquals(listOf(f264), ChannelVersions.betterThan(hd, idx, uhdOk = false, failed = emptySet(), hevcOk = false))
+        assertTrue(ChannelVersions.betterThan(hd, idx, uhdOk = false, failed = setOf(f264.url), hevcOk = false).isEmpty())
+    }
+
+    @Test
     fun soCanaisAoVivo() {
         val movie = ch("Globo SP FHD", 20, ContentKind.MOVIE)
         val yt = Channel("Globo SP 4K", "https://www.youtube.com/channel/UCvdwhh_fDyWccR42-rReZLw/live")

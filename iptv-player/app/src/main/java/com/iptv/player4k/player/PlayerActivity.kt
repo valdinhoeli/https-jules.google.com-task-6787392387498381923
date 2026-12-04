@@ -89,6 +89,44 @@ class PlayerActivity : AppCompatActivity() {
     private var mimeCandidates: List<String?> = listOf(null)
     private var mimeAttempt = 0
 
+    // ---- "só áudio, sem imagem": o app percebe e tenta se corrigir sozinho ----
+    /** o primeiro quadro de vídeo já apareceu desde o último startMedia */
+    private var videoShown = false
+    /** passos de correção já tentados neste canal */
+    private var noVideoStep = 0
+    private val noVideoCheck = Runnable { recoverNoVideo() }
+
+    /**
+     * Tocando há alguns segundos com som e sem nenhum quadro de vídeo, num conteúdo que tem vídeo.
+     * Corrige na ordem: volta para a outra versão do canal (ex.: H.265 que o aparelho não mostra) →
+     * tira o nível Máximo → desliga o filtro de imagem neste aparelho → avisa que o formato não é suportado.
+     */
+    private fun recoverNoVideo() {
+        val p = player ?: return
+        val ch = channels.getOrNull(index) ?: return
+        if (videoShown || !p.isPlaying) return
+        val videoGroups = p.currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
+        if (videoGroups.isEmpty() || noVideoStep >= 5) return // rádio/canal só de áudio: normal
+        noVideoStep++
+        if (ch.kind == ContentKind.LIVE && chosen[ch.url] != null && fallbackVersion(ch)) return
+        if (effectsOn && store.enhanceLevel == ImageEnhancer.MAX) {
+            store.enhanceLevel = ImageEnhancer.STRONG
+            Toast.makeText(this, R.string.enhance_max_heavy, Toast.LENGTH_LONG).show()
+            restartPlayback()
+            return
+        }
+        if (effectsOn) {
+            store.enhanceBroken = true
+            Toast.makeText(this, R.string.enhance_failed, Toast.LENGTH_LONG).show()
+            restartPlayback()
+            return
+        }
+        // sem filtro e sem outra versão: o aparelho não decodifica o vídeo deste canal
+        val f = videoGroups.firstOrNull()?.takeIf { it.length > 0 }?.getTrackFormat(0)
+        val codec = f?.let { VideoLabels.codec(it.sampleMimeType) } ?: "?"
+        Toast.makeText(this, getString(R.string.no_video_codec, codec), Toast.LENGTH_LONG).show()
+    }
+
     // ---- melhor versão do canal (mesmo canal em SD/HD/FHD/4K na lista) ----
     /** versão realmente tocada de cada canal da fila (endereço original → versão escolhida) */
     private val chosen = HashMap<String, Channel>()
@@ -97,6 +135,7 @@ class PlayerActivity : AppCompatActivity() {
     private var versionJob: kotlinx.coroutines.Job? = null
     private val uhdOk by lazy { DeviceVideo.uhdWorthIt(this) }
     private val keepUhd by lazy { DeviceVideo.canDecode4k() }
+    private val hevcOk by lazy { DeviceVideo.canDecodeHevc() }
     /** medidor de velocidade do player (guardado ao fechar: o próximo canal já começa nessa qualidade) */
     private var bandwidthMeter: androidx.media3.exoplayer.upstream.DefaultBandwidthMeter? = null
     private var retryCount = 0
@@ -490,6 +529,7 @@ class PlayerActivity : AppCompatActivity() {
         handler.removeCallbacks(epgTicker)
         handler.removeCallbacks(nextEpisode)
         handler.removeCallbacks(liveWatchdog)
+        handler.removeCallbacks(noVideoCheck)
         saveProgress()
         bandwidthMeter?.bitrateEstimate?.takeIf { it > 0 }?.let { store.lastBitrate = it }
         bandwidthMeter = null
@@ -508,7 +548,9 @@ class PlayerActivity : AppCompatActivity() {
         val ch = channels[index]
         handler.removeCallbacks(retryRunnable)
         handler.removeCallbacks(nextEpisode)
+        handler.removeCallbacks(noVideoCheck)
         versionJob?.cancel()
+        noVideoStep = 0
         retryCount = 0
         mimeAttempt = 0
         lastLivePos = -1L
@@ -611,7 +653,7 @@ class PlayerActivity : AppCompatActivity() {
     /** Escolhe a melhor versão do canal que ainda não falhou (ou a própria). */
     private fun pickVersion(ch: Channel, idx: ChannelVersions.Index) {
         val before = chosen[ch.url]
-        val best = ChannelVersions.betterThan(ch, idx, uhdOk, ChannelVersions.failed, keepUhd).firstOrNull()
+        val best = ChannelVersions.betterThan(ch, idx, uhdOk, ChannelVersions.failed, keepUhd, hevcOk).firstOrNull()
         if (best == null) {
             chosen.remove(ch.url)
             if (before != null) { mimeCandidates = StreamFactory.candidatesFor(ch.url); mimeAttempt = 0 }
@@ -635,7 +677,7 @@ class PlayerActivity : AppCompatActivity() {
         val alt = chosen[ch.url] ?: return false
         ChannelVersions.failed += alt.url
         val next = if (ch.url in manualVersion) null else ChannelVersions.readyIndex(Session.live)
-            ?.let { ChannelVersions.betterThan(ch, it, uhdOk, ChannelVersions.failed, keepUhd).firstOrNull() }
+            ?.let { ChannelVersions.betterThan(ch, it, uhdOk, ChannelVersions.failed, keepUhd, hevcOk).firstOrNull() }
         if (next != null) chosen[ch.url] = next else chosen.remove(ch.url)
         manualVersion.remove(ch.url)
         val now = next ?: ch
@@ -865,6 +907,8 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun startMedia(ch: Channel) {
         val p = player ?: return
+        videoShown = false
+        handler.removeCallbacks(noVideoCheck)
         // pode ser outra versão (FHD/4K) do mesmo canal
         val main = StreamFactory.create(this, chosen[ch.url] ?: ch, mimeCandidates.getOrNull(mimeAttempt))
         // legenda aberta do aparelho para este conteúdo: entra junto como mais uma faixa
@@ -899,6 +943,7 @@ class PlayerActivity : AppCompatActivity() {
         override fun onPlaybackStateChanged(state: Int) {
             if (state == Player.STATE_READY) {
                 retryCount = 0
+                if (!videoShown) { handler.removeCallbacks(noVideoCheck); handler.postDelayed(noVideoCheck, NO_VIDEO_MS) }
                 b.tvStatus.isVisible = false
                 hideError()
                 updateLiveUi()
@@ -918,6 +963,11 @@ class PlayerActivity : AppCompatActivity() {
                     handler.postDelayed(nextEpisode, 4_000)
                 }
             }
+        }
+
+        override fun onRenderedFirstFrame() {
+            videoShown = true
+            handler.removeCallbacks(noVideoCheck)
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -1133,6 +1183,7 @@ class PlayerActivity : AppCompatActivity() {
 
         b.btnRetry.setOnClickListener {
             hideError()
+            noVideoStep = 0
             retryCount = 0
             mimeAttempt = 0
             channels.getOrNull(index)?.let { startMedia(it) }
@@ -1722,6 +1773,8 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     companion object {
+        /** tempo tocando som sem nenhum quadro de vídeo até o app tentar corrigir */
+        private const val NO_VIDEO_MS = 7_000L
         const val EXTRA_INDEX = "index"
         private const val PIP_ACTION = "com.iptv.player4k.PIP_CONTROL"
         /** Segredo aleatório por processo: outro app não consegue controlar o PiP. */

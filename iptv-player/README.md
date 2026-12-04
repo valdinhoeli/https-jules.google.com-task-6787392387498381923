@@ -35,7 +35,7 @@ em **SD, HD, Full HD e 4K** (incluindo HDR10/HLG/Dolby Vision quando o aparelho 
 
 ## Instalar
 
-1. Baixe o APK `Eli-Player-4K-v1.20.0.apk` (pasta `release/`). Ele atualiza por cima das versões
+1. Baixe o APK `Eli-Player-4K-v1.20.1.apk` (pasta `release/`). Ele atualiza por cima das versões
    anteriores (IPTV Player 4K): o pacote e a assinatura são os mesmos, listas e ajustes são mantidos.
 2. No Android, permita "Instalar apps desconhecidos" para o navegador/gerenciador de arquivos.
 3. Abra o APK e instale. Na Android TV / TV Box, copie o APK via pendrive ou use
@@ -52,6 +52,15 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - Várias listas salvas, atualização manual, User-Agent configurável por lista
 - Parser tolerante: `tvg-logo`, `group-title`, `#EXTGRP`, `#EXTVLCOPT` (user-agent/referrer),
   `#EXTHTTP` e cabeçalhos estilo Kodi (`url|User-Agent=…`)
+
+**1.20.1 — correção: canal tocando só o som**
+- O player percebe quando o canal toca o som mas nenhuma imagem aparece (7 s) e se corrige sozinho, nesta
+  ordem: volta para a outra versão do canal → tira o nível Máximo → desliga o filtro de imagem neste
+  aparelho → se nada resolver, avisa que o aparelho não decodifica o vídeo daquele canal (e o formato)
+- "Melhor versão do canal": versões H.265/HEVC só são escolhidas se o aparelho tiver decodificador de
+  H.265; com a mesma qualidade, a versão H.264 vem primeiro (abre em mais aparelhos)
+- Nível Máximo: em placas de vídeo sem precisão alta (ex.: Mali-400/450 de TV Box), a ampliação bicúbica
+  é pulada em vez de arriscar a imagem
 
 **1.20.0 — imagem melhor nos canais**
 - **Melhor versão do canal automática** (Ajustes → Reprodução, ligado): quando a lista tem o mesmo canal

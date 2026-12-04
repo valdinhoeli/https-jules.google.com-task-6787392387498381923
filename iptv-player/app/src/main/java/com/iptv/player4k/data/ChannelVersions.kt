@@ -17,6 +17,11 @@ object ChannelVersions {
         return if (timeshift.containsMatchIn(name)) "$k+1" else k
     }
 
+    private val hevc = Regex("""(?i)(?<![a-z0-9])(h\.?265|hevc|x265)(?![a-z0-9])""")
+
+    /** Versão marcada como H.265/HEVC no nome (nem todo aparelho mostra a imagem). */
+    fun isHevc(name: String): Boolean = hevc.containsMatchIn(name)
+
     /** Nota da qualidade (maior = melhor). 4K só vale quando o aparelho e a tela aguentam. */
     fun rank(tag: QualityTag?, uhdOk: Boolean): Int = when (tag) {
         QualityTag.UHD -> if (uhdOk) 5 else 0
@@ -63,9 +68,15 @@ object ChannelVersions {
      * Versões melhores que [ch] (a melhor primeiro), sem as que já falharam. Vazio = a própria é a melhor.
      * [keepUhd]: o aparelho decodifica 4K — quem escolheu a versão 4K continua nela mesmo com tela Full HD.
      */
-    fun betterThan(ch: Channel, idx: Index, uhdOk: Boolean, failed: Set<String> = emptySet(), keepUhd: Boolean = uhdOk): List<Channel> {
+    fun betterThan(
+        ch: Channel, idx: Index, uhdOk: Boolean, failed: Set<String> = emptySet(), keepUhd: Boolean = uhdOk,
+        hevcOk: Boolean = true,
+    ): List<Channel> {
         if (keepUhd && ch.qualityTag == QualityTag.UHD) return emptyList()
         val mine = rank(ch.qualityTag, uhdOk)
-        return versionsOf(ch, idx, uhdOk).filter { it.url != ch.url && it.url !in failed && rank(it.qualityTag, uhdOk) > mine }
+        return versionsOf(ch, idx, uhdOk)
+            .filter { it.url != ch.url && it.url !in failed && rank(it.qualityTag, uhdOk) > mine && (hevcOk || !isHevc(it.name)) }
+            // mesma qualidade: H.264 antes de H.265 (abre em mais aparelhos)
+            .sortedWith(compareByDescending<Channel> { rank(it.qualityTag, uhdOk) }.thenBy { isHevc(it.name) })
     }
 }
