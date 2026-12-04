@@ -196,6 +196,13 @@
     <string name="sec_parental">CONTROLE DOS PAIS</string>
     <string name="sec_security">SEGURANÇA E REDE</string>
     <string name="sec_device">APARELHO</string>
+    <string name="set_best_version">Tocar a melhor versão do canal</string>
+    <string name="set_best_version_sum">Quando a lista tem o mesmo canal em SD, HD, FHD ou 4K, toca sozinho a melhor que o aparelho e a tela aguentam. Se ela falhar, volta para a outra.</string>
+    <string name="best_version_now">Melhor versão: %1$s</string>
+    <string name="best_version_fallback">%1$s não abriu: tocando %2$s</string>
+    <string name="versions_menu">Versões deste canal (%1$d)</string>
+    <string name="versions_title">Versões deste canal</string>
+    <string name="versions_auto">Automático (melhor que funcionar)</string>
     <string name="set_force_max_sum">Ignora a internet e usa sempre a maior resolução</string>
     <string name="set_large_buffer_sum">Mais tempo de vídeo guardado: menos travadas</string>
     <string name="set_match_display_sum">Para TVs 4K que mostram o menu em Full HD</string>
@@ -533,16 +540,18 @@
     <string name="audio_pref_title">Áudio preferido</string>
     <string name="enhance_title">Melhorar imagem</string>
     <string name="enhance_menu">Melhorar imagem: %1$s</string>
+    <string name="enhance_max_heavy">O nível Máximo ficou pesado para este aparelho: a imagem continua melhorada no nível Forte.</string>
     <string name="enhance_off_device">(desligada neste aparelho)</string>
     <string name="enhance_failed">Este aparelho não aguentou a melhoria de imagem: ela foi desligada e o vídeo continua normal.</string>
     <string-array name="enhance_levels">
         <item>Desligado</item>
         <item>Leve (recomendado)</item>
         <item>Forte</item>
+        <item>Máximo (amplia SD/HD para Full HD · aparelhos mais fortes)</item>
     </string-array>
     <string name="sec_av">IMAGEM, ÁUDIO E LEGENDAS</string>
     <string name="set_enhance">Melhorar imagem</string>
-    <string name="set_enhance_sum">Mais nitidez, contraste e cor em canais, filmes e séries (até Full HD). Atual: %1$s</string>
+    <string name="set_enhance_sum">Nitidez inteligente (sem realçar chiado), contraste e cor em canais, filmes e séries. No Máximo, vídeo SD/HD é ampliado para Full HD com mais definição. Atual: %1$s</string>
     <string name="set_audio_pref">Áudio preferido</string>
     <string name="set_audio_pref_sum">Escolhido sozinho quando o conteúdo tiver mais de um áudio. Atual: %1$s</string>
     <string name="set_sub_auto">Legenda em português automática</string>

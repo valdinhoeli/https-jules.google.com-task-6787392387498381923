@@ -262,6 +262,16 @@ class PlaylistStore(context: Context) {
         get() = prefs.getBoolean("set_force_max", false)
         set(v) = prefs.edit().putBoolean("set_force_max", v).apply()
 
+    /** Mesmo canal em SD/HD/FHD/4K na lista: toca a melhor versão que o aparelho aguenta. */
+    var autoBestVersion: Boolean
+        get() = prefs.getBoolean("set_best_version", true)
+        set(v) = prefs.edit().putBoolean("set_best_version", v).apply()
+
+    /** Velocidade medida pelo player na última vez (bits/s): o próximo canal já começa nessa qualidade. */
+    var lastBitrate: Long
+        get() = prefs.getLong("player_bitrate", 0L)
+        set(v) = prefs.edit().putLong("player_bitrate", v).apply()
+
     // ---- Legendas, áudio e imagem ----
     /** Liga sozinha a legenda em português quando o conteúdo tiver uma. */
     var subtitleAuto: Boolean

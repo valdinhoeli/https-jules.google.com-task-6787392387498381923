@@ -35,7 +35,7 @@ em **SD, HD, Full HD e 4K** (incluindo HDR10/HLG/Dolby Vision quando o aparelho 
 
 ## Instalar
 
-1. Baixe o APK `Eli-Player-4K-v1.19.0.apk` (pasta `release/`). Ele atualiza por cima das versões
+1. Baixe o APK `Eli-Player-4K-v1.20.0.apk` (pasta `release/`). Ele atualiza por cima das versões
    anteriores (IPTV Player 4K): o pacote e a assinatura são os mesmos, listas e ajustes são mantidos.
 2. No Android, permita "Instalar apps desconhecidos" para o navegador/gerenciador de arquivos.
 3. Abra o APK e instale. Na Android TV / TV Box, copie o APK via pendrive ou use
@@ -52,6 +52,21 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - Várias listas salvas, atualização manual, User-Agent configurável por lista
 - Parser tolerante: `tvg-logo`, `group-title`, `#EXTGRP`, `#EXTVLCOPT` (user-agent/referrer),
   `#EXTHTTP` e cabeçalhos estilo Kodi (`url|User-Agent=…`)
+
+**1.20.0 — imagem melhor nos canais**
+- **Melhor versão do canal automática** (Ajustes → Reprodução, ligado): quando a lista tem o mesmo canal
+  em SD, HD, FHD ou 4K ("Globo SP SD", "BR: Globo SP FHD [H265]"…), o player toca sozinho a melhor que o
+  aparelho e a tela aguentam (4K só com decodificador e tela 4K). Se ela não abrir ou travar seguido,
+  volta sozinho para a próxima, até a versão escolhida. No CH+/CH-, as versões repetidas do mesmo canal
+  são puladas. No botão HQ: **Versões deste canal** para fixar uma versão ou voltar ao automático
+- **Começa em alta qualidade**: o player lembra a velocidade da internet da última vez e já abre os
+  canais adaptativos (HLS/DASH) nessa qualidade, em vez de começar em SD; sobe de qualidade mais rápido
+- **Melhorar imagem** refeito: nitidez inteligente (estilo CAS), que reforça contornos sem realçar chiado e
+  blocos de compressão, com mais precisão de cálculo nas TVs. Novo nível **Máximo**: vídeo SD/HD é ampliado
+  para Full HD com interpolação bicúbica antes da nitidez; se o aparelho perder quadros, desce sozinho para Forte
+- **YouTube em alta definição**: o player do YouTube abre como navegador de computador e em tela de
+  1920 pixels ou mais (antes, em "tamanho de celular", o YouTube costumava limitar a 360p–720p);
+  a barra de cima mostra a qualidade atual (ex.: "Full HD 1080p")
 
 **1.19.0 — catálogo de canais do YouTube por categoria**
 - **Ajustes → Canais do YouTube → Escolher canais do YouTube**: mais de 80 canais com transmissão ao vivo,

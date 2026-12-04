@@ -449,6 +449,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         live = filtered
         byUrl = index
         Session.live = live
+        // versões SD/HD/FHD/4K do mesmo canal já indexadas antes do primeiro play
+        val forVersions = live
+        viewModelScope.launch(Dispatchers.Default) { runCatching { com.iptv.player4k.data.ChannelVersions.indexOf(forVersions) } }
         Session.allGroups = groups
         _state.update { it.copy(totalCount = live.size) }
         appliedProfileId = appliedFor

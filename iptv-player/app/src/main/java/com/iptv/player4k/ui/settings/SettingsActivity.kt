@@ -73,6 +73,7 @@ class SettingsActivity : AppCompatActivity() {
 
         header(R.string.sec_playback)
         switch(R.drawable.ic_play, R.string.set_start_last, R.string.set_start_last_sum, store.startLastChannel) { store.startLastChannel = it }
+        switch(R.drawable.ic_hq, R.string.set_best_version, R.string.set_best_version_sum, store.autoBestVersion) { store.autoBestVersion = it }
         switch(R.drawable.ic_hq, R.string.set_force_max, R.string.set_force_max_sum, store.forceMaxQuality) { store.forceMaxQuality = it }
         switch(R.drawable.ic_refresh, R.string.set_large_buffer, R.string.set_large_buffer_sum, store.largeBuffer) { store.largeBuffer = it }
         switch(R.drawable.ic_tv, R.string.set_match_display, R.string.set_match_display_sum, store.matchDisplayMode) { store.matchDisplayMode = it }
@@ -101,10 +102,10 @@ class SettingsActivity : AppCompatActivity() {
         // ---- imagem, áudio e legendas (valem para canais, filmes e séries) ----
         header(R.string.sec_av)
         val levels = resources.getStringArray(R.array.enhance_levels)
-        val enhanceNow = levels[store.enhanceLevel.coerceIn(0, 2)] +
+        val enhanceNow = levels[store.enhanceLevel.coerceIn(0, 3)] +
             if (store.enhanceBroken && store.enhanceLevel > 0) " " + getString(R.string.enhance_off_device) else ""
         row(R.drawable.ic_hq, getString(R.string.set_enhance), getString(R.string.set_enhance_sum, enhanceNow)) {
-            choose(R.string.set_enhance, levels, store.enhanceLevel.coerceIn(0, 2)) { store.enhanceLevel = it; store.enhanceBroken = false }
+            choose(R.string.set_enhance, levels, store.enhanceLevel.coerceIn(0, 3)) { store.enhanceLevel = it; store.enhanceBroken = false }
         }
         val audioKeys = arrayOf("pt", "orig", "en", "es")
         val audioNames = arrayOf(getString(R.string.audio_pref_pt), getString(R.string.audio_pref_orig),

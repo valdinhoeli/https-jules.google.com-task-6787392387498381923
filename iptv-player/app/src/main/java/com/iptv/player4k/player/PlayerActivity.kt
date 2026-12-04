@@ -64,6 +64,7 @@ import com.iptv.player4k.data.Channel
 import com.iptv.player4k.data.ContentKind
 import com.iptv.player4k.data.Progress
 import com.iptv.player4k.data.Session
+import com.iptv.player4k.data.ChannelVersions
 import com.iptv.player4k.util.Fmt
 import com.iptv.player4k.data.Http
 import com.iptv.player4k.data.PlaybackQueue
@@ -87,6 +88,17 @@ class PlayerActivity : AppCompatActivity() {
     /** Tentativas de tipo de stream (ex.: progressivo -> HLS) para URLs sem extensão. */
     private var mimeCandidates: List<String?> = listOf(null)
     private var mimeAttempt = 0
+
+    // ---- melhor versão do canal (mesmo canal em SD/HD/FHD/4K na lista) ----
+    /** versão realmente tocada de cada canal da fila (endereço original → versão escolhida) */
+    private val chosen = HashMap<String, Channel>()
+    /** canais com versão escolhida à mão no menu (não troca sozinho) */
+    private val manualVersion = HashSet<String>()
+    private var versionJob: kotlinx.coroutines.Job? = null
+    private val uhdOk by lazy { DeviceVideo.uhdWorthIt(this) }
+    private val keepUhd by lazy { DeviceVideo.canDecode4k() }
+    /** medidor de velocidade do player (guardado ao fechar: o próximo canal já começa nessa qualidade) */
+    private var bandwidthMeter: androidx.media3.exoplayer.upstream.DefaultBandwidthMeter? = null
     private var retryCount = 0
     private var consumedKey = -1
     private lateinit var panel: ChannelPanel
@@ -154,6 +166,8 @@ class PlayerActivity : AppCompatActivity() {
         val ch = channels.getOrNull(index) ?: return
         val now = android.os.SystemClock.elapsedRealtime()
         while (liveReconnects.isNotEmpty() && now - liveReconnects.first() > 60_000L) liveReconnects.removeFirst()
+        // versão melhor travando seguido: volta para a de baixo
+        if (liveReconnects.size >= 3 && chosen[ch.url] != null) { liveReconnects.clear(); if (fallbackVersion(ch)) return }
         if (liveReconnects.size >= 8) return
         liveReconnects.addLast(now)
         lastLivePos = -1L; stuckSince = now; bufferingSince = 0L
@@ -406,8 +420,27 @@ class PlayerActivity : AppCompatActivity() {
                 .build()
         }
 
+        // começa já na qualidade que a internet aguentou da última vez (em vez de SD e ir subindo devagar)
+        val saved = store.lastBitrate
+        val metered = runCatching {
+            (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).isActiveNetworkMetered
+        }.getOrDefault(false)
+        val initial = (if (saved > 0) saved * 8 / 10 else if (metered) 2_500_000L else 6_000_000L)
+            .coerceIn(1_500_000L, 40_000_000L)
+        val meter = androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.Builder(this)
+            .setInitialBitrateEstimate(initial)
+            .build()
+        bandwidthMeter = meter
+        // sobe de qualidade após 5 s de folga (padrão 10 s) e usa 80% da banda medida (padrão 70%)
+        val selector = androidx.media3.exoplayer.trackselection.DefaultTrackSelector(
+            this,
+            androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection.Factory(5_000, 25_000, 25_000, 0.8f),
+        )
+
         val p = ExoPlayer.Builder(this, renderers)
             .setLoadControl(loadControl)
+            .setBandwidthMeter(meter)
+            .setTrackSelector(selector)
             .build()
 
         // Sem limite pelo tamanho da tela: permite 4K quando a banda suporta.
@@ -428,6 +461,19 @@ class PlayerActivity : AppCompatActivity() {
         PlayerPrefs.styleSubtitles(b.playerView.subtitleView, store)
 
         p.addListener(listener)
+        // "Máximo" pesado demais para o aparelho (perde 50+ quadros em menos de 20 s): desce para "Forte"
+        p.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onDroppedVideoFrames(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long,
+            ) {
+                if (!effectsOn || store.enhanceLevel != ImageEnhancer.MAX || droppedFrames < 50 || elapsedMs > 20_000) return
+                store.enhanceLevel = ImageEnhancer.STRONG
+                handler.post {
+                    Toast.makeText(this@PlayerActivity, R.string.enhance_max_heavy, Toast.LENGTH_LONG).show()
+                    restartPlayback()
+                }
+            }
+        })
         b.playerView.player = p
         b.playerView.resizeMode = resizeModes[store.resizeMode.coerceIn(0, resizeModes.lastIndex)]
         player = p
@@ -445,6 +491,8 @@ class PlayerActivity : AppCompatActivity() {
         handler.removeCallbacks(nextEpisode)
         handler.removeCallbacks(liveWatchdog)
         saveProgress()
+        bandwidthMeter?.bitrateEstimate?.takeIf { it > 0 }?.let { store.lastBitrate = it }
+        bandwidthMeter = null
         keptTracks = player?.takeIf { !isFinishing && channels.isNotEmpty() }
             ?.let { channels[index.coerceIn(0, channels.lastIndex)].url to it.trackSelectionParameters }
         player?.let {
@@ -460,6 +508,7 @@ class PlayerActivity : AppCompatActivity() {
         val ch = channels[index]
         handler.removeCallbacks(retryRunnable)
         handler.removeCallbacks(nextEpisode)
+        versionJob?.cancel()
         retryCount = 0
         mimeAttempt = 0
         lastLivePos = -1L
@@ -538,7 +587,103 @@ class PlayerActivity : AppCompatActivity() {
             @Suppress("DEPRECATION") overridePendingTransition(0, 0)
             return
         }
+        versionJob?.cancel()
+        if (ch.kind == ContentKind.LIVE && store.autoBestVersion && ch.url !in manualVersion) {
+            val all = Session.live
+            val ready = ChannelVersions.readyIndex(all)
+            if (ready != null) {
+                pickVersion(ch, ready)
+                startMedia(ch)
+            } else {
+                // lista enorme ainda sendo indexada: espera (só na primeira vez) fora da tela
+                versionJob = lifecycleScope.launch {
+                    val idx = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { ChannelVersions.indexOf(all) }
+                    if (channels.getOrNull(index)?.url != ch.url) return@launch
+                    pickVersion(ch, idx)
+                    startMedia(ch)
+                }
+            }
+            return
+        }
         startMedia(ch)
+    }
+
+    /** Escolhe a melhor versão do canal que ainda não falhou (ou a própria). */
+    private fun pickVersion(ch: Channel, idx: ChannelVersions.Index) {
+        val before = chosen[ch.url]
+        val best = ChannelVersions.betterThan(ch, idx, uhdOk, ChannelVersions.failed, keepUhd).firstOrNull()
+        if (best == null) {
+            chosen.remove(ch.url)
+            if (before != null) { mimeCandidates = StreamFactory.candidatesFor(ch.url); mimeAttempt = 0 }
+            return
+        }
+        chosen[ch.url] = best
+        mimeCandidates = StreamFactory.candidatesFor(best.url)
+        mimeAttempt = 0
+        tvTitle.text = best.name
+        bindBanner(b.bannerOsd, ch)
+        if (before?.url != best.url) {
+            Toast.makeText(this, getString(R.string.best_version_now, best.qualityTag?.label ?: best.name), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /**
+     * A versão melhor não abriu (ou trava sem parar): marca como falha e vai para a próxima,
+     * até voltar à versão que a pessoa escolheu na lista. false = já estava na original.
+     */
+    private fun fallbackVersion(ch: Channel): Boolean {
+        val alt = chosen[ch.url] ?: return false
+        ChannelVersions.failed += alt.url
+        val next = if (ch.url in manualVersion) null else ChannelVersions.readyIndex(Session.live)
+            ?.let { ChannelVersions.betterThan(ch, it, uhdOk, ChannelVersions.failed, keepUhd).firstOrNull() }
+        if (next != null) chosen[ch.url] = next else chosen.remove(ch.url)
+        manualVersion.remove(ch.url)
+        val now = next ?: ch
+        retryCount = 0
+        mimeAttempt = 0
+        mimeCandidates = StreamFactory.candidatesFor(now.url)
+        tvTitle.text = now.name
+        bindBanner(b.bannerOsd, ch)
+        Toast.makeText(this, getString(R.string.best_version_fallback,
+            alt.qualityTag?.label ?: alt.name, now.qualityTag?.label ?: now.name), Toast.LENGTH_LONG).show()
+        startMedia(ch)
+        return true
+    }
+
+    /** Menu "Versões deste canal": automático ou uma versão fixa. */
+    private fun showVersionsDialog() {
+        val ch = channels.getOrNull(index) ?: return
+        val idx = ChannelVersions.readyIndex(Session.live) ?: ChannelVersions.indexOf(Session.live)
+        val list = ChannelVersions.versionsOf(ch, idx, uhdOk)
+        val cur = chosen[ch.url] ?: ch
+        val labels = listOf(getString(R.string.versions_auto)) +
+            list.map { v -> v.name + (if (v.url == cur.url) "  ▶" else "") + (if (v.url in ChannelVersions.failed) "  ⚠" else "") }
+        val sel = if (ch.url !in manualVersion) 0 else list.indexOfFirst { it.url == cur.url } + 1
+        MaterialAlertDialogBuilder(this).setTitle(R.string.versions_title)
+            .setSingleChoiceItems(labels.toTypedArray(), sel) { d, which ->
+                d.dismiss()
+                retryCount = 0
+                hideError()
+                if (which == 0) {
+                    manualVersion.remove(ch.url)
+                    ChannelVersions.failed.removeAll(list.map { it.url }.toSet()) // nova chance para todas
+                    chosen.remove(ch.url)
+                    mimeCandidates = StreamFactory.candidatesFor(ch.url)
+                    mimeAttempt = 0
+                    tvTitle.text = ch.name
+                    if (store.autoBestVersion) pickVersion(ch, idx)
+                } else {
+                    val v = list[which - 1]
+                    manualVersion += ch.url
+                    ChannelVersions.failed.remove(v.url)
+                    if (v.url == ch.url) chosen.remove(ch.url) else chosen[ch.url] = v
+                    mimeCandidates = StreamFactory.candidatesFor(v.url)
+                    mimeAttempt = 0
+                    tvTitle.text = v.name
+                }
+                bindBanner(b.bannerOsd, ch)
+                startMedia(ch)
+            }.showTracked()
     }
 
     private var resumeDialog: androidx.appcompat.app.AlertDialog? = null
@@ -636,7 +781,7 @@ class PlayerActivity : AppCompatActivity() {
 
         v.tvBnNumber.isVisible = live
         v.tvBnNumber.text = (index + 1).toString()
-        v.tvBnChannel.text = if (live) ch.name else ch.group
+        v.tvBnChannel.text = if (live) (chosen[ch.url]?.name ?: ch.name) else ch.group
         v.tvBnTech.text = techLabel
         v.tvBnTech.isVisible = false
         v.tvBnLive.isVisible = live
@@ -720,7 +865,8 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun startMedia(ch: Channel) {
         val p = player ?: return
-        val main = StreamFactory.create(this, ch, mimeCandidates.getOrNull(mimeAttempt))
+        // pode ser outra versão (FHD/4K) do mesmo canal
+        val main = StreamFactory.create(this, chosen[ch.url] ?: ch, mimeCandidates.getOrNull(mimeAttempt))
         // legenda aberta do aparelho para este conteúdo: entra junto como mais uma faixa
         val ext = externalSubs[ch.url]
         val source = if (ext == null) main else runCatching {
@@ -850,6 +996,7 @@ class PlayerActivity : AppCompatActivity() {
             }
         }
         b.tvStatus.isVisible = false
+        if (ch.kind == ContentKind.LIVE && fallbackVersion(ch)) return
         showError(error)
     }
 
@@ -997,9 +1144,14 @@ class PlayerActivity : AppCompatActivity() {
         if (channels.isEmpty()) return
         // CH+/CH-: pula canais que o perfil em uso não pode ver (em vez de parar no bloqueado)
         var i = index
+        // com "melhor versão" ligada, "Globo SD/HD/FHD" seguidos tocariam a mesma imagem: pula as repetidas
+        val curKey = if (store.autoBestVersion) channels.getOrNull(index)?.let { ChannelVersions.key(it.name) }.orEmpty() else ""
         for (step in 1..channels.size) {
             i = (i + delta).mod(channels.size)
-            if (!liveBlocked(channels[i])) break
+            if (liveBlocked(channels[i])) continue
+            if (curKey.isNotEmpty() && step < channels.size && channels[i].kind == ContentKind.LIVE &&
+                ChannelVersions.key(channels[i].name) == curKey) continue
+            break
         }
         index = i
         playCurrent()
@@ -1206,13 +1358,13 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun enhanceName(level: Int): String =
-        resources.getStringArray(R.array.enhance_levels)[level.coerceIn(0, 2)] +
+        resources.getStringArray(R.array.enhance_levels)[level.coerceIn(0, 3)] +
             if (store.enhanceBroken && level > 0) " " + getString(R.string.enhance_off_device) else ""
 
     private fun showEnhanceDialog() {
         val names = resources.getStringArray(R.array.enhance_levels)
         MaterialAlertDialogBuilder(this).setTitle(R.string.enhance_title)
-            .setSingleChoiceItems(names, store.enhanceLevel.coerceIn(0, 2)) { d, which ->
+            .setSingleChoiceItems(names, store.enhanceLevel.coerceIn(0, 3)) { d, which ->
                 d.dismiss()
                 store.enhanceLevel = which
                 store.enhanceBroken = false // a pessoa escolheu de novo: tenta outra vez
@@ -1293,6 +1445,10 @@ class PlayerActivity : AppCompatActivity() {
         }
         entries += tracks
         if (type == C.TRACK_TYPE_VIDEO) {
+            channels.getOrNull(index)?.takeIf { it.kind == ContentKind.LIVE }?.let { ch ->
+                val n = ChannelVersions.readyIndex(Session.live)?.let { ChannelVersions.versionsOf(ch, it, uhdOk).size } ?: 0
+                if (n > 1) entries += Entry(getString(R.string.versions_menu, n), false, 0) { showVersionsDialog() }
+            }
             entries += Entry(getString(R.string.enhance_menu, enhanceName(store.enhanceLevel)), false, 0) { showEnhanceDialog() }
         }
 

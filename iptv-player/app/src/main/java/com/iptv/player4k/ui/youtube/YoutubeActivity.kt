@@ -97,6 +97,8 @@ class YoutubeActivity : AppCompatActivity() {
         w.settings.mediaPlaybackRequiresUserGesture = false
         w.settings.loadWithOverviewMode = true
         w.settings.useWideViewPort = true
+        // como navegador de computador: o YouTube entrega Full HD/4K (no modo celular costuma limitar a 360p–720p)
+        w.settings.userAgentString = DESKTOP_UA
         // sem acesso a arquivos/conteúdo do aparelho pela página
         w.settings.allowFileAccess = false
         w.settings.allowContentAccess = false
@@ -130,7 +132,8 @@ class YoutubeActivity : AppCompatActivity() {
         resolveJob?.cancel()
         handler.removeCallbacks(loadTimeout)
         b.tvTitle.text = ch.name
-        b.tvSub.text = getString(R.string.yt_sub_fmt, ch.group.ifBlank { YouTube.GROUP })
+        subBase = getString(R.string.yt_sub_fmt, ch.group.ifBlank { YouTube.GROUP })
+        b.tvSub.text = subBase
         b.errorBox.isVisible = false
         b.loading.isVisible = true
         showBar()
@@ -180,7 +183,7 @@ class YoutubeActivity : AppCompatActivity() {
         val list = (e as? YouTube.Embed.Playlist)?.let { "listType:'playlist',list:'${it.list}'," } ?: ""
         return """
         <!doctype html><html><head>
-        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <meta name="viewport" content="width=${layoutWidth()}">
         <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{position:fixed;inset:0;width:100%;height:100%}</style>
         </head><body><div id="p"></div>
         <script src="https://www.youtube.com/iframe_api"></script>
@@ -194,7 +197,8 @@ class YoutubeActivity : AppCompatActivity() {
               events:{
                 onReady:function(e){e.target.playVideo();},
                 onError:function(e){App.onError(String(e.data));},
-                onStateChange:function(e){ if(e.data===1) App.onPlaying(); if(e.data===0) App.onEnded(); }
+                onPlaybackQualityChange:function(e){App.onQuality(String(e.data));},
+                onStateChange:function(e){ if(e.data===1){ App.onPlaying(); App.onQuality(String(e.target.getPlaybackQuality())); } if(e.data===0) App.onEnded(); }
               }});
           }
           setTimeout(function(){ if(!window.YT||!YT.Player) App.onError('load'); }, 15000);
@@ -202,7 +206,37 @@ class YoutubeActivity : AppCompatActivity() {
         """.trimIndent()
     }
 
+    /**
+     * Largura da página em pixels reais da tela (no mínimo 1920): o player do YouTube escolhe a
+     * resolução pelo tamanho dele na página, então em "tamanho de celular" ficaria em baixa qualidade.
+     */
+    private fun layoutWidth(): Int {
+        val m = resources.displayMetrics
+        return maxOf(1920, m.widthPixels, m.heightPixels).coerceAtMost(3840)
+    }
+
+    /** "hd1080" → "Full HD 1080p" (vazio quando o YouTube não informa). */
+    private fun qualityLabel(q: String): String = when (q) {
+        "highres", "hd2880", "hd2160" -> "4K"
+        "hd1440" -> "1440p"
+        "hd1080" -> "Full HD 1080p"
+        "hd720" -> "HD 720p"
+        "large" -> "480p"
+        "medium" -> "360p"
+        "small" -> "240p"
+        "tiny" -> "144p"
+        else -> ""
+    }
+
+    private var subBase: String = ""
+
     private inner class Bridge {
+        @android.webkit.JavascriptInterface
+        fun onQuality(q: String) = runOnUiThread {
+            val label = qualityLabel(q)
+            b.tvSub.text = if (label.isEmpty()) subBase else "$subBase  ·  $label"
+        }
+
         @android.webkit.JavascriptInterface
         fun onError(code: String) = runOnUiThread { showError(false) }
 
@@ -331,6 +365,8 @@ class YoutubeActivity : AppCompatActivity() {
     companion object {
         private const val EXTRA_INDEX = "index"
         private const val BASE = "https://iptvplayer4k.app/"
+        private const val DESKTOP_UA =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
         /** @nome já resolvidos nesta execução */
         private val resolved = java.util.concurrent.ConcurrentHashMap<String, YouTube.Embed>()
 
