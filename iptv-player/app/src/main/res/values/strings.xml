@@ -610,6 +610,19 @@
     <string name="ytc_empty">Nenhum canal escolhido. Abra uma categoria e marque os canais.</string>
     <string name="set_auto_epg">Guia automático de outras fontes</string>
     <string name="set_auto_epg_sum">Canais sem programação recebem o guia de fontes públicas do Brasil, sozinhos (atualiza a cada 12 h)</string>
+    <string name="sec_list_refresh">ATUALIZAÇÃO DA LISTA</string>
+    <string name="set_list_refresh">Atualizar a lista sozinha</string>
+    <string name="set_list_refresh_info">Ao abrir, o app usa a lista salva no aparelho (abre na hora, sem baixar). Ela só é baixada de novo, em segundo plano, quando passa o prazo escolhido. Para atualizar na hora, use o botão Atualizar da tela inicial.</string>
+    <string name="refresh_on_open">Toda vez que abrir o app</string>
+    <string name="refresh_manual">Só quando eu mandar (manual)</string>
+    <plurals name="refresh_every">
+        <item quantity="one">Todo dia</item>
+        <item quantity="other">A cada %d dias</item>
+    </plurals>
+    <string name="refresh_last">Baixada em %s</string>
+    <string name="refresh_next">próxima: %s</string>
+    <string name="refresh_never">ainda não baixada</string>
+    <string name="refresh_file">Lista de arquivo: só muda quando você escolher outro arquivo</string>
     <string name="sec_guide">GUIA DE PROGRAMAÇÃO</string>
     <string name="yt_sub_fmt">%1$s · ao vivo</string>
 </resources>

@@ -35,7 +35,7 @@ em **SD, HD, Full HD e 4K** (incluindo HDR10/HLG/Dolby Vision quando o aparelho 
 
 ## Instalar
 
-1. Baixe o APK `Eli-Player-4K-v1.22.0.apk` (pasta `release/`). Ele atualiza por cima das versões
+1. Baixe o APK `Eli-Player-4K-v1.23.0.apk` (pasta `release/`). Ele atualiza por cima das versões
    anteriores (IPTV Player 4K): o pacote e a assinatura são os mesmos, listas e ajustes são mantidos.
 2. No Android, permita "Instalar apps desconhecidos" para o navegador/gerenciador de arquivos.
 3. Abra o APK e instale. Na Android TV / TV Box, copie o APK via pendrive ou use
@@ -52,6 +52,15 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - Várias listas salvas, atualização manual, User-Agent configurável por lista
 - Parser tolerante: `tvg-logo`, `group-title`, `#EXTGRP`, `#EXTVLCOPT` (user-agent/referrer),
   `#EXTHTTP` e cabeçalhos estilo Kodi (`url|User-Agent=…`)
+
+**1.23.0 — lista abre na hora, atualização no prazo que você escolher**
+- Ao sair e entrar no app, a lista **não é baixada de novo**: abre na hora com o que está salvo no aparelho
+- Novo ajuste **Atualizar a lista sozinha** (Ajustes → Atualização da lista): toda vez que abrir, todo dia,
+  a cada **3** (padrão), **5**, **7**, **15** ou **30 dias**, ou **só manual**. O resumo mostra quando a lista
+  foi baixada e quando será a próxima
+- Quando vence o prazo, a lista é baixada em segundo plano, sem tela de "carregando"; se a internet falhar,
+  continua a lista salva. O catálogo de filmes e séries (Xtream) segue o mesmo prazo
+- O botão **Atualizar** da tela inicial continua baixando na hora. O guia de programação continua a cada 12 h
 
 **1.22.0 — adicionar lista pelo celular (QR code)**
 - Na janela "Adicionar lista", botão **Adicionar pelo celular (QR code)**: a TV mostra um QR code; com o

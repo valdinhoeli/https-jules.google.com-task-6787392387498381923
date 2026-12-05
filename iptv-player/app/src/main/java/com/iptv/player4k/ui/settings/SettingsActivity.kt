@@ -16,6 +16,7 @@ import androidx.core.view.updatePadding
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.iptv.player4k.BuildConfig
 import com.iptv.player4k.R
+import com.iptv.player4k.data.AutoRefresh
 import com.iptv.player4k.data.Http
 import com.iptv.player4k.data.PlaylistStore
 import com.iptv.player4k.data.Session
@@ -76,6 +77,16 @@ class SettingsActivity : AppCompatActivity() {
         header(R.string.sec_home)
         switch(R.drawable.ic_sports, R.string.set_home_sports, R.string.set_home_sports_sum, store.homeShowSports) { store.homeShowSports = it }
         switch(R.drawable.ic_movie, R.string.set_home_recent, R.string.set_home_recent_sum, store.homeShowRecent) { store.homeShowRecent = it }
+
+        header(R.string.sec_list_refresh)
+        val days = store.listRefreshDays
+        row(R.drawable.ic_refresh, getString(R.string.set_list_refresh), refreshSummary(days)) {
+            val opts = AutoRefresh.OPTIONS
+            choose(R.string.set_list_refresh, opts.map { refreshLabel(it) }.toTypedArray(), opts.indexOf(days)) {
+                store.listRefreshDays = opts[it]
+            }
+        }
+        info(R.string.set_list_refresh_info)
 
         header(R.string.sec_guide)
         switch(R.drawable.ic_guide, R.string.set_auto_epg, R.string.set_auto_epg_sum, store.autoEpg) { store.autoEpg = it }
@@ -420,6 +431,29 @@ class SettingsActivity : AppCompatActivity() {
         v.nextFocusLeftId = v.id
         v.nextFocusRightId = v.id
         v.contentDescription = title
+    }
+
+    private fun refreshLabel(days: Int): String = when (days) {
+        AutoRefresh.MANUAL -> getString(R.string.refresh_manual)
+        AutoRefresh.ON_OPEN -> getString(R.string.refresh_on_open)
+        else -> resources.getQuantityString(R.plurals.refresh_every, days, days)
+    }
+
+    /** "A cada 3 dias · Baixada em 05/12 às 14:20 · próxima: 08/12" (da lista em uso). */
+    private fun refreshSummary(days: Int): String {
+        val p = store.selected() ?: return refreshLabel(days)
+        if (p.type == com.iptv.player4k.data.PlaylistType.FILE) return getString(R.string.refresh_file)
+        val fmt = java.text.SimpleDateFormat("dd/MM 'às' HH:mm", java.util.Locale("pt", "BR"))
+        val parts = mutableListOf(refreshLabel(days))
+        if (p.updatedAt <= 0L) parts += getString(R.string.refresh_never)
+        else {
+            parts += getString(R.string.refresh_last, fmt.format(java.util.Date(p.updatedAt)))
+            val next = AutoRefresh.nextAt(p.updatedAt, days)
+            if (next != null && days != AutoRefresh.ON_OPEN) {
+                parts += getString(R.string.refresh_next, java.text.SimpleDateFormat("dd/MM", java.util.Locale("pt", "BR")).format(java.util.Date(next)))
+            }
+        }
+        return parts.joinToString(" · ")
     }
 
     /** Escolha única; ao escolher, salva e redesenha a tela (o resumo mostra o valor novo). */

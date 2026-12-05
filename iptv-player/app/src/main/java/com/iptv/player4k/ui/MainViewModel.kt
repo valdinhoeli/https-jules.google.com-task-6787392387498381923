@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.iptv.player4k.R
+import com.iptv.player4k.data.AutoRefresh
 import com.iptv.player4k.data.AccountInfo
 import com.iptv.player4k.data.Channel
 import com.iptv.player4k.data.XtreamApi
@@ -223,7 +224,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(groups = emptyList(), channels = emptyList(), totalCount = 0, allCount = 0) }
         }
         Session.playlist = p
-        _state.update { it.copy(playlist = p, hasPlaylists = true, loading = true, error = null) }
+        // atualização em segundo plano: a lista salva continua na tela, sem "carregando"
+        _state.update { it.copy(playlist = p, hasPlaylists = true, loading = !quiet || all.isEmpty(), error = null) }
         loadJob = viewModelScope.launch {
             try {
                 com.iptv.player4k.util.Perf.mark("lista: início")
@@ -244,12 +246,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val creds = XtreamCreds.fromPlaylist(saved) ?: XtreamCreds.fromChannels(all)
                 Session.creds = creds
                 val extrasForce = forceRefresh && !quiet
-                loadLibrary(saved, extrasForce, creds, repo.fingerprint(saved))
+                val maxAge = AutoRefresh.maxAgeMs(store.listRefreshDays)
+                loadLibrary(saved, extrasForce, creds, repo.fingerprint(saved), maxAge)
                 loadEpg(saved, result.tvgUrls, extrasForce, creds)
                 loadAccount(saved, creds, forceRefresh)
-                // lista baixada há mais de 24 h: atualiza sozinha em segundo plano
+                // ao abrir, usa o que está salvo; só baixa de novo (em segundo plano) quando
+                // passar o prazo escolhido nos Ajustes (todo dia, 3, 5, 7… dias ou só manual)
                 if (!forceRefresh && saved.type != PlaylistType.FILE &&
-                    System.currentTimeMillis() - saved.updatedAt > AUTO_REFRESH_MS
+                    AutoRefresh.isDue(saved.updatedAt, System.currentTimeMillis(), store.listRefreshDays)
                 ) {
                     viewModelScope.launch { load(saved, forceRefresh = true, quiet = true) }
                 }
@@ -268,7 +272,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun loadLibrary(p: Playlist, force: Boolean, creds: XtreamCreds?, m3uFp: String) {
+    private fun loadLibrary(p: Playlist, force: Boolean, creds: XtreamCreds?, m3uFp: String, maxAge: Long) {
         libJob?.cancel()
         if (_library.value.library.isEmpty) _library.update { it.copy(loading = true, error = null) }
         val channels = all
@@ -279,11 +283,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     libraryRepo.load(p, channels, false, creds, m3uFp, offline = true)?.let { cached ->
                         publishLibrary(cached)
                         com.iptv.player4k.util.Perf.mark("catálogo (cache): ${cached.movies.size} filmes, ${cached.series.size} séries")
-                        if (!libraryRepo.isStale(p, creds)) return@launch
+                        if (!libraryRepo.isStale(p, creds, maxAge)) return@launch
                     }
                 }
-                // 2) internet (primeira vez, atualização manual ou catálogo com mais de 24 h)
-                val lib = libraryRepo.load(p, channels, force, creds, m3uFp) ?: return@launch
+                // 2) internet (primeira vez, atualização manual ou catálogo vencido)
+                val lib = libraryRepo.load(p, channels, force, creds, m3uFp, maxAgeMs = maxAge) ?: return@launch
                 com.iptv.player4k.util.Perf.mark("catálogo: ${lib.movies.size} filmes, ${lib.series.size} séries")
                 publishLibrary(lib)
             } catch (e: CancellationException) {
@@ -635,7 +639,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         private const val ACCOUNT_TTL_MS = 6 * 60 * 60 * 1000L
-        private const val AUTO_REFRESH_MS = 24 * 60 * 60 * 1000L
         const val GROUP_ALL = "\u0000all"
         const val GROUP_FAV = "\u0000fav"
         const val GROUP_RECENT = "\u0000recent"

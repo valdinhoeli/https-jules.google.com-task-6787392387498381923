@@ -273,6 +273,11 @@ class PlaylistStore(context: Context) {
         get() = prefs.getBoolean("set_auto_epg", true)
         set(v) = prefs.edit().putBoolean("set_auto_epg", v).apply()
 
+    /** Dias entre as atualizações automáticas da lista (ver [AutoRefresh]). */
+    var listRefreshDays: Int
+        get() = AutoRefresh.normalize(prefs.getInt("set_list_refresh", AutoRefresh.DEFAULT))
+        set(v) = prefs.edit().putInt("set_list_refresh", AutoRefresh.normalize(v)).apply()
+
     var lastBitrate: Long
         get() = prefs.getLong("player_bitrate", 0L)
         set(v) = prefs.edit().putLong("player_bitrate", v).apply()

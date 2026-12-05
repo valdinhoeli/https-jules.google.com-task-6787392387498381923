@@ -22,11 +22,13 @@ class LibraryRepository(private val context: Context) {
      */
     suspend fun load(
         p: Playlist, channels: List<Channel>, force: Boolean, creds: XtreamCreds?,
-        m3uFingerprint: String = "", offline: Boolean = false,
+        m3uFingerprint: String = "", offline: Boolean = false, maxAgeMs: Long = TTL,
     ): Library? = withContext(Dispatchers.IO) {
         synchronized(lockFor(p.id)) {
             val fp = fingerprint(p, creds, m3uFingerprint)
-            if (!force && fp != null) {
+            // pela internet e com o catálogo do painel vencido: baixa de novo (o retrato salvo seria o antigo)
+            val expired = !offline && isStale(p, creds, maxAgeMs)
+            if (!force && fp != null && !expired) {
                 memo[p.id]?.takeIf { it.first == fp }?.let { return@withContext it.second }
                 Snapshot.readLibrary(context, p.id, fp)?.let { memo[p.id] = fp to it; return@withContext it }
             }
@@ -34,7 +36,7 @@ class LibraryRepository(private val context: Context) {
 
             val fromM3u = { LibraryBuilder.fromChannels(channels) }
             val lib = if (creds == null) fromM3u() else try {
-                val l = loadXtream(p, creds, force, network = !offline)
+                val l = loadXtream(p, creds, force, network = !offline, maxAgeMs = maxAgeMs)
                 if (l.isEmpty) fromM3u() else l
             } catch (e: Exception) {
                 if (offline) return@withContext null
@@ -61,23 +63,28 @@ class LibraryRepository(private val context: Context) {
         return "xt:${creds.hashCode()}:" + files.joinToString(",") { "${it.length()}:${it.lastModified()}" }
     }
 
-    /** Catálogo do painel com mais de 24 h (vale atualizar em segundo plano). */
-    fun isStale(p: Playlist, creds: XtreamCreds?): Boolean {
+    /** Catálogo do painel mais velho que [maxAgeMs] (vale atualizar em segundo plano). */
+    fun isStale(p: Playlist, creds: XtreamCreds?, maxAgeMs: Long = TTL): Boolean {
         if (creds == null) return false
         val f = File(dir(p), "get_vod_streams.json")
-        return !f.exists() || System.currentTimeMillis() - f.lastModified() > TTL
+        return !f.exists() || stale(f, maxAgeMs)
+    }
+
+    private fun stale(f: File, maxAgeMs: Long): Boolean {
+        if (maxAgeMs == Long.MAX_VALUE) return false
+        val now = System.currentTimeMillis()
+        return now < f.lastModified() || now - f.lastModified() >= maxAgeMs
     }
 
     private fun dir(p: Playlist) = File(context.filesDir, "library/${p.id}")
 
-    private fun loadXtream(p: Playlist, creds: XtreamCreds, force: Boolean, network: Boolean = true): Library {
+    private fun loadXtream(p: Playlist, creds: XtreamCreds, force: Boolean, network: Boolean = true, maxAgeMs: Long = TTL): Library {
         val dir = dir(p).apply { mkdirs() }
         val api = XtreamApi(creds, p.userAgent)
         var lastError: Exception? = null
         fun file(action: String): File? {
             val f = File(dir, "$action.json")
-            val stale = System.currentTimeMillis() - f.lastModified() > TTL
-            if (network && (force || !f.exists() || f.length() == 0L || stale)) {
+            if (network && (force || !f.exists() || f.length() == 0L || stale(f, maxAgeMs))) {
                 try {
                     // catálogo do painel gravado cifrado (chave do Keystore)
                     api.download(action, f) { com.iptv.player4k.security.Crypto.encryptingStream(context, it) }
