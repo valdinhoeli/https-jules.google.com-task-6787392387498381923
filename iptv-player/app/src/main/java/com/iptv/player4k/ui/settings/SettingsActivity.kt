@@ -67,9 +67,18 @@ class SettingsActivity : AppCompatActivity() {
         val c = b.container
         c.removeAllViews()
 
+        // atalho em destaque: tela própria para escolher os canais do YouTube
+        val ytCount = store.youtubeChannels().size
+        row(R.drawable.ic_tv, getString(R.string.ytc_open), getString(R.string.ytc_open_sum, ytCount, YouTubeCatalog.ITEMS.size)) {
+            withPin { openYoutubeChannels() }
+        }
+
         header(R.string.sec_home)
         switch(R.drawable.ic_sports, R.string.set_home_sports, R.string.set_home_sports_sum, store.homeShowSports) { store.homeShowSports = it }
         switch(R.drawable.ic_movie, R.string.set_home_recent, R.string.set_home_recent_sum, store.homeShowRecent) { store.homeShowRecent = it }
+
+        header(R.string.sec_guide)
+        switch(R.drawable.ic_guide, R.string.set_auto_epg, R.string.set_auto_epg_sum, store.autoEpg) { store.autoEpg = it }
 
         header(R.string.sec_playback)
         switch(R.drawable.ic_play, R.string.set_start_last, R.string.set_start_last_sum, store.startLastChannel) { store.startLastChannel = it }
@@ -83,7 +92,8 @@ class SettingsActivity : AppCompatActivity() {
         header(R.string.sec_youtube)
         info(R.string.yt_info)
         val yt = store.youtubeChannels()
-        row(R.drawable.ic_add, getString(R.string.yt_add), getString(R.string.yt_add_sum)) { withPin { chooseYoutube() } }
+        row(R.drawable.ic_add, getString(R.string.yt_add), getString(R.string.yt_add_sum)) { withPin { openYoutubeChannels() } }
+        row(R.drawable.ic_add, getString(R.string.ytc_link_row), getString(R.string.ytc_link_row_sum)) { withPin { addYoutube() } }
         yt.sortedBy { YouTubeCatalog.categoryOf(it)?.ordinal ?: Int.MAX_VALUE }.forEach { e ->
             val cat = YouTubeCatalog.categoryOf(e)?.label ?: getString(R.string.yt_other_short)
             val allDay = YouTubeCatalog.item(e.url)?.allDay == true
@@ -226,55 +236,14 @@ class SettingsActivity : AppCompatActivity() {
 
     /** Adiciona pelo link do canal (@nome, /channel/UC…) ou de uma transmissão; o nome é opcional. */
     /** Escolher do catálogo por categoria (ou colar um link). */
-    private fun chooseYoutube() {
-        val now = store.youtubeChannels()
-        val cats = YouTubeCatalog.Category.entries
-        val labels = cats.map { c ->
-            val items = YouTubeCatalog.of(c)
-            getString(R.string.yt_cat_count, c.label, items.size, items.count { i -> now.any { it.url == i.url } })
-        } + getString(R.string.yt_link_item)
-        MaterialAlertDialogBuilder(this).setTitle(R.string.yt_add)
-            .setItems(labels.toTypedArray()) { _, which ->
-                if (which < cats.size) pickCatalog(cats[which]) else addYoutube()
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .showTracked()
+    private fun openYoutubeChannels() {
+        startActivity(Intent(this, com.iptv.player4k.ui.youtube.YoutubeChannelsActivity::class.java))
     }
 
-    /** Lista da categoria com caixas de marcar: marcados entram no grupo, desmarcados saem. */
-    private fun pickCatalog(cat: YouTubeCatalog.Category) {
-        val items = YouTubeCatalog.of(cat)
-        val now = store.youtubeChannels()
-        val checked = BooleanArray(items.size) { i -> now.any { it.url == items[i].url } }
-        val labels = items.map { i ->
-            listOfNotNull(i.name, i.language, if (i.allDay) getString(R.string.yt_24h) else null).joinToString("  ·  ")
-        }.toTypedArray()
-        var refresh: () -> Unit = {}
-        val d = MaterialAlertDialogBuilder(this).setTitle(cat.label)
-            .setMultiChoiceItems(labels, checked) { _, i, v -> checked[i] = v; refresh() }
-            .setPositiveButton(R.string.yt_save) { _, _ ->
-                val current = store.youtubeChannels()
-                val urls = items.map { it.url }.toSet()
-                val chosen = items.filterIndexed { i, _ -> checked[i] }
-                val kept = current.filter { it.url !in urls || chosen.any { c -> c.url == it.url } }
-                val added = chosen.filter { c -> current.none { it.url == c.url } }.map { it.toEntry() }
-                store.setYoutubeChannels(kept + added)
-                Toast.makeText(this, getString(R.string.yt_saved, cat.label, chosen.size), Toast.LENGTH_SHORT).show()
-                build()
-            }
-            .setNeutralButton(R.string.yt_all, null)
-            .setNegativeButton(R.string.cancel, null)
-            .showTracked()
-        // "Marcar todos" / "Desmarcar todos" sem fechar a lista
-        val all = d.getButton(android.content.DialogInterface.BUTTON_NEUTRAL)
-        fun label() = all.setText(if (checked.all { it }) R.string.yt_none else R.string.yt_all)
-        label()
-        refresh = { label() }
-        all.setOnClickListener {
-            val v = !checked.all { it }
-            for (i in checked.indices) { checked[i] = v; d.listView.setItemChecked(i, v) }
-            label()
-        }
+    /** Volta da tela de canais do YouTube (ou de outra tela): mostra o que mudou. */
+    override fun onRestart() {
+        super.onRestart()
+        build()
     }
 
     private fun addYoutube() {

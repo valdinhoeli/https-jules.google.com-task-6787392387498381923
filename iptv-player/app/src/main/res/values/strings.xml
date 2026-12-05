@@ -172,7 +172,7 @@
     <string name="epg_later">MAIS TARDE</string>
     <string name="epg_ended">JÁ EXIBIDO</string>
     <string name="epg_loading">Carregando guia de programação…</string>
-    <string name="epg_no_source">Esta lista não informa um guia (EPG). Edite a lista e preencha \"URL do guia (EPG)\".</string>
+    <string name="epg_no_source">Nenhum guia encontrado para estes canais (nem na lista nem nas fontes automáticas). Edite a lista e preencha \"URL do guia (EPG)\".</string>
     <string name="epg_error">Guia indisponível: %s</string>
     <string name="epg_no_info">Sem programação</string>
     <string name="epg_go_now">Agora</string>
@@ -563,7 +563,7 @@
     <string name="sec_youtube">CANAIS DO YOUTUBE</string>
     <string name="yt_info">Canais do YouTube que transmitem ao vivo aparecem nos canais ao vivo em grupos por categoria (“YouTube · Notícias”, “YouTube · Economia”…). Tocam no player oficial do YouTube, que pode exibir os anúncios do próprio YouTube. Fora do horário da live, mostra a última transmissão do canal.</string>
     <string name="yt_add">Escolher canais do YouTube</string>
-    <string name="yt_add_sum">Por categoria: notícias, mundo, economia, viagem, cultura e conhecimento — ou cole o link de outro canal</string>
+    <string name="yt_add_sum">Por categoria: notícias, mundo, economia, viagem, cultura, conhecimento, esportes, infantil e fé</string>
     <string name="yt_add_btn">Adicionar</string>
     <string name="yt_link_hint">Link do canal ou da transmissão</string>
     <string name="yt_name_hint">Nome (opcional)</string>
@@ -582,15 +582,25 @@
     <string name="yt_ended">A transmissão terminou.</string>
     <string name="yt_retry">Tentar de novo</string>
     <string name="yt_zap_hint">▲/▼ ou CH+/CH− trocam de canal</string>
-    <string name="yt_cat_count">%1$s  (%2$d canais · %3$d na sua lista)</string>
-    <string name="yt_link_item">Colar o link de outro canal ou live…</string>
-    <string name="yt_save">Salvar</string>
     <string name="yt_all">Marcar todos</string>
     <string name="yt_none">Desmarcar todos</string>
-    <string name="yt_saved">%1$s: %2$d canais na sua lista</string>
     <string name="yt_pick_cat">Em qual categoria colocar %1$s?</string>
     <string name="yt_other">Outros (grupo “YouTube”)</string>
     <string name="yt_other_short">Outros</string>
     <string name="yt_24h">24 h</string>
+    <string name="ytc_title">Canais do YouTube</string>
+    <string name="ytc_open">Canais do YouTube</string>
+    <string name="ytc_open_sum">Escolha por categoria os canais ao vivo do YouTube (%1$d na sua lista · %2$d disponíveis)</string>
+    <string name="ytc_mine">Meus canais (%d)</string>
+    <string name="ytc_tab">%1$s (%2$d/%3$d)</string>
+    <string name="ytc_count">%1$d de %2$d nesta categoria · toque para marcar ou desmarcar</string>
+    <string name="ytc_count_mine">%d canais na sua lista · desmarque para tirar</string>
+    <string name="ytc_link">+ Link</string>
+    <string name="ytc_link_row">Adicionar canal por link</string>
+    <string name="ytc_link_row_sum">Cole o link de outro canal ou live do YouTube</string>
+    <string name="ytc_empty">Nenhum canal escolhido. Abra uma categoria e marque os canais.</string>
+    <string name="set_auto_epg">Guia automático de outras fontes</string>
+    <string name="set_auto_epg_sum">Canais sem programação recebem o guia de fontes públicas do Brasil, sozinhos (atualiza a cada 12 h)</string>
+    <string name="sec_guide">GUIA DE PROGRAMAÇÃO</string>
     <string name="yt_sub_fmt">%1$s · ao vivo</string>
 </resources>

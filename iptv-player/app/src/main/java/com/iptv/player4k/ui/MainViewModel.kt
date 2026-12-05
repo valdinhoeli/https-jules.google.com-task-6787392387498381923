@@ -358,7 +358,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         if (epgRepo.isFresh(cached)) return@launch
                     }
                 }
-                val data = epgRepo.load(p, tvgUrls, channels, force, creds)
+                val data = epgRepo.load(p, tvgUrls, channels, force, creds) { partial ->
+                    // guia da lista já aparece; o das fontes extras chega logo depois
+                    withContext(Dispatchers.Main) {
+                        Session.epg = partial
+                        _epg.value = EpgState(loading = false, data = partial)
+                        refreshSports()
+                    }
+                }
                 com.iptv.player4k.util.Perf.mark("guia pronto")
                 Session.epg = data
                 _epg.value = EpgState(loading = false, data = data, noSource = data == null)

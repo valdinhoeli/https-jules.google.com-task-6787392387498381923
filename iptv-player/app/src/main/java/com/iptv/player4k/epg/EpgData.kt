@@ -62,20 +62,24 @@ class EpgData(
 
     private val logos = ConcurrentHashMap<String, String>()
 
+    /** Id do canal no guia: primeiro um que tenha programação; senão um que tenha só o logo. */
     private fun idFor(ch: Channel): String? {
-        ch.tvgId?.lowercase()?.let { if (it in byId || it in icons) return it }
+        val tid = ch.tvgId?.lowercase()
+        if (tid != null && tid in byId) return tid
+        var onlyLogo = tid?.takeIf { it in icons }
         for (n in listOfNotNull(ch.tvgId, ch.tvgName, ch.name)) {
             val id = nameIndex[nameKey(n)] ?: continue
-            return id
+            if (id in byId) return id
+            if (onlyLogo == null) onlyLogo = id
         }
-        return null
+        return onlyLogo
     }
 
     /** Logo do canal vindo do guia, para canais sem tvg-logo. */
     fun logo(ch: Channel): String? {
         // chamado no bind das listas e no desenho do guia: guarda a resposta ("" = sem logo)
         logos[ch.url]?.let { return it.ifEmpty { null } }
-        val r = idFor(ch)?.let { icons[it] }
+        val r = idFor(ch)?.let { icons[it] } ?: ch.tvgId?.lowercase()?.let { icons[it] }
         if (logos.size < 50_000) logos[ch.url] = r ?: ""
         return r
     }
@@ -113,6 +117,8 @@ class EpgData(
         private val quality = Regex(
             """(?<![a-z0-9])(fhd|uhd|hd|sd|4k|8k|hevc|h265|h264|1080p?|720p?|2160p?|hdr|alt|alt\d|backup|bkp|br|pt|ptbr|tv|canal|channel|ao vivo|live|24h|\d+fps|60fps|\+1)(?![a-z0-9])"""
         )
+        // guias públicos põem a cidade na frente: "São Paulo/SP  AMC", "Sao.Paulo/SP..AMC.br"
+        private val city = Regex("""^[a-z .'\-]{2,40}/[a-z]{2}[\s.]+""")
         private val tld = Regex("""\.(br|pt|us|uk|es|ar|mx|fr|de|it|tv|com)(\.[a-z]{2})?$""")
         private val nonAlnum = Regex("[^a-z0-9]")
         // letras sobrescritas usadas em listas ("ᴴᴰ", "ᶠᴴᴰ", "²") viram letras normais na normalização
@@ -125,6 +131,7 @@ class EpgData(
             val plain = s.map { superscripts[it] ?: it }.joinToString("")
             var k = brackets.replace(Text.normalize(plain), " ").trim()
             k = tld.replace(k, "")
+            k = city.replace(k, "")
             k = prefix.replace(k, "")
             k = k.replace('_', ' ').replace('.', ' ').replace('-', ' ')
             k = quality.replace(k, " ")

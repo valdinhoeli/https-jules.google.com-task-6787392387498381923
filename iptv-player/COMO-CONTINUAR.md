@@ -5,7 +5,7 @@ computador, sem depender do GitHub. Você recebeu 3 arquivos:
 
 | Arquivo | O que é |
 |---|---|
-| `Eli-Player-4K-projeto-v1.20.1.zip` | O projeto completo (esta pasta), pronto para abrir e compilar |
+| `Eli-Player-4K-projeto-v1.21.0.zip` | O projeto completo (esta pasta), pronto para abrir e compilar |
 | `Eli-Player-4K-historico.bundle` | Todo o histórico de versões (git), para guardar ou levar para outro serviço |
 | `Eli-Player-4K-chave-assinatura.zip` | A chave que assina o APK (**guarde com cuidado**, veja abaixo) |
 
@@ -53,7 +53,7 @@ Para conferir a assinatura do APK novo (tem que mostrar o mesmo SHA-256 acima):
 (o `apksigner` fica em `Android/Sdk/build-tools/<versão>/`).
 
 **Versão nova:** aumente `versionCode` (número inteiro, sempre maior) e `versionName` em
-`app/build.gradle.kts`. Versão atual: `versionCode = 38`, `versionName = "1.20.1"`.
+`app/build.gradle.kts`. Versão atual: `versionCode = 39`, `versionName = "1.21.0"`.
 
 ## 3. Histórico de versões (git)
 
@@ -81,9 +81,9 @@ Também dá para trabalhar só no computador, sem nenhum serviço.
 | Pasta | O que tem |
 |---|---|
 | `data/` | Listas (M3U, Xtream, arquivo), catálogo de filmes/séries, validade, KIDS/ESPORTES/NOVELAS, cache cifrado, o que cada perfil assiste (`ProfileFeed.kt`), canais do YouTube (`YouTube.kt`, catálogo por categoria em `YouTubeCatalog.kt`), versões SD/HD/FHD/4K do mesmo canal (`ChannelVersions.kt`) |
-| `epg/` | Guia de programação (XMLTV), eventos esportivos ao vivo |
+| `epg/` | Guia de programação (XMLTV), guia automático de fontes públicas para canais sem guia (`EpgRepository.FALLBACK`), eventos esportivos ao vivo |
 | `player/` | Player (Media3/ExoPlayer), painel de canais e grupos, prévia do guia, filtro de imagem (`ImageEnhancer.kt`), capacidade 4K do aparelho (`DeviceVideo.kt`) |
-| `ui/` | Tela inicial, seções, filmes/séries, detalhes, guia, ajustes, multi-tela, trailer, "Quem está assistindo?" (`profiles/ProfilesActivity.kt`), player do YouTube (`youtube/YoutubeActivity.kt`) |
+| `ui/` | Tela inicial, seções, filmes/séries, detalhes, guia, ajustes, multi-tela, trailer, "Quem está assistindo?" (`profiles/ProfilesActivity.kt`), player do YouTube (`youtube/YoutubeActivity.kt`), escolha dos canais do YouTube por categoria (`youtube/YoutubeChannelsActivity.kt`) |
 | `security/` | Criptografia (Android Keystore), PIN dos pais, tela segura, campos de senha |
 
 ## 6. O GitHub

@@ -268,6 +268,11 @@ class PlaylistStore(context: Context) {
         set(v) = prefs.edit().putBoolean("set_best_version", v).apply()
 
     /** Velocidade medida pelo player na última vez (bits/s): o próximo canal já começa nessa qualidade. */
+    /** Completa o guia com fontes públicas do Brasil para os canais que ficaram sem programação. */
+    var autoEpg: Boolean
+        get() = prefs.getBoolean("set_auto_epg", true)
+        set(v) = prefs.edit().putBoolean("set_auto_epg", v).apply()
+
     var lastBitrate: Long
         get() = prefs.getLong("player_bitrate", 0L)
         set(v) = prefs.edit().putLong("player_bitrate", v).apply()

@@ -35,7 +35,7 @@ em **SD, HD, Full HD e 4K** (incluindo HDR10/HLG/Dolby Vision quando o aparelho 
 
 ## Instalar
 
-1. Baixe o APK `Eli-Player-4K-v1.20.1.apk` (pasta `release/`). Ele atualiza por cima das versões
+1. Baixe o APK `Eli-Player-4K-v1.21.0.apk` (pasta `release/`). Ele atualiza por cima das versões
    anteriores (IPTV Player 4K): o pacote e a assinatura são os mesmos, listas e ajustes são mantidos.
 2. No Android, permita "Instalar apps desconhecidos" para o navegador/gerenciador de arquivos.
 3. Abra o APK e instale. Na Android TV / TV Box, copie o APK via pendrive ou use
@@ -52,6 +52,24 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - Várias listas salvas, atualização manual, User-Agent configurável por lista
 - Parser tolerante: `tvg-logo`, `group-title`, `#EXTGRP`, `#EXTVLCOPT` (user-agent/referrer),
   `#EXTHTTP` e cabeçalhos estilo Kodi (`url|User-Agent=…`)
+
+**1.21.0 — guia automático e muito mais canais do YouTube**
+- **Guia automático de outras fontes** (Ajustes → Guia de programação, ligado): os canais que ficam sem
+  programação recebem o guia de fontes públicas do Brasil (open-epg, epgshare01, Pluto TV), sozinhos,
+  sem precisar mexer em nada — vale até para listas que não informam guia nenhum. O guia da própria lista
+  aparece primeiro; o das fontes extras chega logo depois. Atualiza a cada 12 h
+- O guia da lista nunca é trocado; as fontes extras só preenchem quem está vazio. Entre fontes, fica a de
+  programação mais detalhada (blocos falsos de 24 h no fim dos dados são ignorados)
+- Nomes com cidade na frente ("São Paulo/SP  AMC") agora casam com o canal da lista
+- **Canais do YouTube**: de 90 para 209 canais, 119 novos só do Brasil, todos conferidos (ao vivo e
+  liberados para tocar dentro do app). Notícias (rádios Bandeirantes, Tupi, Gaúcha, TV Justiça,
+  Metrópoles, Estadão, Folha…), Economia (CNN Money, Canal Rural, Terraviva…), Viagem (câmeras ao vivo
+  de praias, cidades, aeroportos e trens do Brasil), Cultura e música (sertanejo, modão, forró, pagode,
+  MPB, bossa nova…), Conhecimento, e três categorias novas: **Esportes**, **Infantil** e **Fé e religião**
+- **Tela própria "Canais do YouTube"** (primeiro item dos Ajustes, com o PIN dos pais): uma aba por
+  categoria e a aba "Meus canais"; cada canal com chave liga/desliga que salva na hora, "Marcar todos" e
+  "+ Link" para outro canal. Funciona com o controle remoto da TV
+- Canais do YouTube "Infantil" entram também na aba KIDS
 
 **1.20.1 — correção: canal tocando só o som**
 - O player percebe quando o canal toca o som mas nenhuma imagem aparece (7 s) e se corrige sozinho, nesta

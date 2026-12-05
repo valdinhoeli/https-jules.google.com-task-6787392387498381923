@@ -10,8 +10,64 @@ object XmltvParser {
         val nameIndex = HashMap<String, String>()
         val keptIds = HashSet<String>()
         val icons = HashMap<String, String>()
+        /** nome -> outros ids com o mesmo nome (o primeiro pode vir sem programação) */
+        internal val alt = HashMap<String, ArrayList<String>>()
+
+        /** Agora (ms): programas que já terminaram não contam para escolher entre fontes. */
+        var now = 0L
+        /** Programa mais longo aceito (fontes públicas põem um "bloco" de 24 h no fim dos dados). */
+        var maxLen = Long.MAX_VALUE
+
+        /** Quantos programas o id tem daqui para frente. */
+        fun count(id: String) = byId[id]?.count { it.stop <= 0 || it.stop > now } ?: 0
+
+        /**
+         * Programação "fraca": poucos programas na janela (fonte com bloco de 24 h ou quase vazia).
+         * Outro id com o mesmo nome e programação detalhada tem preferência.
+         */
+        fun isWeak(id: String) = count(id) < WEAK
+
+        /** Nome que aponta para um id sem programação (ou fraca) passa para outro id com o mesmo nome que tenha mais. */
+        fun fixNames() {
+            alt.forEach { (k, ids) ->
+                val cur = nameIndex[k]
+                if (cur == null || isWeak(cur)) {
+                    ids.maxByOrNull { count(it) }?.takeIf { count(it) > (cur?.let { c -> count(c) } ?: 0) }?.let { nameIndex[k] = it }
+                }
+            }
+        }
+
+        /** Ids deste guia que têm programação. */
+        fun hasProgrammes(id: String) = byId[id]?.isNotEmpty() == true
+
+        /**
+         * Junta o guia de reserva [fb] (uma fonte pública) com [prefix] nos ids, para não misturar
+         * com o guia da lista nem com outra fonte que use o mesmo id. O nome só passa a apontar
+         * para a reserva quando ainda não tem programação.
+         */
+        fun mergeFallback(fb: Builder, prefix: String = FB) {
+            val FB = prefix
+            fixNames()
+            fb.fixNames()
+            fb.byId.forEach { (id, list) -> if (list.isNotEmpty()) byId.getOrPut(FB + id) { ArrayList() } += list }
+            fb.icons.forEach { (id, url) -> if (FB + id !in icons) icons[FB + id] = url }
+            fb.nameIndex.forEach { (k, id) ->
+                if (!fb.hasProgrammes(id)) return@forEach
+                val cur = nameIndex[k]
+                // guia da lista só é trocado se não tiver nada; reserva fraca de outra fonte, se esta tiver mais
+                val replace = cur == null || !hasProgrammes(cur) ||
+                    (cur.startsWith(XmltvParser.FB) && isWeak(cur) && fb.count(id) > count(cur))
+                if (replace) {
+                    nameIndex[k] = FB + id
+                    // o logo que a lista já tinha para esse canal continua aparecendo
+                    val logo = cur?.let { icons[it] }
+                    if (logo != null && FB + id !in icons) icons[FB + id] = logo
+                }
+            }
+        }
 
         fun build(updatedAt: Long): EpgData {
+            fixNames()
             val clean = HashMap<String, List<Programme>>(byId.size)
             byId.forEach { (id, list) ->
                 list.sortBy { it.start }
@@ -35,6 +91,12 @@ object XmltvParser {
             return EpgData(clean, nameIndex.filterValues { it in clean || it in icons }, updatedAt, icons)
         }
     }
+
+    /** Menos programas que isto na janela (≈39 h) = programação fraca. */
+    const val WEAK = 4
+
+    /** Prefixo dos ids que vieram do guia de reserva. */
+    const val FB = "~"
 
     /** Duração assumida para o último programa de um canal que veio sem "stop". */
     private const val NO_STOP_LEN = 2 * 60 * 60 * 1000L
@@ -95,7 +157,11 @@ object XmltvParser {
             b.keptIds += id
             icon?.let { b.icons[id] = it }
             // Map.putIfAbsent exige API 24
-            (keys + EpgData.nameKey(id)).forEach { k -> if (k !in b.nameIndex) b.nameIndex[k] = id }
+            (keys + EpgData.nameKey(id)).forEach { k ->
+                val cur = b.nameIndex[k]
+                if (cur == null) b.nameIndex[k] = id
+                else if (cur != id) b.alt.getOrPut(k) { ArrayList(2) }.let { if (it.size < 8 && id !in it) it += id }
+            }
         }
     }
 
@@ -132,6 +198,7 @@ object XmltvParser {
         val noStop = stop < 0
         if (!keep || start < 0 || start >= to || (!noStop && (stop <= start || stop <= from))) return
         if (noStop && start < from - NO_STOP_LEN * 6) return
+        if (!noStop && stop - start > b.maxLen) return
         if (ch!! !in b.keptIds) b.keptIds += ch
         b.byId.getOrPut(ch) { ArrayList() } += Programme(start, if (noStop) -1L else stop, title ?: "Sem título", desc?.ifEmpty { null }, flags)
     }

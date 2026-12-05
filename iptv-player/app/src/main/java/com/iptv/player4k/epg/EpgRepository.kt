@@ -36,75 +36,141 @@ class EpgRepository(private val context: Context) {
         return list.distinct()
     }
 
-    /** @return null quando a lista não tem nenhuma fonte de guia. */
-    /** Guia salvo no aparelho, mesmo antigo (para mostrar na hora). */
+    private val store by lazy { com.iptv.player4k.data.PlaylistStore(context) }
+
+    /** Assinatura do cache: muda quando as fontes ou a opção de guia automático mudam. */
+    private fun sig(src: List<String>, auto: Boolean) = (src.joinToString("|") + if (auto) "|auto$FALLBACK_REV" else "").hashCode()
+
+    /** Guia salvo no aparelho, mesmo antigo (para mostrar na hora). null = sem fonte de guia ou sem cache. */
     suspend fun loadCached(p: Playlist, tvgUrls: List<String>, creds: XtreamCreds?): EpgData? = withContext(Dispatchers.IO) {
         val src = sources(p, tvgUrls, creds)
-        if (src.isEmpty()) return@withContext null
-        val key = p.id + "|" + src.joinToString("|")
+        val auto = store.autoEpg
+        if (src.isEmpty() && !auto) return@withContext null
+        val sig = sig(src, auto)
+        val key = p.id + "|" + sig
         memo[key]?.let { return@withContext it }
-        readCache(File(context.filesDir, "epg/${p.id}.bin"), src.joinToString("|").hashCode())?.also { memo[key] = it }
+        readCache(File(context.filesDir, "epg/${p.id}.bin"), sig)?.also { memo[key] = it }
     }
 
     fun isFresh(d: EpgData?) = d != null && System.currentTimeMillis() - d.updatedAt < TTL
 
-    suspend fun load(p: Playlist, tvgUrls: List<String>, live: List<Channel>, force: Boolean, creds: XtreamCreds?): EpgData? =
-        withContext(Dispatchers.IO) {
-            val src = sources(p, tvgUrls, creds)
-            if (src.isEmpty()) return@withContext null
-            val cache = File(context.filesDir, "epg/${p.id}.bin")
-            val sig = src.joinToString("|").hashCode()
-            val cached = if (force) null else readCache(cache, sig)
-            if (cached != null && System.currentTimeMillis() - cached.updatedAt < TTL) return@withContext cached
+    /**
+     * Baixa o guia. Com o guia automático ligado, os canais que ficaram sem programação são
+     * procurados em guias públicos do Brasil; [onPartial] recebe antes o guia só da lista,
+     * para a tela não esperar pelas fontes extras.
+     */
+    suspend fun load(
+        p: Playlist, tvgUrls: List<String>, live: List<Channel>, force: Boolean, creds: XtreamCreds?,
+        onPartial: (suspend (EpgData) -> Unit)? = null,
+    ): EpgData? = withContext(Dispatchers.IO) {
+        val src = sources(p, tvgUrls, creds)
+        val auto = store.autoEpg
+        if (src.isEmpty() && !auto) return@withContext null
+        val cache = File(context.filesDir, "epg/${p.id}.bin")
+        val sig = sig(src, auto)
+        val cached = if (force) null else readCache(cache, sig)
+        if (cached != null && System.currentTimeMillis() - cached.updatedAt < TTL) return@withContext cached
 
-            try {
-                val data = download(src, p, live)
-                writeCache(cache, sig, data)
-                memo[p.id + "|" + src.joinToString("|")] = data
-                data
-            } catch (e: Exception) {
-                cached ?: readCache(cache, sig) ?: throw e
-            }
+        try {
+            val data = download(src, p, live, auto, onPartial)
+            writeCache(cache, sig, data)
+            memo[p.id + "|" + sig] = data
+            data
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            cached ?: readCache(cache, sig) ?: throw e
         }
+    }
 
-    private fun download(src: List<String>, p: Playlist, live: List<Channel>): EpgData {
+    /** O que procurar no guia: ids e nomes normalizados dos canais. */
+    private fun wanted(chs: List<Channel>): Pair<HashSet<String>, HashSet<String>> {
         val wantIds = HashSet<String>()
         val wantNames = HashSet<String>()
-        live.forEach { ch ->
+        chs.forEach { ch ->
             ch.tvgId?.lowercase()?.let { wantIds += it }
             listOfNotNull(ch.tvgId, ch.tvgName, ch.name).forEach { n ->
                 EpgData.nameKey(n).takeIf { it.isNotEmpty() }?.let { wantNames += it }
             }
         }
+        return wantIds to wantNames
+    }
+
+    /** Lê um XMLTV (xml ou xml.gz) para dentro de [into]. */
+    private fun parseUrl(url: String, ua: String, wantIds: Set<String>, wantNames: Set<String>, now: Long, into: XmltvParser.Builder) {
+        val req = Request.Builder().url(url).header("User-Agent", ua).build()
+        Http.playlistClient.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
+            val raw = BufferedInputStream(r.body!!.byteStream(), 64 * 1024)
+            raw.mark(4)
+            val b1 = raw.read()
+            val b2 = raw.read()
+            raw.reset()
+            val input = if (b1 == 0x1f && b2 == 0x8b) GZIPInputStream(raw, 64 * 1024) else raw
+            val xpp = Xml.newPullParser()
+            xpp.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
+            runCatching { xpp.setFeature("http://xmlpull.org/v1/doc/features.html#relaxed", true) }
+            xpp.setInput(input, null)
+            XmltvParser.parse(xpp, wantIds, wantNames, now - BEFORE, now + AFTER, into)
+        }
+    }
+
+    private suspend fun download(
+        src: List<String>, p: Playlist, live: List<Channel>, auto: Boolean, onPartial: (suspend (EpgData) -> Unit)?,
+    ): EpgData {
         val now = System.currentTimeMillis()
-        val builder = XmltvParser.Builder()
+        val ua = com.iptv.player4k.util.HeaderText.value(p.userAgent).ifBlank { Http.DEFAULT_USER_AGENT }
+        val builder = XmltvParser.Builder().also { it.now = now }
         var ok = 0
         var lastError: Exception? = null
+        val (wantIds, wantNames) = wanted(live)
         for (url in src) {
+            kotlinx.coroutines.yield()
             try {
-                val req = Request.Builder().url(url)
-                    .header("User-Agent", com.iptv.player4k.util.HeaderText.value(p.userAgent).ifBlank { Http.DEFAULT_USER_AGENT }).build()
-                Http.playlistClient.newCall(req).execute().use { r ->
-                    if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
-                    val raw = BufferedInputStream(r.body!!.byteStream(), 64 * 1024)
-                    raw.mark(4)
-                    val b1 = raw.read()
-                    val b2 = raw.read()
-                    raw.reset()
-                    val input = if (b1 == 0x1f && b2 == 0x8b) GZIPInputStream(raw, 64 * 1024) else raw
-                    val xpp = Xml.newPullParser()
-                    xpp.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
-                    runCatching { xpp.setFeature("http://xmlpull.org/v1/doc/features.html#relaxed", true) }
-                    xpp.setInput(input, null)
-                    XmltvParser.parse(xpp, wantIds, wantNames, now - BEFORE, now + AFTER, builder)
-                    ok++
-                }
+                parseUrl(url, ua, wantIds, wantNames, now, builder)
+                ok++
             } catch (e: Exception) {
                 lastError = e
             }
         }
-        if (ok == 0) throw lastError ?: IOException("Guia indisponível")
+        if (!auto) {
+            if (ok == 0) throw lastError ?: IOException("Guia indisponível")
+            return builder.build(now)
+        }
+
+        // ---- guia automático: canais sem programação procurados em guias públicos ----
+        val primary = builder.build(now)
+        var missing = live.filter { !com.iptv.player4k.data.YouTube.isYoutube(it.url) && primary.programmes(it).isEmpty() }
+        if (missing.isEmpty()) return primary
+        if (ok > 0 && !primary.isEmpty) runCatching { onPartial?.invoke(primary) }
+
+        var fbOk = 0
+        var fbAny = false
+        for ((i, url) in FALLBACK.withIndex()) {
+            if (missing.isEmpty()) break
+            kotlinx.coroutines.yield()
+            val (ids, names) = wanted(missing)
+            // cada fonte separada: duas fontes podem usar o mesmo id ("SBT.br") com horários diferentes
+            val one = XmltvParser.Builder().also { it.now = now; it.maxLen = FALLBACK_MAX_LEN }
+            if (runCatching { parseUrl(url, Http.DEFAULT_USER_AGENT, ids, names, now, one) }.isFailure) continue
+            fbOk++
+            one.fixNames()
+            if (one.byId.isEmpty()) continue
+            builder.mergeFallback(one, "${XmltvParser.FB}$i:")
+            fbAny = true
+            missing = missing.filter { ch -> !foundIn(one, ch) }
+        }
+        if (!fbAny) {
+            // lista sem guia próprio e guias públicos lidos sem achar nada: guia vazio ("sem fonte"), não erro
+            if (ok == 0 && (src.isNotEmpty() || fbOk == 0)) throw lastError ?: IOException("Guia indisponível")
+            return primary
+        }
         return builder.build(now)
+    }
+
+    /** O canal já tem programação detalhada no guia de reserva (fraca: procura nas próximas fontes também). */
+    private fun foundIn(fb: XmltvParser.Builder, ch: Channel): Boolean {
+        ch.tvgId?.lowercase()?.let { if (!fb.isWeak(it)) return true }
+        return listOfNotNull(ch.tvgId, ch.tvgName, ch.name).any { n -> fb.nameIndex[EpgData.nameKey(n)]?.let { !fb.isWeak(it) } == true }
     }
 
     private fun writeCache(f: File, sig: Int, d: EpgData) {
@@ -163,7 +229,25 @@ class EpgRepository(private val context: Context) {
 
     companion object {
         private val memo = java.util.concurrent.ConcurrentHashMap<String, EpgData>()
-        private const val VERSION = 5
+        private const val VERSION = 6
+        /** muda quando a lista abaixo muda (refaz o guia guardado) */
+        private const val FALLBACK_REV = 1
+        /** programa de 12 h ou mais numa fonte pública = "bloco" sem programação real */
+        private const val FALLBACK_MAX_LEN = 12 * 60 * 60 * 1000L
+
+        /**
+         * Guias públicos do Brasil (XMLTV gratuito), usados só para canais que o guia da lista
+         * não cobre. Ordem: maior cobertura primeiro; para quando todos os canais tiverem guia.
+         */
+        val FALLBACK = listOf(
+            "https://www.open-epg.com/files/brazil1.xml.gz",
+            "https://epgshare01.online/epgshare01/epg_ripper_BR1.xml.gz",
+            "https://www.open-epg.com/files/brazil3.xml.gz",
+            "https://www.open-epg.com/files/brazil4.xml.gz",
+            "https://www.open-epg.com/files/brazil2.xml.gz",
+            "https://epgshare01.online/epgshare01/epg_ripper_BR2.xml.gz",
+            "https://i.mjh.nz/PlutoTV/br.xml.gz",
+        )
         private const val TTL = 12 * 60 * 60 * 1000L
         private const val BEFORE = 3 * 60 * 60 * 1000L
         private const val AFTER = 36 * 60 * 60 * 1000L

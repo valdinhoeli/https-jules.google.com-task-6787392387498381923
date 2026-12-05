@@ -72,6 +72,11 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.youtube.YoutubeChannelsActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.profiles.ProfilesActivity"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden"
             android:exported="false" />
