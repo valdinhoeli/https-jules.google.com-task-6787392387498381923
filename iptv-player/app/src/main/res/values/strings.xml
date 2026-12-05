@@ -588,6 +588,15 @@
     <string name="yt_other">Outros (grupo “YouTube”)</string>
     <string name="yt_other_short">Outros</string>
     <string name="yt_24h">24 h</string>
+    <string name="phone_add">Adicionar pelo celular (QR code)</string>
+    <string name="phone_title">Adicionar lista pelo celular</string>
+    <string name="phone_steps">1. Ligue o celular no mesmo Wi-Fi desta TV.\n2. Aponte a câmera do celular para o QR code.\n3. Cole o link da lista ou o login Xtream e toque em \"Enviar para a TV\".</string>
+    <string name="phone_or_type">Se a câmera não abrir o link, digite no navegador do celular:</string>
+    <string name="phone_waiting">Aguardando o celular… (o código vale só enquanto esta tela estiver aberta)</string>
+    <string name="phone_timeout">Tempo esgotado. Feche e abra esta tela de novo para um código novo.</string>
+    <string name="phone_no_network">Este aparelho não está conectado a uma rede (Wi-Fi ou cabo). Conecte e tente de novo.</string>
+    <string name="phone_qr_desc">QR code para abrir a página no celular</string>
+    <string name="phone_received">Lista \"%s\" recebida do celular</string>
     <string name="ytc_title">Canais do YouTube</string>
     <string name="ytc_open">Canais do YouTube</string>
     <string name="ytc_open_sum">Escolha por categoria os canais ao vivo do YouTube (%1$d na sua lista · %2$d disponíveis)</string>

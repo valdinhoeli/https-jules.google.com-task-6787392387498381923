@@ -12,6 +12,14 @@
         android:paddingHorizontal="24dp"
         android:paddingTop="12dp">
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnPhoneAdd"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:text="@string/phone_add" />
+
         <com.google.android.material.button.MaterialButtonToggleGroup
             android:id="@+id/toggleType"
             android:layout_width="match_parent"

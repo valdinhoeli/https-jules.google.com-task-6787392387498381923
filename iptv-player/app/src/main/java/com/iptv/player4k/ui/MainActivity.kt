@@ -57,6 +57,17 @@ class MainActivity : AppCompatActivity() {
     private var dialogBinding: DialogPlaylistBinding? = null
     private var pickedUri: Uri? = null
 
+    /** Lista enviada pelo celular (tela do QR code). */
+    private val phoneAdd = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val p = com.iptv.player4k.ui.phone.PhoneAddActivity.playlistFrom(r.data)
+        if (r.resultCode == RESULT_OK && p != null) {
+            searchItem?.collapseActionView()
+            vm.savePlaylist(p)
+            invalidateOptionsMenu()
+            Toast.makeText(this, getString(R.string.phone_received, p.name), Toast.LENGTH_LONG).show()
+        }
+    }
+
     private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             pickedUri = uri
@@ -1302,6 +1313,9 @@ class MainActivity : AppCompatActivity() {
         }
         showSection(currentType())
 
+        // celular no lugar do teclado da TV (só para lista nova)
+        db.btnPhoneAdd.isVisible = existing == null
+
         db.btnPickFile.setOnClickListener {
             try {
                 pickFile.launch(arrayOf("*/*"))
@@ -1323,6 +1337,10 @@ class MainActivity : AppCompatActivity() {
             android.view.WindowManager.LayoutParams.FLAG_SECURE,
             android.view.WindowManager.LayoutParams.FLAG_SECURE,
         )
+        db.btnPhoneAdd.setOnClickListener {
+            dialog.dismiss()
+            phoneAdd.launch(Intent(this, com.iptv.player4k.ui.phone.PhoneAddActivity::class.java))
+        }
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val p = buildPlaylist(db, currentType(), existing) ?: return@setOnClickListener

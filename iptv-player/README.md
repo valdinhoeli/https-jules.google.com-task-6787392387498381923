@@ -35,7 +35,7 @@ em **SD, HD, Full HD e 4K** (incluindo HDR10/HLG/Dolby Vision quando o aparelho 
 
 ## Instalar
 
-1. Baixe o APK `Eli-Player-4K-v1.21.0.apk` (pasta `release/`). Ele atualiza por cima das versões
+1. Baixe o APK `Eli-Player-4K-v1.22.0.apk` (pasta `release/`). Ele atualiza por cima das versões
    anteriores (IPTV Player 4K): o pacote e a assinatura são os mesmos, listas e ajustes são mantidos.
 2. No Android, permita "Instalar apps desconhecidos" para o navegador/gerenciador de arquivos.
 3. Abra o APK e instale. Na Android TV / TV Box, copie o APK via pendrive ou use
@@ -52,6 +52,15 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - Várias listas salvas, atualização manual, User-Agent configurável por lista
 - Parser tolerante: `tvg-logo`, `group-title`, `#EXTGRP`, `#EXTVLCOPT` (user-agent/referrer),
   `#EXTHTTP` e cabeçalhos estilo Kodi (`url|User-Agent=…`)
+
+**1.22.0 — adicionar lista pelo celular (QR code)**
+- Na janela "Adicionar lista", botão **Adicionar pelo celular (QR code)**: a TV mostra um QR code; com o
+  celular no mesmo Wi-Fi, aponte a câmera, cole o link M3U ou o login Xtream (servidor, usuário, senha) e
+  toque em "Enviar para a TV". A lista entra e começa a carregar sozinha — sem digitar com o controle
+- Se a câmera não abrir o link, o endereço curto aparece na tela para digitar no navegador do celular
+- Seguro: o mini servidor só existe enquanto a tela do QR está aberta, só escuta na rede de casa, só
+  aceita quem tem o código secreto do QR, recebe uma lista e se desliga (ou após 10 minutos). Nada passa
+  por servidores de fora. Sem permissão nova (nem câmera na TV)
 
 **1.21.0 — guia automático e muito mais canais do YouTube**
 - **Guia automático de outras fontes** (Ajustes → Guia de programação, ligado): os canais que ficam sem

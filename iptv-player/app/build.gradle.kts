@@ -21,8 +21,8 @@ android {
         applicationId = "com.iptv.player4k"
         minSdk = 21
         targetSdk = 35
-        versionCode = 39
-        versionName = "1.21.0"
+        versionCode = 40
+        versionName = "1.22.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -96,6 +96,8 @@ dependencies {
     implementation("io.coil-kt:coil:2.7.0")
     implementation("com.google.code.gson:gson:2.11.0")
     implementation("androidx.fragment:fragment-ktx:1.8.5")
+    // QR code da tela "Adicionar pelo celular" (só gera a imagem; sem câmera)
+    implementation("com.google.zxing:core:3.5.3")
 
     testImplementation("junit:junit:4.13.2")
 
