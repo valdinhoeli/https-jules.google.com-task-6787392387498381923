@@ -128,15 +128,18 @@ class EpgData(
         fun nameKey(s0: String): String {
             // nomes de canal reais têm poucas dezenas de letras; corta lixo enorme antes das regex
             val s = if (s0.length > 160) s0.substring(0, 160) else s0
-            val plain = s.map { superscripts[it] ?: it }.joinToString("")
-            var k = brackets.replace(Text.normalize(plain), " ").trim()
+            // troca letras sobrescritas ("ᴴᴰ") sem criar uma lista de caracteres (roda para cada canal)
+            val plain = if (s.none { it in superscripts }) s
+            else buildString(s.length) { for (c in s) append(superscripts[c] ?: c) }
+            val norm = Text.normalize(plain)
+            var k = brackets.replace(norm, " ").trim()
             k = tld.replace(k, "")
             k = city.replace(k, "")
             k = prefix.replace(k, "")
             k = k.replace('_', ' ').replace('.', ' ').replace('-', ' ')
             k = quality.replace(k, " ")
             val out = nonAlnum.replace(k, "")
-            return out.ifEmpty { nonAlnum.replace(Text.normalize(plain), "") }
+            return out.ifEmpty { nonAlnum.replace(norm, "") }
         }
     }
 }
