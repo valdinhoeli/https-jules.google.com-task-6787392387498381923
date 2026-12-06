@@ -23,6 +23,9 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: android-actions/setup-android@v3
+        with:
+          # o pacote antigo "tools" (padrão da ação) saiu do SDK e derrubava o build
+          packages: platform-tools
       - uses: gradle/actions/setup-gradle@v4
       - name: Testes e build
         run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
