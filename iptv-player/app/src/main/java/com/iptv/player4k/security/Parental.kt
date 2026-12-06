@@ -82,6 +82,8 @@ object AgeRating {
     /** Classificação escrita no nome: "Filme [16]", "Filme (14+)", "Filme +16", "Filme 16+". */
     fun fromTitle(name: String?): Int? {
         if (name.isNullOrBlank()) return null
+        // toda marca de classificação no nome tem "[", "(" ou "+": sem eles, nem roda a regex
+        if (name.none { it == '[' || it == '(' || it == '+' }) return null
         val m = titleTag.find(name) ?: return null
         val v = m.groupValues.drop(1).firstOrNull { it.isNotEmpty() } ?: return null
         return parse(v)
@@ -115,10 +117,13 @@ class ParentalRules(
 
     /** Idade efetiva: a informada, a escrita no nome ou 18 para categoria/nome adulto. */
     fun effectiveAge(age: Int?, group: String?, name: String? = null): Int? {
-        val fromName = AgeRating.fromTitle(name)
         // grupo/nome adulto vale 18 mesmo que o nome diga "[16]"; só a classificação informada pela lista vale
-        if (adult(group, name) && (age == null || age == fromName)) return 18
-        return age ?: fromName
+        if (adult(group, name)) {
+            if (age == null || age == AgeRating.fromTitle(name)) return 18
+            return age
+        }
+        // (a procura no nome só roda quando precisa: isto passa por cada canal, filme e série)
+        return age ?: AgeRating.fromTitle(name)
     }
 
     /** [name]: nome do canal/título — conteúdo adulto pelo nome também conta ("Brasileirinhas XXX"). */

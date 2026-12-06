@@ -626,6 +626,7 @@
     <string name="refresh_next">próxima: %s</string>
     <string name="refresh_never">ainda não baixada</string>
     <string name="refresh_file">Lista de arquivo: só muda quando você escolher outro arquivo</string>
+    <string name="epg_retry_later">Guia indisponível agora. O app tenta de novo em alguns minutos (ou toque em Atualizar).</string>
     <string name="sec_guide">GUIA DE PROGRAMAÇÃO</string>
     <string name="yt_sub_fmt">%1$s · ao vivo</string>
 </resources>

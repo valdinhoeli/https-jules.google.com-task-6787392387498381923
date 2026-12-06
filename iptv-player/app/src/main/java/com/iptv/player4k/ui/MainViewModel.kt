@@ -66,6 +66,8 @@ data class HomeSummary(
     /** tela inicial: novidades separadas em filmes e séries */
     val recentMovies: List<com.iptv.player4k.ui.vod.PosterItem> = emptyList(),
     val recentSeries: List<com.iptv.player4k.ui.vod.PosterItem> = emptyList(),
+    /** catálogo de onde saíram as contagens (outro catálogo = contagem ainda sendo refeita) */
+    val source: com.iptv.player4k.data.Library? = null,
 )
 
 /** Validade da assinatura: [xtream] false = lista M3U sem painel (validade não informada). */
@@ -274,6 +276,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun loadLibrary(p: Playlist, force: Boolean, creds: XtreamCreds?, m3uFp: String, maxAge: Long) {
         libJob?.cancel()
+        com.iptv.player4k.util.Perf.mark("catálogo: pedido (force=$force)")
         if (_library.value.library.isEmpty) _library.update { it.copy(loading = true, error = null) }
         val channels = all
         libJob = viewModelScope.launch {
@@ -336,7 +339,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val cached = sportsIndex
         sportsJob?.cancel()
         sportsJob = viewModelScope.launch {
-            _sports.value = withContext(Dispatchers.Default) {
+            _sports.value = withContext(com.iptv.player4k.util.Background.dispatcher) {
                 // classificação do guia só quando o guia ou os canais mudam; a cada minuto, só o horário
                 val ix = if (cached != null && cached.epg === epg && cached.channels === channels) cached
                 else SportsEvents.index(channels, epg).also { sportsIndex = it }
@@ -431,7 +434,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Muda a cada filtragem concluída (a tela inicial abre o título escolhido na tela de perfis). */
     val parentalApplied: StateFlow<Int> = _parentalApplied
 
+    /** lista cujas versões SD/HD/FHD já estão sendo indexadas (não começa a mesma conta duas vezes) */
+    private var versionsFor: List<Channel>? = null
+    /** último filtro dos canais ao vivo: (lista de origem, regras, (canais liberados, por endereço)) */
+    private var lastLive: Triple<List<Channel>, String, Pair<List<Channel>, Map<String, Channel>>>? = null
+
     private suspend fun applyParental() {
+        com.iptv.player4k.util.Perf.mark("filtro: início (catálogo ${rawLibrary.movies.size} filmes, carregado=$rawLoaded)")
         val appliedFor = store.currentProfileId
         val r = rules()
         // perfis adicionados (inclusive KIDS): só o conteúdo que o responsável liberou; o Principal vê tudo.
@@ -441,20 +450,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val everything = all
         val raw = rawLibrary
         Session.allLive = src
+        // mesmos canais e mesmas regras (ex.: só chegou o catálogo de filmes): reaproveita o filtro
+        // em vez de passar de novo por dezenas de milhares de canais
+        val liveKey = listOf(r.enabled, r.maxAge, r.autoLockAdult, r.lockedGroups.sorted().joinToString("\u0001"), r.blockUnrated, access?.signature()).joinToString("|")
+        val reuse = lastLive?.takeIf { it.first === src && it.second == liveKey }
         val (filtered, index, groups) = withContext(Dispatchers.Default) {
-            val f = src.filter { !r.isBlocked(it.age, it.group, it.name) && (access == null || access.allowsChannel(it)) }
+            val f = reuse?.third?.first ?: src.filter { !r.isBlocked(it.age, it.group, it.name) && (access == null || access.allowsChannel(it)) }
             val g = LinkedHashSet<String>().apply {
                 src.forEach { add(it.group) }
                 everything.forEach { if (it.kind != ContentKind.LIVE) add(it.group) }
                 addAll(raw.movieCategories); addAll(raw.seriesCategories)
             }.toList()
-            Triple(f, f.associateBy { it.url }, g)
+            Triple(f, reuse?.third?.second ?: f.associateBy { it.url }, g)
         }
+        lastLive = Triple(src, liveKey, filtered to index)
         if (rawLoaded) {
             val visibleLib = if (access == null) raw else withContext(Dispatchers.Default) { access.filterLibrary(raw) }
             Session.library = visibleLib
             if (_library.value.library !== visibleLib || _library.value.loading) {
                 _library.value = LibraryState(loading = false, library = visibleLib)
+                com.iptv.player4k.util.Perf.mark("filtro: catálogo publicado (${visibleLib.movies.size} filmes)")
             }
         }
         live = filtered
@@ -462,7 +477,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         Session.live = live
         // versões SD/HD/FHD/4K do mesmo canal já indexadas antes do primeiro play
         val forVersions = live
-        viewModelScope.launch(Dispatchers.Default) { runCatching { com.iptv.player4k.data.ChannelVersions.indexOf(forVersions) } }
+        if (com.iptv.player4k.data.ChannelVersions.readyIndex(forVersions) == null && versionsFor !== forVersions) {
+            versionsFor = forVersions
+            viewModelScope.launch(com.iptv.player4k.util.Background.dispatcher) { runCatching { com.iptv.player4k.data.ChannelVersions.indexOf(forVersions) } }
+        }
         Session.allGroups = groups
         _state.update { it.copy(totalCount = live.size) }
         appliedProfileId = appliedFor
@@ -486,15 +504,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // séries escolhidos), não a detecção automática — "Desenho 24h" liberado aparece mesmo se o
             // nome não parecer infantil. As regras do KIDS (até 10 anos, sem adulto) continuam valendo.
             val kidsProfile = store.currentProfile.kids
-            val (k, sp, nv) = withContext(Dispatchers.Default) {
-                Triple(
-                    allowed(
-                        if (kidsProfile) com.iptv.player4k.data.ThemeContent(channels, lib.movies, lib.series)
-                        else com.iptv.player4k.data.Kids.extract(channels, lib)
-                    ),
-                    allowed(com.iptv.player4k.data.Sports.extract(channels, lib)),
-                    allowed(com.iptv.player4k.data.Novelas.extract(channels, lib)),
-                )
+            val (k, sp, nv) = withContext(com.iptv.player4k.util.Background.dispatcher) {
+                with(com.iptv.player4k.util.Background) {
+                    // fila de fundo e cancelável: quando o catálogo chega, a rodada antiga para na hora
+                    suspend fun theme(
+                        ch: (Channel) -> Boolean, mv: (com.iptv.player4k.data.VodItem) -> Boolean,
+                        se: (com.iptv.player4k.data.SeriesItem) -> Boolean,
+                    ) = com.iptv.player4k.data.ThemeContent(channels.filterActive(ch), lib.movies.filterActive(mv), lib.series.filterActive(se))
+                    val kidsT = if (kidsProfile) com.iptv.player4k.data.ThemeContent(channels, lib.movies, lib.series)
+                    else theme(com.iptv.player4k.data.Kids::isKidsChannel, com.iptv.player4k.data.Kids::isKidsMovie, com.iptv.player4k.data.Kids::isKidsSeries)
+                    Triple(
+                        allowed(kidsT),
+                        allowed(theme(com.iptv.player4k.data.Sports::isSportsChannel, com.iptv.player4k.data.Sports::isSportsMovie, com.iptv.player4k.data.Sports::isSportsSeries)),
+                        allowed(theme(com.iptv.player4k.data.Novelas::isNovelaChannel, com.iptv.player4k.data.Novelas::isNovelaMovie, com.iptv.player4k.data.Novelas::isNovelaSeries)),
+                    )
+                }
             }
             _kids.value = k; _sportsTheme.value = sp; _novelas.value = nv
         }
@@ -508,14 +532,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val showRecent = store.homeShowRecent
         homeJob?.cancel()
         homeJob = viewModelScope.launch {
+            com.iptv.player4k.util.Perf.mark("início: contagens (${lib.movies.size} filmes)")
             _home.value = withContext(Dispatchers.Default) {
                 HomeSummary(
                     movies = lib.movies.count { !r.isBlocked(it.age, it.category, it.name) },
                     series = lib.series.count { !r.isBlocked(it.age, it.category, it.name) },
                     recentMovies = if (showRecent) com.iptv.player4k.ui.vod.VodRows.recentMovies(lib, r) else emptyList(),
                     recentSeries = if (showRecent) com.iptv.player4k.ui.vod.VodRows.recentSeries(lib, r) else emptyList(),
+                    source = lib,
                 )
             }
+            com.iptv.player4k.util.Perf.mark("início: contagens prontas (${_home.value.movies} filmes)")
         }
     }
 

@@ -681,7 +681,8 @@ class MainActivity : AppCompatActivity() {
         // contagens e novidades vêm prontas do ViewModel (calculadas em segundo plano)
         val movies = hs.movies
         val series = hs.series
-        val busy = lib.loading && lib.library.isEmpty
+        // catálogo chegou, mas as contagens ainda estão sendo feitas: "Carregando…" (e não "0 filmes")
+        val busy = (lib.loading && lib.library.isEmpty) || (!lib.library.isEmpty && hs.source !== lib.library)
         // perfil KIDS: sem novidades (trariam filmes de todo o catálogo)
         val show = vm.store.homeShowRecent && !kidsProfile
         val newMovies = if (show) hs.recentMovies else emptyList()

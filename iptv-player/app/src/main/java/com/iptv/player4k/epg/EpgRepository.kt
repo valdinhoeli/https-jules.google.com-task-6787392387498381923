@@ -70,14 +70,21 @@ class EpgRepository(private val context: Context) {
         val sig = sig(src, auto)
         val cached = if (force) null else readCache(cache, sig)
         if (cached != null && System.currentTimeMillis() - cached.updatedAt < TTL) return@withContext cached
+        // falhou há pouco (fontes fora do ar ou sem internet): não refaz tudo a cada abertura do app
+        val fail = File(context.filesDir, "epg/${p.id}.fail")
+        if (!force && cached == null && fail.exists() && fail.readText() == sig.toString() &&
+            System.currentTimeMillis() - fail.lastModified() in 0 until RETRY_MS
+        ) throw java.io.IOException(context.getString(com.iptv.player4k.R.string.epg_retry_later))
 
         try {
             val data = download(src, p, live, auto, onPartial)
             writeCache(cache, sig, data)
             memo[p.id + "|" + sig] = data
+            fail.delete()
             data
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            runCatching { fail.parentFile?.mkdirs(); fail.writeText(sig.toString()) }
             cached ?: readCache(cache, sig) ?: throw e
         }
     }
@@ -225,6 +232,7 @@ class EpgRepository(private val context: Context) {
 
     fun deleteCache(p: Playlist) {
         File(context.filesDir, "epg/${p.id}.bin").delete()
+        File(context.filesDir, "epg/${p.id}.fail").delete()
     }
 
     companion object {
@@ -249,6 +257,8 @@ class EpgRepository(private val context: Context) {
             "https://i.mjh.nz/PlutoTV/br.xml.gz",
         )
         private const val TTL = 12 * 60 * 60 * 1000L
+        /** depois de uma falha, espera isto antes de tentar baixar o guia de novo sozinho */
+        private const val RETRY_MS = 30 * 60 * 1000L
         private const val BEFORE = 3 * 60 * 60 * 1000L
         private const val AFTER = 36 * 60 * 60 * 1000L
     }

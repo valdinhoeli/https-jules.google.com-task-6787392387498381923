@@ -125,7 +125,17 @@ class EpgData(
         private val superscripts = mapOf('ᴴ' to 'h', 'ᴰ' to 'd', 'ᶠ' to 'f', 'ᵁ' to 'u', '²' to '2', '³' to '3', '⁴' to '4', 'ᴷ' to 'k')
 
         /** "BR: Globo SP FHD [H265]" -> "globosp";  "Globo.br" -> "globo" */
+        /** chaves já calculadas: o mesmo nome passa pelo guia, pelas versões do canal e pela busca */
+        private val keyMemo = java.util.concurrent.ConcurrentHashMap<String, String>()
+
         fun nameKey(s0: String): String {
+            keyMemo[s0]?.let { return it }
+            val k = computeKey(s0)
+            if (keyMemo.size < 250_000) keyMemo[s0] = k
+            return k
+        }
+
+        private fun computeKey(s0: String): String {
             // nomes de canal reais têm poucas dezenas de letras; corta lixo enorme antes das regex
             val s = if (s0.length > 160) s0.substring(0, 160) else s0
             // troca letras sobrescritas ("ᴴᴰ") sem criar uma lista de caracteres (roda para cada canal)

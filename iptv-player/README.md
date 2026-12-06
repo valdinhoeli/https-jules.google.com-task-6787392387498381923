@@ -58,6 +58,15 @@ Requisitos: Android 5.0 (API 21) ou superior.
   própria lista agora fica salvo. Antes era refeito do zero a cada abertura (minutos em listas grandes);
   agora aparece na hora. O painel só é consultado de novo quando vence o prazo de atualização
 - Leitura da lista salva mais leve (a classificação indicativa não é recalculada a cada abertura)
+- Abertura com lista grande bem mais rápida (teste com 30 mil canais + 20 mil filmes + 1 mil séries: catálogo
+  na tela inicial em ~36 s em vez de ~2–3 min no emulador lento usado nos testes):
+  - o filtro dos canais é reaproveitado quando só chega o catálogo (antes passava duas vezes pelos 30 mil canais)
+  - KIDS, ESPORTES, NOVELAS, versões SD/HD/4K e eventos do guia rodam numa fila de fundo de prioridade baixa
+    e param na hora quando não servem mais — não seguram mais a lista e as contagens
+  - tirar acentos dos nomes ficou muito mais rápido (mesmo resultado) e a chave de cada nome é calculada uma vez só
+  - guia que falhou não é baixado de novo a cada abertura: nova tentativa sozinha depois de 30 min
+    (o botão Atualizar tenta na hora)
+- Tela inicial mostra "Carregando…" enquanto conta os filmes, em vez de "0 filmes" por alguns segundos
 - Ajustes: a lista fixa com todos os canais do YouTube saiu. No lugar, a linha **Meus canais do YouTube**
   mostra o total e abre a tela de canais na aba "Meus canais" (ligar/desligar; **segure o canal para renomear**)
 
