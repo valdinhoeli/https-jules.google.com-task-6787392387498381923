@@ -169,10 +169,29 @@ class PlayerActivity : AppCompatActivity() {
     private var bufferingSince = 0L
     private val liveReconnects = ArrayDeque<Long>()
 
+    // ---- canal ao vivo que caiu depois de muito tempo tocando ----
+    /** o canal ao vivo atual já tocou (erro depois disso é queda da conexão, não canal quebrado) */
+    private var livePlayed = false
+    /** desde quando o canal toca sem falhar (depois de 1 min estável as tentativas voltam a zero) */
+    private var liveStableSince = 0L
+    /** reconexões seguidas depois de erro no canal que já estava tocando */
+    private var liveErrorStreak = 0
+    private val liveErrorReconnect = Runnable {
+        channels.getOrNull(index)?.takeIf { it.kind == ContentKind.LIVE }?.let { startMedia(it) }
+    }
+
+    // ---- imagem congelada com o som andando ----
+    /** quadros que o decodificador de vídeo já entregou (desenhados + pulados + descartados) */
+    private var lastFrames = -1
+    private var framesStuckSince = 0L
+    /** só vigia depois de ver o vídeo andar de verdade (rádio com foto fixa não reconecta à toa) */
+    private var framesArmed = false
+
     /**
-     * A cada segundo, no ao vivo: imagem parada (posição sem andar por 6 s) ou carregando há
-     * mais de 12 s → reconecta o canal. Pega a troca de episódio dos canais 24h (o relógio do
-     * vídeo recomeça do zero e o player fica esperando) e conexões que caem sem erro.
+     * A cada segundo, no ao vivo: imagem parada (posição sem andar por 6 s), vídeo congelado com o
+     * som andando (8 s) ou carregando há mais de 12 s → reconecta o canal. Pega a troca de episódio
+     * dos canais 24h (o relógio do vídeo recomeça do zero e o player fica esperando), conexões que
+     * caem sem erro e o decodificador de vídeo que trava depois de muito tempo no mesmo canal.
      */
     private val liveWatchdog = object : Runnable {
         override fun run() {
@@ -183,21 +202,52 @@ class PlayerActivity : AppCompatActivity() {
                 when (p.playbackState) {
                     Player.STATE_READY -> {
                         bufferingSince = 0L
+                        if (liveStableSince == 0L) liveStableSince = now
+                        if (now - liveStableSince > 20_000L) livePlayed = true
+                        if (now - liveStableSince > 60_000L) liveErrorStreak = 0
                         val pos = p.currentPosition
                         if (pos != lastLivePos) { lastLivePos = pos; stuckSince = now }
-                        else if (now - stuckSince > 6_000L) reconnectLive()
+                        if (now - stuckSince > 6_000L || videoFrozen(p, now)) reconnectLive()
                     }
                     Player.STATE_BUFFERING -> {
+                        liveStableSince = 0L
+                        framesStuckSince = now
                         if (bufferingSince == 0L) bufferingSince = now
                         else if (now - bufferingSince > 12_000L) reconnectLive()
                     }
-                    else -> { bufferingSince = 0L; stuckSince = now }
+                    else -> { bufferingSince = 0L; stuckSince = now; liveStableSince = 0L; framesStuckSince = now }
                 }
             } else {
-                bufferingSince = 0L; stuckSince = now
+                bufferingSince = 0L; stuckSince = now; liveStableSince = 0L; framesStuckSince = now
             }
             handler.postDelayed(this, 1_000L)
         }
+    }
+
+    /**
+     * Vídeo congelado com o som andando: a posição avança pelo relógio do áudio, então só a
+     * contagem de quadros do decodificador mostra que a imagem parou.
+     */
+    private fun videoFrozen(p: ExoPlayer, now: Long): Boolean {
+        val counters = p.videoDecoderCounters
+        if (counters == null || !p.isPlaying) { lastFrames = -1; framesStuckSince = now; return false }
+        counters.ensureUpdated()
+        val frames = counters.renderedOutputBufferCount + counters.skippedOutputBufferCount + counters.droppedBufferCount
+        if (frames != lastFrames) {
+            // 5+ quadros num segundo: é vídeo de verdade (não uma foto fixa de rádio)
+            if (lastFrames >= 0 && frames - lastFrames >= 5) framesArmed = true
+            lastFrames = frames
+            framesStuckSince = now
+            return false
+        }
+        return framesArmed && now - framesStuckSince > 8_000L
+    }
+
+    /** Zera o vigia de quadros (canal novo ou reaberto: o decodificador recomeça a contagem). */
+    private fun resetFrameWatch() {
+        lastFrames = -1
+        framesArmed = false
+        framesStuckSince = android.os.SystemClock.elapsedRealtime()
     }
 
     /** Reabre o canal ao vivo do ponto atual (no máx. 8 vezes por minuto, para não ficar em laço). */
@@ -525,6 +575,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun releasePlayer() {
         handler.removeCallbacks(retryRunnable)
+        handler.removeCallbacks(liveErrorReconnect)
         handler.removeCallbacks(progressSaver)
         handler.removeCallbacks(epgTicker)
         handler.removeCallbacks(nextEpisode)
@@ -547,11 +598,15 @@ class PlayerActivity : AppCompatActivity() {
         val p = player ?: return
         val ch = channels[index]
         handler.removeCallbacks(retryRunnable)
+        handler.removeCallbacks(liveErrorReconnect)
         handler.removeCallbacks(nextEpisode)
         handler.removeCallbacks(noVideoCheck)
         versionJob?.cancel()
         noVideoStep = 0
         retryCount = 0
+        livePlayed = false
+        liveStableSince = 0L
+        liveErrorStreak = 0
         mimeAttempt = 0
         lastLivePos = -1L
         stuckSince = android.os.SystemClock.elapsedRealtime()
@@ -909,6 +964,8 @@ class PlayerActivity : AppCompatActivity() {
         val p = player ?: return
         videoShown = false
         handler.removeCallbacks(noVideoCheck)
+        handler.removeCallbacks(liveErrorReconnect)
+        resetFrameWatch()
         // pode ser outra versão (FHD/4K) do mesmo canal
         val main = StreamFactory.create(this, chosen[ch.url] ?: ch, mimeCandidates.getOrNull(mimeAttempt))
         // legenda aberta do aparelho para este conteúdo: entra junto como mais uma faixa
@@ -1010,6 +1067,24 @@ class PlayerActivity : AppCompatActivity() {
             store.enhanceBroken = true
             Toast.makeText(this, R.string.enhance_failed, Toast.LENGTH_LONG).show()
             restartPlayback()
+            return
+        }
+        // Canal ao vivo que já estava tocando e caiu (link do servidor venceu, conexão derrubada,
+        // limite de conexões do painel enquanto a antiga não fecha, pacote corrompido): abre o canal
+        // de novo do zero, com espera crescente, em vez de parar na tela de erro. Não troca o tipo
+        // de stream (TS/HLS) — ele já funcionava.
+        if (ch.kind == ContentKind.LIVE && livePlayed &&
+            error.errorCode != PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW &&
+            liveErrorStreak < LIVE_ERROR_RETRIES
+        ) {
+            liveErrorStreak++
+            val wait = minOf(2_000L shl minOf(liveErrorStreak - 1, 4), 30_000L) // 2, 4, 8, 16, 30, 30… s
+            hideError()
+            b.tvStatus.text = getString(R.string.reconnecting, liveErrorStreak, LIVE_ERROR_RETRIES)
+            b.tvStatus.isVisible = !(::panel.isInitialized && panel.isShowing)
+            handler.removeCallbacks(retryRunnable)
+            handler.removeCallbacks(liveErrorReconnect)
+            handler.postDelayed(liveErrorReconnect, wait)
             return
         }
         when (error.errorCode) {
@@ -1185,6 +1260,7 @@ class PlayerActivity : AppCompatActivity() {
             hideError()
             noVideoStep = 0
             retryCount = 0
+            liveErrorStreak = 0
             mimeAttempt = 0
             channels.getOrNull(index)?.let { startMedia(it) }
         }
@@ -1780,5 +1856,7 @@ class PlayerActivity : AppCompatActivity() {
         /** Segredo aleatório por processo: outro app não consegue controlar o PiP. */
         private val PIP_TOKEN: String = java.util.UUID.randomUUID().toString()
         private const val MAX_RETRIES = 4
+        /** tentativas seguidas de reabrir o canal ao vivo que caiu (2+4+8+16+30×6 s ≈ 3,5 min) */
+        private const val LIVE_ERROR_RETRIES = 10
     }
 }

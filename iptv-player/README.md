@@ -53,6 +53,16 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - Parser tolerante: `tvg-logo`, `group-title`, `#EXTGRP`, `#EXTVLCOPT` (user-agent/referrer),
   `#EXTHTTP` e cabeçalhos estilo Kodi (`url|User-Agent=…`)
 
+**1.24.1 — canal ao vivo não trava mais depois de muito tempo assistindo**
+- Canal que já estava tocando e cai depois de um tempo (link do servidor vence, conexão derrubada, painel
+  recusa porque a conexão antiga ainda não fechou, pacote corrompido): o app reabre o canal sozinho, com
+  espera crescente (2, 4, 8, 16, 30 s…, por uns 3,5 minutos), mostrando "Reconectando…". Antes parava
+  na tela de erro na primeira falha de acesso, ou depois de 4 tentativas rápidas
+- Erro no meio da transmissão não troca mais o tipo do canal (TS ↔ HLS): antes um pacote corrompido
+  depois de 1 hora fazia o app tentar abrir o canal como outro formato e falhar
+- Imagem congelada com o som andando (o decodificador de vídeo da TV Box trava): detectada pela contagem
+  de quadros e o canal é reaberto em ~8 s. Rádio com foto fixa não é afetada
+
 **1.24.0 — carrega mais rápido e Ajustes mais curtos**
 - Listas M3U com links no padrão Xtream cujo painel não responde: o catálogo de filmes e séries montado da
   própria lista agora fica salvo. Antes era refeito do zero a cada abertura (minutos em listas grandes);
