@@ -103,13 +103,12 @@ class SettingsActivity : AppCompatActivity() {
         header(R.string.sec_youtube)
         info(R.string.yt_info)
         val yt = store.youtubeChannels()
+        // a lista de canais fica na tela própria (aqui só o total, para os Ajustes não ficarem enormes)
+        row(R.drawable.ic_tv, getString(R.string.yt_mine_row), resources.getQuantityString(R.plurals.yt_mine_row_sum, yt.size, yt.size)) {
+            withPin { openYoutubeChannels(mine = true) }
+        }
         row(R.drawable.ic_add, getString(R.string.yt_add), getString(R.string.yt_add_sum)) { withPin { openYoutubeChannels() } }
         row(R.drawable.ic_add, getString(R.string.ytc_link_row), getString(R.string.ytc_link_row_sum)) { withPin { addYoutube() } }
-        yt.sortedBy { YouTubeCatalog.categoryOf(it)?.ordinal ?: Int.MAX_VALUE }.forEach { e ->
-            val cat = YouTubeCatalog.categoryOf(e)?.label ?: getString(R.string.yt_other_short)
-            val allDay = YouTubeCatalog.item(e.url)?.allDay == true
-            row(R.drawable.ic_tv, e.name, if (allDay) "$cat · ${getString(R.string.yt_24h)}" else cat) { withPin { editYoutube(e) } }
-        }
         if (YouTube.SUGGESTED.any { s -> yt.none { it.url == s.url } }) {
             row(R.drawable.ic_refresh, getString(R.string.yt_restore), getString(R.string.yt_restore_sum)) {
                 withPin {
@@ -247,8 +246,9 @@ class SettingsActivity : AppCompatActivity() {
 
     /** Adiciona pelo link do canal (@nome, /channel/UC…) ou de uma transmissão; o nome é opcional. */
     /** Escolher do catálogo por categoria (ou colar um link). */
-    private fun openYoutubeChannels() {
-        startActivity(Intent(this, com.iptv.player4k.ui.youtube.YoutubeChannelsActivity::class.java))
+    private fun openYoutubeChannels(mine: Boolean = false) {
+        startActivity(Intent(this, com.iptv.player4k.ui.youtube.YoutubeChannelsActivity::class.java)
+            .putExtra(com.iptv.player4k.ui.youtube.YoutubeChannelsActivity.EXTRA_MINE, mine))
     }
 
     /** Volta da tela de canais do YouTube (ou de outra tela): mostra o que mudou. */
@@ -296,28 +296,6 @@ class SettingsActivity : AppCompatActivity() {
         store.setYoutubeChannels(store.youtubeChannels().filter { it.url != e.url } + e)
         Toast.makeText(this, getString(R.string.yt_added, e.name, YouTube.groupOf(e)), Toast.LENGTH_SHORT).show()
         build()
-    }
-
-    private fun editYoutube(e: YouTube.Entry) {
-        MaterialAlertDialogBuilder(this).setTitle(e.name)
-            .setItems(arrayOf(getString(R.string.yt_rename), getString(R.string.yt_remove))) { _, which ->
-                if (which == 0) {
-                    val name = input(R.string.yt_name_hint, e.name)
-                    MaterialAlertDialogBuilder(this).setTitle(R.string.yt_rename).setView(inputBox(name))
-                        .setPositiveButton(R.string.ok) { _, _ ->
-                            val n = name.text.toString().trim().ifEmpty { e.name }
-                            store.setYoutubeChannels(store.youtubeChannels().map { if (it.url == e.url) YouTube.Entry(n, it.url, it.logo, it.category) else it })
-                            build()
-                        }
-                        .setNegativeButton(R.string.cancel, null).showTracked()
-                } else {
-                    store.setYoutubeChannels(store.youtubeChannels().filter { it.url != e.url })
-                    toast(R.string.yt_removed)
-                    build()
-                }
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .showTracked()
     }
 
     /** Telegram pelo número; sem Telegram/navegador (comum em TV) o número continua na tela. */

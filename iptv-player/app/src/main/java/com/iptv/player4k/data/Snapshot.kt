@@ -123,7 +123,7 @@ object Snapshot {
                     headers = i.map(), kind = kinds[i.int()], tvgName = i.str(), refId = i.str(),
                     age = i.optInt(), description = i.str(), searchKey = i.str()!!,
                     qualityTag = i.int().let { q -> if (q < 0) null else tags[q] },
-                    trailer = i.str(),
+                    trailer = i.str(), ageResolved = true,
                 )
             }
             M3uResult(list, tvg)

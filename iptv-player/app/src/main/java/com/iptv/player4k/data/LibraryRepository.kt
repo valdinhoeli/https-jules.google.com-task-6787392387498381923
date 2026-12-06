@@ -26,15 +26,23 @@ class LibraryRepository(private val context: Context) {
     ): Library? = withContext(Dispatchers.IO) {
         synchronized(lockFor(p.id)) {
             val fp = fingerprint(p, creds, m3uFingerprint)
+            val m3uKey = "m3u:$m3uFingerprint"
+            fun cached(key: String): Library? =
+                memo[p.id]?.takeIf { it.first == key }?.second
+                    ?: Snapshot.readLibrary(context, p.id, key)?.also { memo[p.id] = key to it }
             // pela internet e com o catálogo do painel vencido: baixa de novo (o retrato salvo seria o antigo)
             val expired = !offline && isStale(p, creds, maxAgeMs)
-            if (!force && fp != null && !expired) {
-                memo[p.id]?.takeIf { it.first == fp }?.let { return@withContext it.second }
-                Snapshot.readLibrary(context, p.id, fp)?.let { memo[p.id] = fp to it; return@withContext it }
-            }
+            if (!force && fp != null && !expired) cached(fp)?.let { return@withContext it }
+            // links no padrão Xtream, mas o painel não respondeu da última vez: usa o catálogo já montado
+            // a partir da própria lista (antes era montado do zero a cada abertura — lento em listas grandes)
+            if (!force && creds != null && fp == null && !expired) cached(m3uKey)?.let { return@withContext it }
             if (offline && creds != null && fp == null) return@withContext null
 
-            val fromM3u = { LibraryBuilder.fromChannels(channels) }
+            var fellBack = false
+            val fromM3u = {
+                fellBack = true
+                (if (creds != null) cached(m3uKey) else null) ?: LibraryBuilder.fromChannels(channels)
+            }
             val lib = if (creds == null) fromM3u() else try {
                 val l = loadXtream(p, creds, force, network = !offline, maxAgeMs = maxAgeMs)
                 if (l.isEmpty) fromM3u() else l
@@ -44,7 +52,12 @@ class LibraryRepository(private val context: Context) {
                 if (fallback.isEmpty && p.type == PlaylistType.XTREAM) throw e
                 fallback
             }
-            val newFp = fingerprint(p, creds, m3uFingerprint)
+            var newFp = fingerprint(p, creds, m3uFingerprint)
+            if (creds != null && fellBack && !offline) {
+                // anota a tentativa: o painel só é consultado de novo no próximo prazo de atualização
+                runCatching { File(dir(p).apply { mkdirs() }, API_TRIED).apply { if (!exists()) createNewFile(); setLastModified(System.currentTimeMillis()) } }
+                if (newFp == null) newFp = m3uKey
+            }
             if (newFp != null) {
                 memo[p.id] = newFp to lib
                 runCatching { Snapshot.writeLibrary(context, p.id, newFp, lib) }
@@ -67,7 +80,10 @@ class LibraryRepository(private val context: Context) {
     fun isStale(p: Playlist, creds: XtreamCreds?, maxAgeMs: Long = TTL): Boolean {
         if (creds == null) return false
         val f = File(dir(p), "get_vod_streams.json")
-        return !f.exists() || stale(f, maxAgeMs)
+        if (f.exists()) return stale(f, maxAgeMs)
+        // painel sem catálogo: só tenta de novo quando vencer o prazo desde a última tentativa
+        val tried = File(dir(p), API_TRIED)
+        return !tried.exists() || stale(tried, maxAgeMs)
     }
 
     private fun stale(f: File, maxAgeMs: Long): Boolean {
@@ -146,6 +162,7 @@ class LibraryRepository(private val context: Context) {
 
     companion object {
         private const val TTL = 24 * 60 * 60 * 1000L
+        private const val API_TRIED = "api_tried"
         /** compartilhado entre telas: evita buscar a mesma sinopse duas vezes */
         private val details = ConcurrentHashMap<String, MediaDetails>()
         private val memo = ConcurrentHashMap<String, Pair<String, Library>>()

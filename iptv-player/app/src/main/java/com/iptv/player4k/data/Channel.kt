@@ -26,9 +26,11 @@ class Channel(
     /** calculados uma vez (ou lidos prontos do retrato da lista) */
     val searchKey: String = Text.normalize(name),
     val qualityTag: QualityTag? = QualityTag.fromName(name),
+    /** true = [age] já é a classificação efetiva (lida do retrato salvo): não procura de novo no nome */
+    ageResolved: Boolean = false,
 ) {
     /** Classificação efetiva: a informada pela lista ou a escrita no nome ("Cine Terror (18)"). */
-    val age: Int? = age ?: com.iptv.player4k.security.AgeRating.fromTitle(name)
+    val age: Int? = if (ageResolved) age else age ?: com.iptv.player4k.security.AgeRating.fromTitle(name)
 
     override fun equals(other: Any?) = other is Channel && other.url == url && other.name == name
     override fun hashCode() = 31 * url.hashCode() + name.hashCode()

@@ -573,8 +573,6 @@
     <string name="yt_exists">Este canal já está na lista</string>
     <string name="yt_added">%1$s adicionado ao grupo %2$s</string>
     <string name="yt_rename">Renomear</string>
-    <string name="yt_remove">Remover</string>
-    <string name="yt_removed">Canal removido</string>
     <string name="yt_restore">Restaurar canais sugeridos</string>
     <string name="yt_restore_sum">CNN Brasil, Jovem Pan News, Record News, SBT News, BandNews TV, TV Cultura, TV Brasil, CanalGov e Lofi Girl</string>
     <string name="yt_sub">YouTube · ao vivo</string>
@@ -603,13 +601,18 @@
     <string name="ytc_mine">Meus canais (%d)</string>
     <string name="ytc_tab">%1$s (%2$d/%3$d)</string>
     <string name="ytc_count">%1$d de %2$d nesta categoria · toque para marcar ou desmarcar</string>
-    <string name="ytc_count_mine">%d canais na sua lista · desmarque para tirar</string>
+    <string name="ytc_count_mine">%d canais na sua lista · desmarque para tirar · segure para renomear</string>
     <string name="ytc_link">+ Link</string>
     <string name="ytc_link_row">Adicionar canal por link</string>
     <string name="ytc_link_row_sum">Cole o link de outro canal ou live do YouTube</string>
     <string name="ytc_empty">Nenhum canal escolhido. Abra uma categoria e marque os canais.</string>
     <string name="set_auto_epg">Guia automático de outras fontes</string>
     <string name="set_auto_epg_sum">Canais sem programação recebem o guia de fontes públicas do Brasil, sozinhos (atualiza a cada 12 h)</string>
+    <string name="yt_mine_row">Meus canais do YouTube</string>
+    <plurals name="yt_mine_row_sum">
+        <item quantity="one">%d canal na lista · toque para ver, ligar/desligar ou renomear (segure o canal)</item>
+        <item quantity="other">%d canais na lista · toque para ver, ligar/desligar ou renomear (segure o canal)</item>
+    </plurals>
     <string name="sec_list_refresh">ATUALIZAÇÃO DA LISTA</string>
     <string name="set_list_refresh">Atualizar a lista sozinha</string>
     <string name="set_list_refresh_info">Ao abrir, o app usa a lista salva no aparelho (abre na hora, sem baixar). Ela só é baixada de novo, em segundo plano, quando passa o prazo escolhido. Para atualizar na hora, use o botão Atualizar da tela inicial.</string>

@@ -68,7 +68,7 @@ class YoutubeChannelsActivity : AppCompatActivity() {
         b.list.adapter = adapter
         b.list.itemAnimator = null
 
-        tab = savedInstanceState?.getInt(KEY_TAB, 1) ?: 1
+        tab = savedInstanceState?.getInt(KEY_TAB, 1) ?: if (intent.getBooleanExtra(EXTRA_MINE, false)) 0 else 1
         mine = store.youtubeChannels().map { it.url }.toSet()
         b.tabs.addTab(b.tabs.newTab(), false)
         cats.forEach { _ -> b.tabs.addTab(b.tabs.newTab(), false) }
@@ -190,6 +190,24 @@ class YoutubeChannelsActivity : AppCompatActivity() {
         if (tab == 0) load() else b.tabs.getTabAt(0)?.select()
     }
 
+    private fun rename(e: YouTube.Entry) {
+        val current = store.youtubeChannels().firstOrNull { it.url == e.url } ?: return
+        val name = input(R.string.yt_name_hint).apply { setText(current.name); setSelection(text.length) }
+        val d = resources.displayMetrics.density
+        val box = LinearLayout(this).apply {
+            setPadding((22 * d).toInt(), (8 * d).toInt(), (22 * d).toInt(), 0)
+            addView(name, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+        MaterialAlertDialogBuilder(this).setTitle(R.string.yt_rename).setView(box)
+            .setPositiveButton(R.string.ok) { _, _ ->
+                val n = name.text.toString().trim().ifEmpty { current.name }
+                save(store.youtubeChannels().map { if (it.url == e.url) YouTube.Entry(n, it.url, it.logo, it.category) else it })
+                if (tab == 0) load()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .showTracked()
+    }
+
     private fun toast(res: Int) = Toast.makeText(this, res, Toast.LENGTH_SHORT).show()
 
     private inner class Holder(val v: ItemSettingBinding) : RecyclerView.ViewHolder(v.root)
@@ -203,6 +221,11 @@ class YoutubeChannelsActivity : AppCompatActivity() {
             h.v.root.setOnClickListener {
                 val p = h.bindingAdapterPosition
                 if (p != RecyclerView.NO_POSITION) toggle(rows[p])
+            }
+            // segurar (ou OK longo no controle): renomear o canal que já está na lista
+            h.v.root.setOnLongClickListener {
+                val p = h.bindingAdapterPosition
+                if (p != RecyclerView.NO_POSITION && rows[p].url in mine) { rename(rows[p]); true } else false
             }
             return h
         }
@@ -226,5 +249,7 @@ class YoutubeChannelsActivity : AppCompatActivity() {
 
     companion object {
         private const val KEY_TAB = "tab"
+        /** abre direto na aba "Meus canais" */
+        const val EXTRA_MINE = "mine"
     }
 }

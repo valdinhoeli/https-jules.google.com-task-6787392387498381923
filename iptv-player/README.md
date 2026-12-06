@@ -35,7 +35,7 @@ em **SD, HD, Full HD e 4K** (incluindo HDR10/HLG/Dolby Vision quando o aparelho 
 
 ## Instalar
 
-1. Baixe o APK `Eli-Player-4K-v1.23.0.apk` (pasta `release/`). Ele atualiza por cima das versões
+1. Baixe o APK `Eli-Player-4K-v1.24.0.apk` (pasta `release/`). Ele atualiza por cima das versões
    anteriores (IPTV Player 4K): o pacote e a assinatura são os mesmos, listas e ajustes são mantidos.
 2. No Android, permita "Instalar apps desconhecidos" para o navegador/gerenciador de arquivos.
 3. Abra o APK e instale. Na Android TV / TV Box, copie o APK via pendrive ou use
@@ -52,6 +52,14 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - Várias listas salvas, atualização manual, User-Agent configurável por lista
 - Parser tolerante: `tvg-logo`, `group-title`, `#EXTGRP`, `#EXTVLCOPT` (user-agent/referrer),
   `#EXTHTTP` e cabeçalhos estilo Kodi (`url|User-Agent=…`)
+
+**1.24.0 — carrega mais rápido e Ajustes mais curtos**
+- Listas M3U com links no padrão Xtream cujo painel não responde: o catálogo de filmes e séries montado da
+  própria lista agora fica salvo. Antes era refeito do zero a cada abertura (minutos em listas grandes);
+  agora aparece na hora. O painel só é consultado de novo quando vence o prazo de atualização
+- Leitura da lista salva mais leve (a classificação indicativa não é recalculada a cada abertura)
+- Ajustes: a lista fixa com todos os canais do YouTube saiu. No lugar, a linha **Meus canais do YouTube**
+  mostra o total e abre a tela de canais na aba "Meus canais" (ligar/desligar; **segure o canal para renomear**)
 
 **1.23.0 — lista abre na hora, atualização no prazo que você escolher**
 - Ao sair e entrar no app, a lista **não é baixada de novo**: abre na hora com o que está salvo no aparelho
