@@ -460,6 +460,10 @@
     <string name="gate_unrated">sem classificação informada (o limite deste perfil é %s)</string>
     <string name="pin_remove_ask">Digite o PIN atual para continuar. Esqueceu o PIN? Use o PIN de recuperação (fale com o suporte pelo Telegram).</string>
     <string name="live_resync">Sincronizando o canal…</string>
+    <string name="live_resync_slow">Sincronizando o canal… (o vídeo parou de chegar)</string>
+    <string name="live_resync_frozen">Sincronizando o canal… (a imagem parou)</string>
+    <string name="quality_step_down">%1$s travando (o servidor não entrega essa qualidade a tempo): tocando %2$s</string>
+    <string name="quality_slow_server">O servidor da lista não está entregando este canal %1$s a tempo. Se a lista tiver a versão HD ou SD dele, ela deve tocar sem travar.</string>
     <string name="home_new_movies">Novos filmes</string>
     <string name="home_new_series">Novas séries</string>
     <string name="err_net_host">Endereço do servidor não encontrado. Confira o link da lista e a internet.</string>

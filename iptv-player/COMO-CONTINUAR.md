@@ -53,7 +53,7 @@ Para conferir a assinatura do APK novo (tem que mostrar o mesmo SHA-256 acima):
 (o `apksigner` fica em `Android/Sdk/build-tools/<versão>/`).
 
 **Versão nova:** aumente `versionCode` (número inteiro, sempre maior) e `versionName` em
-`app/build.gradle.kts`. Versão atual: `versionCode = 43`, `versionName = "1.24.1"`.
+`app/build.gradle.kts`. Versão atual: `versionCode = 44`, `versionName = "1.24.2"`.
 
 ## 3. Histórico de versões (git)
 

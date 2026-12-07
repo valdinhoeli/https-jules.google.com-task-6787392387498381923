@@ -39,6 +39,12 @@ object ChannelVersions {
     /** Versões que não abriram nesta execução do app (não são tentadas de novo sozinhas). */
     val failed: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
 
+    /**
+     * Canal FHD/4K que travava seguido (servidor lento na qualidade alta) → versão de baixo que
+     * passou a tocar e quando (elapsedRealtime). O player usa a troca por algumas horas.
+     */
+    val slowDown: MutableMap<String, Pair<Channel, Long>> = java.util.Collections.synchronizedMap(HashMap())
+
     /** Índice da lista (refeito só quando a lista muda). Pode levar alguns décimos em listas enormes: chame fora da tela. */
     fun indexOf(all: List<Channel>): Index {
         cached?.let { if (it.source === all) return it }

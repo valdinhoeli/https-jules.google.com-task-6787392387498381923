@@ -63,6 +63,7 @@ import androidx.core.content.ContextCompat
 import com.iptv.player4k.data.Channel
 import com.iptv.player4k.data.ContentKind
 import com.iptv.player4k.data.Progress
+import com.iptv.player4k.data.QualityTag
 import com.iptv.player4k.data.Session
 import com.iptv.player4k.data.ChannelVersions
 import com.iptv.player4k.util.Fmt
@@ -207,13 +208,13 @@ class PlayerActivity : AppCompatActivity() {
                         if (now - liveStableSince > 60_000L) liveErrorStreak = 0
                         val pos = p.currentPosition
                         if (pos != lastLivePos) { lastLivePos = pos; stuckSince = now }
-                        if (now - stuckSince > 6_000L || videoFrozen(p, now)) reconnectLive()
+                        if (now - stuckSince > 6_000L || videoFrozen(p, now)) reconnectLive(R.string.live_resync_frozen)
                     }
                     Player.STATE_BUFFERING -> {
                         liveStableSince = 0L
                         framesStuckSince = now
                         if (bufferingSince == 0L) bufferingSince = now
-                        else if (now - bufferingSince > 12_000L) reconnectLive()
+                        else if (now - bufferingSince > 12_000L) reconnectLive(R.string.live_resync_slow)
                     }
                     else -> { bufferingSince = 0L; stuckSince = now; liveStableSince = 0L; framesStuckSince = now }
                 }
@@ -250,20 +251,80 @@ class PlayerActivity : AppCompatActivity() {
         framesStuckSince = android.os.SystemClock.elapsedRealtime()
     }
 
-    /** Reabre o canal ao vivo do ponto atual (no máx. 8 vezes por minuto, para não ficar em laço). */
-    private fun reconnectLive() {
+    /** travadas do vigia (carregando / imagem parada) nos últimos 10 min, no canal atual */
+    private val liveStalls = ArrayDeque<Long>()
+    /** canais em que já avisamos que o servidor não entrega a qualidade alta (avisa uma vez) */
+    private val slowHinted = HashSet<String>()
+
+    /**
+     * Reabre o canal ao vivo do ponto atual (no máx. 8 vezes por minuto, para não ficar em laço).
+     * [reason]: texto mostrado; vindo do vigia (travou), conta para descer a qualidade do canal.
+     */
+    private fun reconnectLive(reason: Int = R.string.live_resync) {
         val ch = channels.getOrNull(index) ?: return
         val now = android.os.SystemClock.elapsedRealtime()
+        if (reason != R.string.live_resync) {
+            while (liveStalls.isNotEmpty() && now - liveStalls.first() > 10 * 60_000L) liveStalls.removeFirst()
+            liveStalls.addLast(now)
+            // FHD/4K travando seguido ("volta e trava logo"): o servidor não entrega essa qualidade
+            // a tempo — reconectar só dá alguns segundos de folga. Passa para a versão de baixo.
+            if (liveStalls.size >= 3) {
+                liveStalls.clear()
+                if (stepDownQuality(ch)) { liveReconnects.clear(); return }
+            }
+        }
         while (liveReconnects.isNotEmpty() && now - liveReconnects.first() > 60_000L) liveReconnects.removeFirst()
         // versão melhor travando seguido: volta para a de baixo
         if (liveReconnects.size >= 3 && chosen[ch.url] != null) { liveReconnects.clear(); if (fallbackVersion(ch)) return }
         if (liveReconnects.size >= 8) return
         liveReconnects.addLast(now)
         lastLivePos = -1L; stuckSince = now; bufferingSince = 0L
-        b.tvStatus.setText(R.string.live_resync)
+        b.tvStatus.setText(reason)
         b.tvStatus.isVisible = !(::panel.isInitialized && panel.isShowing)
         handler.postDelayed({ if (player?.playbackState == Player.STATE_READY) b.tvStatus.isVisible = false }, 3_000L)
         startMedia(ch)
+    }
+
+    /**
+     * Canal FHD/4K que trava seguido: toca a melhor versão abaixo dela do mesmo canal (HD, SD…),
+     * se a lista tiver, e lembra a troca por 2 horas. Versão escolhida à mão no menu não muda.
+     * false = nada a fazer (já é HD/SD, sem versão menor ou escolha manual).
+     */
+    private fun stepDownQuality(ch: Channel): Boolean {
+        if (ch.url in manualVersion) return false
+        val playing = chosen[ch.url] ?: ch
+        val tag = playing.qualityTag
+        if (tag != QualityTag.FHD && tag != QualityTag.UHD) return false
+        // índice das versões (fica pronto e guardado; sem a opção "melhor versão" é montado aqui)
+        val idx = ChannelVersions.readyIndex(Session.live) ?: ChannelVersions.indexOf(Session.live)
+        val mine = ChannelVersions.rank(tag, uhdOk = true)
+        val lower = ChannelVersions.versionsOf(ch, idx, uhdOk)
+            .filter {
+                it.url != playing.url && it.url !in ChannelVersions.failed &&
+                    ChannelVersions.rank(it.qualityTag, uhdOk = true) < mine && (hevcOk || !ChannelVersions.isHevc(it.name))
+            }
+            .maxWithOrNull(
+                compareBy<Channel> { ChannelVersions.rank(it.qualityTag, uhdOk = true) }
+                    .thenBy { if (ChannelVersions.isHevc(it.name)) 0 else 1 },
+            )
+        if (lower == null) {
+            if (slowHinted.add(ch.url)) {
+                Toast.makeText(this, getString(R.string.quality_slow_server, tag.label), Toast.LENGTH_LONG).show()
+            }
+            return false
+        }
+        if (playing.url != ch.url) ChannelVersions.failed += playing.url
+        ChannelVersions.slowDown[ch.url] = lower to android.os.SystemClock.elapsedRealtime()
+        if (lower.url == ch.url) chosen.remove(ch.url) else chosen[ch.url] = lower
+        retryCount = 0
+        mimeAttempt = 0
+        mimeCandidates = StreamFactory.candidatesFor(lower.url)
+        tvTitle.text = lower.name
+        bindBanner(b.bannerOsd, ch)
+        Toast.makeText(this, getString(R.string.quality_step_down, tag.label, lower.qualityTag?.label ?: lower.name),
+            Toast.LENGTH_LONG).show()
+        startMedia(ch)
+        return true
     }
 
     private val retryRunnable = Runnable {
@@ -607,6 +668,7 @@ class PlayerActivity : AppCompatActivity() {
         livePlayed = false
         liveStableSince = 0L
         liveErrorStreak = 0
+        liveStalls.clear()
         mimeAttempt = 0
         lastLivePos = -1L
         stuckSince = android.os.SystemClock.elapsedRealtime()
@@ -685,6 +747,17 @@ class PlayerActivity : AppCompatActivity() {
             return
         }
         versionJob?.cancel()
+        // este canal travava na qualidade alta há pouco: continua na versão de baixo (por 2 h)
+        val slow = ChannelVersions.slowDown[ch.url]
+            ?.takeIf { android.os.SystemClock.elapsedRealtime() - it.second < 2 * 60 * 60_000L }?.first
+        if (ch.kind == ContentKind.LIVE && slow != null && ch.url !in manualVersion) {
+            if (slow.url == ch.url) chosen.remove(ch.url) else chosen[ch.url] = slow
+            mimeCandidates = StreamFactory.candidatesFor(slow.url)
+            mimeAttempt = 0
+            tvTitle.text = slow.name
+            startMedia(ch)
+            return
+        }
         if (ch.kind == ContentKind.LIVE && store.autoBestVersion && ch.url !in manualVersion) {
             val all = Session.live
             val ready = ChannelVersions.readyIndex(all)
@@ -761,6 +834,7 @@ class PlayerActivity : AppCompatActivity() {
                 d.dismiss()
                 retryCount = 0
                 hideError()
+                ChannelVersions.slowDown.remove(ch.url)
                 if (which == 0) {
                     manualVersion.remove(ch.url)
                     ChannelVersions.failed.removeAll(list.map { it.url }.toSet()) // nova chance para todas

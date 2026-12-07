@@ -35,7 +35,7 @@ em **SD, HD, Full HD e 4K** (incluindo HDR10/HLG/Dolby Vision quando o aparelho 
 
 ## Instalar
 
-1. Baixe o APK `Eli-Player-4K-v1.24.1.apk` (pasta `release/`). Ele atualiza por cima das versões
+1. Baixe o APK `Eli-Player-4K-v1.24.2.apk` (pasta `release/`). Ele atualiza por cima das versões
    anteriores (IPTV Player 4K): o pacote e a assinatura são os mesmos, listas e ajustes são mantidos.
 2. No Android, permita "Instalar apps desconhecidos" para o navegador/gerenciador de arquivos.
 3. Abra o APK e instale. Na Android TV / TV Box, copie o APK via pendrive ou use
@@ -52,6 +52,14 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - Várias listas salvas, atualização manual, User-Agent configurável por lista
 - Parser tolerante: `tvg-logo`, `group-title`, `#EXTGRP`, `#EXTVLCOPT` (user-agent/referrer),
   `#EXTHTTP` e cabeçalhos estilo Kodi (`url|User-Agent=…`)
+
+**1.24.2 — canal FHD/4K que "volta e trava logo" passa para a versão HD/SD**
+- Canal FHD ou 4K que trava 3 vezes em 10 minutos (o servidor da lista não entrega a qualidade alta a
+  tempo; reconectar só dava alguns segundos de folga): o app passa sozinho para a melhor versão abaixo
+  do mesmo canal que a lista tiver (HD, SD…) e avisa. A troca vale por 2 horas; o menu "Versões deste
+  canal" volta para a qualidade alta quando quiser. Sem versão menor na lista, o app avisa uma vez
+- "Sincronizando o canal…" agora diz o motivo: "o vídeo parou de chegar" (servidor/internet) ou
+  "a imagem parou" (aparelho)
 
 **1.24.1 — canal ao vivo não trava mais depois de muito tempo assistindo**
 - Canal que já estava tocando e cai depois de um tempo (link do servidor vence, conexão derrubada, painel
