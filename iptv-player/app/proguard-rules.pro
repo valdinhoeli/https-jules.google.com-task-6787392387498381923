@@ -22,3 +22,7 @@
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }
+
+# FFmpeg (som AC3/E-AC3/DTS/TrueHD): o player procura estas classes pelo nome
+-keep class androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer { <init>(...); }
+-keep class androidx.media3.decoder.ffmpeg.ExperimentalFfmpegVideoRenderer { <init>(...); }

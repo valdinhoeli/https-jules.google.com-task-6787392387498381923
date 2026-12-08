@@ -35,7 +35,7 @@ em **SD, HD, Full HD e 4K** (incluindo HDR10/HLG/Dolby Vision quando o aparelho 
 
 ## Instalar
 
-1. Baixe o APK `Eli-Player-4K-v1.25.0.apk` (pasta `release/`). Ele atualiza por cima das versões
+1. Baixe o APK `Eli-Player-4K-v1.26.0.apk` (pasta `release/`). Ele atualiza por cima das versões
    anteriores (IPTV Player 4K): o pacote e a assinatura são os mesmos, listas e ajustes são mantidos.
 2. No Android, permita "Instalar apps desconhecidos" para o navegador/gerenciador de arquivos.
 3. Abra o APK e instale. Na Android TV / TV Box, copie o APK via pendrive ou use
@@ -52,6 +52,16 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - Várias listas salvas, atualização manual, User-Agent configurável por lista
 - Parser tolerante: `tvg-logo`, `group-title`, `#EXTGRP`, `#EXTVLCOPT` (user-agent/referrer),
   `#EXTHTTP` e cabeçalhos estilo Kodi (`url|User-Agent=…`)
+
+**1.26.0 — movimento mais liso e som Dolby/DTS em qualquer TV Box**
+- **TV na taxa do canal** (Ajustes → Reprodução, ligado por padrão): canal a 25/50 quadros por segundo
+  põe a TV em 50 Hz, 29,97/59,94 em 59,94 Hz, filme 23,976 em 23,976 Hz — sem os "trancos" de movimento
+  de uma TV fixa em 60 Hz (futebol, letreiros). Quando o canal não informa a taxa, o app mede pelos
+  quadros. Não muda a resolução (isso continua na opção "Mudar a TV para 4K"). A tela pode ficar preta
+  1 a 2 s ao trocar para um canal de outra taxa; dá para desligar
+- **Som AC3, E-AC3 (Dolby), DTS e TrueHD** em aparelhos sem esses decodificadores (canais que ficavam
+  mudos ou sem áudio dublado): decodificador FFmpeg, usado só quando o do aparelho não serve — o do
+  aparelho continua primeiro e o Dolby segue para receiver/soundbar quando ele aceita
 
 **1.25.0 — editar e excluir listas pelos Ajustes**
 - Nova seção **LISTAS IPTV** no topo dos Ajustes: cada lista cadastrada aparece com as opções **Usar esta

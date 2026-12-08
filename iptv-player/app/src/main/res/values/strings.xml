@@ -83,6 +83,8 @@
     <string name="settings_title">Configurações do player</string>
     <string name="set_force_max">Sempre usar a qualidade máxima disponível (4K/Full HD)</string>
     <string name="set_large_buffer">Buffer maior (internet instável)</string>
+    <string name="set_match_fps">Ajustar a TV à taxa de quadros do canal</string>
+    <string name="set_match_fps_sum">Movimento mais liso em futebol, notícias e filmes (ex.: canal a 50 quadros → TV a 50 Hz). A tela pode ficar preta 1 a 2 segundos ao trocar para um canal com outra taxa</string>
     <string name="set_match_display">Mudar a TV para 4K ao reproduzir vídeo 4K</string>
     <string name="set_pip">Picture-in-Picture ao sair do player</string>
     <string name="sec_home">TELA INICIAL</string>

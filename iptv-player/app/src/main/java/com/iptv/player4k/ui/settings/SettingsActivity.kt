@@ -109,6 +109,7 @@ class SettingsActivity : AppCompatActivity() {
         switch(R.drawable.ic_hq, R.string.set_best_version, R.string.set_best_version_sum, store.autoBestVersion) { store.autoBestVersion = it }
         switch(R.drawable.ic_hq, R.string.set_force_max, R.string.set_force_max_sum, store.forceMaxQuality) { store.forceMaxQuality = it }
         switch(R.drawable.ic_refresh, R.string.set_large_buffer, R.string.set_large_buffer_sum, store.largeBuffer) { store.largeBuffer = it }
+        switch(R.drawable.ic_tv, R.string.set_match_fps, R.string.set_match_fps_sum, store.matchFrameRate) { store.matchFrameRate = it }
         switch(R.drawable.ic_tv, R.string.set_match_display, R.string.set_match_display_sum, store.matchDisplayMode) { store.matchDisplayMode = it }
         switch(R.drawable.ic_pip, R.string.set_pip, R.string.set_pip_sum, store.pipEnabled) { store.pipEnabled = it }
 

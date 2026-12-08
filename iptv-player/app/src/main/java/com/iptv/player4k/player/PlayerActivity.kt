@@ -556,7 +556,9 @@ class PlayerActivity : AppCompatActivity() {
     private fun initPlayer() {
         val renderers = DefaultRenderersFactory(this)
             .setEnableDecoderFallback(true)
-            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+            // FFmpeg (AC3, E-AC3, DTS, TrueHD…) só quando o aparelho não tem o decodificador:
+            // o do aparelho continua primeiro (mais leve e manda Dolby para o receiver/soundbar)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
 
         val loadControl = if (store.largeBuffer) {
             DefaultLoadControl.Builder()
@@ -611,6 +613,7 @@ class PlayerActivity : AppCompatActivity() {
         PlayerPrefs.styleSubtitles(b.playerView.subtitleView, store)
 
         p.addListener(listener)
+        p.setVideoFrameMetadataListener(fpsMeter)
         // "Máximo" pesado demais para o aparelho (perde 50+ quadros em menos de 20 s): desce para "Forte"
         p.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
             override fun onDroppedVideoFrames(
@@ -1040,6 +1043,8 @@ class PlayerActivity : AppCompatActivity() {
         handler.removeCallbacks(noVideoCheck)
         handler.removeCallbacks(liveErrorReconnect)
         resetFrameWatch()
+        fpsMeter.restart()
+        measuredFps = 0f
         // pode ser outra versão (FHD/4K) do mesmo canal
         val main = StreamFactory.create(this, chosen[ch.url] ?: ch, mimeCandidates.getOrNull(mimeAttempt))
         // legenda aberta do aparelho para este conteúdo: entra junto como mais uma faixa
@@ -1278,8 +1283,8 @@ class PlayerActivity : AppCompatActivity() {
         techLabel = listOfNotNull(res, hdr, VideoLabels.codec(f.sampleMimeType)).joinToString(" • ")
 
 
-        if (store.matchDisplayMode && Build.VERSION.SDK_INT >= 23) {
-            matchDisplayMode(f.width, f.height, f.frameRate)
+        if ((store.matchDisplayMode || store.matchFrameRate) && Build.VERSION.SDK_INT >= 23) {
+            matchDisplayMode(f.width, f.height, if (f.frameRate > 0f) FrameRate.snap(f.frameRate) else measuredFps)
         }
     }
 
@@ -1900,26 +1905,55 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     // ------------------------------------------------------------------
-    // Troca de modo da TV para 4K
+    // Modo da TV: 4K para vídeo 4K e taxa de atualização igual à do canal
     // ------------------------------------------------------------------
+
+    /** quadros por segundo medidos no vídeo atual (0 = ainda medindo ou o canal já informa) */
+    private var measuredFps = 0f
+
+    /**
+     * Mede a taxa de quadros pelos horários dos quadros exibidos: muitos canais TS não informam a
+     * taxa. Roda na linha do player; o resultado volta para a tela principal uma vez por vídeo.
+     */
+    private inner class FpsMeter : androidx.media3.exoplayer.video.VideoFrameMetadataListener {
+        private val times = LongArray(48)
+        private var n = 0
+        @Volatile private var restartPending = true
+        @Volatile private var done = false
+
+        fun restart() { restartPending = true }
+
+        override fun onVideoFrameAboutToBeRendered(
+            presentationTimeUs: Long, releaseTimeNs: Long, format: androidx.media3.common.Format, mediaFormat: android.media.MediaFormat?,
+        ) {
+            if (restartPending) { restartPending = false; done = false; n = 0 }
+            if (done || format.frameRate > 0f) return
+            if (n > 0 && presentationTimeUs <= times[n - 1]) n = 0 // relógio do vídeo recomeçou
+            times[n++] = presentationTimeUs
+            if (n < times.size) return
+            done = true
+            val fps = FrameRate.fromTimestamps(times)
+            if (fps > 0f) handler.post {
+                measuredFps = fps
+                updateVideoInfo()
+            }
+        }
+    }
+    private val fpsMeter = FpsMeter()
 
     @RequiresApi(23)
     private fun matchDisplayMode(w: Int, h: Int, fps: Float) {
-        if (w < 3200 && h < 2000) return
+        if (Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode) return
         @Suppress("DEPRECATION")
         val display: Display = windowManager.defaultDisplay
-        val current = display.mode
-        if (current.physicalWidth >= 3840) return
-        val candidates = display.supportedModes.filter { it.physicalWidth >= 3840 }
-        if (candidates.isEmpty()) return
-        val best = candidates.minByOrNull { m ->
-            if (fps > 0f) {
-                val ratio = m.refreshRate / fps
-                val r = ratio.roundToInt()
-                if (r < 1) 1000f else abs(ratio - r) * 100f + abs(m.refreshRate - current.refreshRate) / 100f
-            } else abs(m.refreshRate - current.refreshRate)
-        } ?: return
-        window.attributes = window.attributes.also { it.preferredDisplayModeId = best.modeId }
+        val cur = display.mode
+        fun info(m: Display.Mode) = FrameRate.Mode(m.modeId, m.physicalWidth, m.physicalHeight, m.refreshRate)
+        val current = info(cur)
+        val modes = display.supportedModes.map(::info)
+        val want4k = store.matchDisplayMode && (w >= 3200 || h >= 2000) && current.w < 3840
+        val best = FrameRate.pick(modes, current, if (store.matchFrameRate) fps else 0f, want4k) ?: return
+        if (best.id == cur.modeId || window.attributes.preferredDisplayModeId == best.id) return
+        window.attributes = window.attributes.also { it.preferredDisplayModeId = best.id }
     }
 
     companion object {

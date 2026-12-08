@@ -21,9 +21,11 @@ android {
         applicationId = "com.iptv.player4k"
         minSdk = 21
         targetSdk = 35
-        versionCode = 45
-        versionName = "1.25.0"
+        versionCode = 46
+        versionName = "1.26.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // FFmpeg nativo: TV Box (ARM 64/32 bits) e emulador; sem x86 32 bits (APK menor)
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     signingConfigs {
@@ -81,6 +83,9 @@ dependencies {
     implementation("androidx.media3:media3-ui:$media3")
     // filtros de vídeo (nitidez, contraste, cor) da opção "Melhorar imagem"
     implementation("androidx.media3:media3-effect:$media3")
+    // som AC3, E-AC3 (Dolby), DTS e TrueHD em aparelhos sem esses decodificadores (FFmpeg da Jellyfin,
+    // feito para o Media3 1.5; usado só quando o aparelho não decodifica)
+    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.5.0+1")
 
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")

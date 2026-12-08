@@ -203,7 +203,8 @@ class MultiViewActivity : AppCompatActivity() {
         val ch = s.channel ?: return
         release(s)
         val maxH = if (mode == 4) 720 else 1080
-        val p = ExoPlayer.Builder(this, DefaultRenderersFactory(this).setEnableDecoderFallback(true))
+        val p = ExoPlayer.Builder(this, DefaultRenderersFactory(this).setEnableDecoderFallback(true)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
             .setLoadControl(
                 DefaultLoadControl.Builder().setBufferDurationsMs(8_000, 25_000, 1_500, 3_000)
                     .setPrioritizeTimeOverSizeThresholds(true).build()

@@ -321,6 +321,11 @@ class PlaylistStore(context: Context) {
         get() = prefs.getBoolean("set_match_display", false)
         set(v) = prefs.edit().putBoolean("set_match_display", v).apply()
 
+    /** TV na mesma taxa do canal (25/50 → 50 Hz, 29,97/59,94 → 59,94 Hz…): movimento sem trancos. */
+    var matchFrameRate: Boolean
+        get() = prefs.getBoolean("set_match_fps", true)
+        set(v) = prefs.edit().putBoolean("set_match_fps", v).apply()
+
     /** Tela inicial: rodapé "Eventos esportivos" (ao vivo e próximos). */
     var homeShowSports: Boolean
         get() = prefs.getBoolean("set_home_sports", true)

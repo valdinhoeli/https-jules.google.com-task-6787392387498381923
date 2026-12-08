@@ -38,7 +38,8 @@ class PreviewPlayer(
             return
         }
         current = ch
-        val p = player ?: ExoPlayer.Builder(context, DefaultRenderersFactory(context).setEnableDecoderFallback(true))
+        val p = player ?: ExoPlayer.Builder(context, DefaultRenderersFactory(context).setEnableDecoderFallback(true)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
             .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(5_000, 20_000, 1_000, 2_000).build())
             .build().also { pl ->
                 pl.trackSelectionParameters = pl.trackSelectionParameters.buildUpon().setMaxVideoSize(1280, 720).build()
