@@ -173,6 +173,30 @@ class PlayerActivity : AppCompatActivity() {
     // ---- canal ao vivo que caiu depois de muito tempo tocando ----
     /** o canal ao vivo atual já tocou (erro depois disso é queda da conexão, não canal quebrado) */
     private var livePlayed = false
+
+    // ---- replay (catch-up) e pausa do ao vivo ----
+    /** horário (relógio) do começo do trecho de replay tocando; 0 = ao vivo */
+    private var tsStart = 0L
+    /** último ponto (relógio) visto tocando no replay: reconexões continuam daqui */
+    private var tsLast = 0L
+    /** o replay atual já tocou (READY): erro depois disso reconecta, antes volta ao ao vivo */
+    private var tsOpened = false
+    /** replay que "acabou" logo de cara seguidas vezes (servidor sem o trecho) */
+    private var tsQuickEnds = 0
+    /** pedido de replay vindo do guia (ou de antes de sair do app), aplicado no playCurrent */
+    private var pendingReplay = 0L
+    /** pausa no ao vivo: quando e em que ponto */
+    private var livePausedAt = 0L
+    private var livePausedHead = 0L
+    /** ◀◀/▶▶ apertados em sequência: destino acumulado, aplicado depois de uma pausa */
+    private var seekPending = 0L
+    private var seekBurst = 0
+    private var seekLastPress = 0L
+    private val seekApply = Runnable {
+        val t = seekPending
+        seekPending = 0L
+        if (t > 0) startReplay(t)
+    }
     /** desde quando o canal toca sem falhar (depois de 1 min estável as tentativas voltam a zero) */
     private var liveStableSince = 0L
     /** reconexões seguidas depois de erro no canal que já estava tocando */
@@ -207,6 +231,7 @@ class PlayerActivity : AppCompatActivity() {
                         if (now - liveStableSince > 20_000L) livePlayed = true
                         if (now - liveStableSince > 60_000L) liveErrorStreak = 0
                         val pos = p.currentPosition
+                        if (tsStart > 0) { tsLast = tsStart + pos; tsOpened = true }
                         if (pos != lastLivePos) { lastLivePos = pos; stuckSince = now }
                         if (now - stuckSince > 6_000L || videoFrozen(p, now)) reconnectLive(R.string.live_resync_frozen)
                     }
@@ -221,6 +246,7 @@ class PlayerActivity : AppCompatActivity() {
             } else {
                 bufferingSince = 0L; stuckSince = now; liveStableSince = 0L; framesStuckSince = now
             }
+            if (controlsShown && tsStart > 0) updateTsUi()
             handler.postDelayed(this, 1_000L)
         }
     }
@@ -457,6 +483,7 @@ class PlayerActivity : AppCompatActivity() {
         if (channels.isEmpty()) { finish(); return }
         index = (savedInstanceState?.getInt(EXTRA_INDEX) ?: intent.getIntExtra(EXTRA_INDEX, 0))
             .coerceIn(0, channels.lastIndex)
+        pendingReplay = savedInstanceState?.getLong(EXTRA_REPLAY_START) ?: intent.getLongExtra(EXTRA_REPLAY_START, 0L)
 
         hideSystemUi()
         com.iptv.player4k.ui.SecureScreen.apply(this)
@@ -490,6 +517,7 @@ class PlayerActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         if (channels.isEmpty()) return
         index = intent.getIntExtra(EXTRA_INDEX, index).coerceIn(0, channels.lastIndex)
+        pendingReplay = intent.getLongExtra(EXTRA_REPLAY_START, 0L)
         playCurrent()
     }
 
@@ -520,6 +548,9 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        // saiu no meio do replay: ao voltar, continua do mesmo ponto (e não no ao vivo)
+        if (tsStart > 0) pendingReplay = tsHead()
+        handler.removeCallbacks(seekApply)
         releasePlayer()
     }
 
@@ -534,6 +565,7 @@ class PlayerActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(EXTRA_INDEX, index)
+        if (tsStart > 0 || pendingReplay > 0) outState.putLong(EXTRA_REPLAY_START, if (tsStart > 0) tsHead() else pendingReplay)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -678,6 +710,12 @@ class PlayerActivity : AppCompatActivity() {
         stuckSince = android.os.SystemClock.elapsedRealtime()
         bufferingSince = 0L
         liveReconnects.clear()
+        handler.removeCallbacks(seekApply)
+        seekPending = 0L
+        livePausedAt = 0L
+        tsLast = 0L; tsOpened = false; tsQuickEnds = 0
+        tsStart = if (ch.kind == ContentKind.LIVE) pendingReplay else 0L
+        pendingReplay = 0L
         mimeCandidates = StreamFactory.candidatesFor(ch.url)
         hideError()
         b.tvStatus.isVisible = false
@@ -1049,8 +1087,16 @@ class PlayerActivity : AppCompatActivity() {
         resetFrameWatch()
         fpsMeter.restart()
         measuredFps = 0f
+        // replay: o mesmo canal pelo arquivo do servidor, a partir do ponto em que estava
+        val replay = if (tsStart > 0 && ch.kind == ContentKind.LIVE) replayChannel(ch) else null
+        if (tsStart > 0 && replay == null) {
+            tsStart = 0L
+            Toast.makeText(this, R.string.ts_no_archive, Toast.LENGTH_LONG).show()
+        }
+        updateTsUi()
         // pode ser outra versão (FHD/4K) do mesmo canal
-        val main = StreamFactory.create(this, chosen[ch.url] ?: ch, mimeCandidates.getOrNull(mimeAttempt))
+        val main = if (replay != null) StreamFactory.create(this, replay, null)
+        else StreamFactory.create(this, chosen[ch.url] ?: ch, mimeCandidates.getOrNull(mimeAttempt))
         // legenda aberta do aparelho para este conteúdo: entra junto como mais uma faixa
         val ext = externalSubs[ch.url]
         val source = if (ext == null) main else runCatching {
@@ -1083,6 +1129,7 @@ class PlayerActivity : AppCompatActivity() {
         override fun onPlaybackStateChanged(state: Int) {
             if (state == Player.STATE_READY) {
                 retryCount = 0
+                if (tsStart > 0) tsOpened = true
                 if (!videoShown) { handler.removeCallbacks(noVideoCheck); handler.postDelayed(noVideoCheck, NO_VIDEO_MS) }
                 b.tvStatus.isVisible = false
                 hideError()
@@ -1090,6 +1137,10 @@ class PlayerActivity : AppCompatActivity() {
             }
             // canal ao vivo "acabou" (o servidor fechou a conexão entre um episódio e outro,
             // comum em canais 24h): reconecta na hora em vez de ficar parado
+            if (state == Player.STATE_ENDED && !isVod && tsStart > 0) {
+                replayEnded()
+                return
+            }
             if (state == Player.STATE_ENDED && !isVod) {
                 reconnectLive()
                 return
@@ -1130,7 +1181,10 @@ class PlayerActivity : AppCompatActivity() {
 
         override fun onPlayerError(error: PlaybackException) = handleError(error)
 
-        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = updatePlayLiveIcon()
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            updatePlayLiveIcon()
+            livePauseChanged(playWhenReady)
+        }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             // atualiza o ícone play/pausa da janela PiP
@@ -1150,6 +1204,12 @@ class PlayerActivity : AppCompatActivity() {
             store.enhanceBroken = true
             Toast.makeText(this, R.string.enhance_failed, Toast.LENGTH_LONG).show()
             restartPlayback()
+            return
+        }
+        // replay que nem abriu (servidor sem esse trecho, fuso errado, painel sem timeshift): ao vivo
+        if (tsStart > 0 && !tsOpened && ch.kind == ContentKind.LIVE) {
+            Toast.makeText(this, R.string.ts_failed, Toast.LENGTH_LONG).show()
+            goLive()
             return
         }
         // Canal ao vivo que já estava tocando e caiu (link do servidor venceu, conexão derrubada,
@@ -1252,6 +1312,7 @@ class PlayerActivity : AppCompatActivity() {
         b.playerView.findViewById<View>(R.id.btnPrevLive)?.isVisible = channels.size > 1
         b.playerView.findViewById<View>(R.id.btnNextLive)?.isVisible = channels.size > 1
         updatePlayLiveIcon()
+        updateTsUi()
     }
 
     private fun updatePlayLiveIcon() {
@@ -1320,6 +1381,10 @@ class PlayerActivity : AppCompatActivity() {
             updatePlayLiveIcon()
         }
         pv.findViewById<ImageButton>(R.id.btnNext).setOnClickListener { switchChannel(+1) }
+        pv.findViewById<ImageButton>(R.id.btnRewLive).setOnClickListener { shiftReplay(-1) }
+        pv.findViewById<ImageButton>(R.id.btnFwdLive).setOnClickListener { shiftReplay(+1) }
+        pv.findViewById<View>(R.id.btnStartOver).setOnClickListener { startOver() }
+        pv.findViewById<View>(R.id.btnGoLive).setOnClickListener { goLive(); focusPlay() }
         pv.findViewById<ImageButton>(R.id.btnQuality).setOnClickListener { showTrackDialog(C.TRACK_TYPE_VIDEO) }
         pv.findViewById<ImageButton>(R.id.btnAudio).setOnClickListener { showAudioMenu() }
         pv.findViewById<ImageButton>(R.id.btnSubtitle).setOnClickListener { showSubtitleMenu() }
@@ -1664,6 +1729,203 @@ class PlayerActivity : AppCompatActivity() {
             }.showTracked()
     }
 
+    // ------------------------------------------------------------------
+    // Replay (catch-up) e pausa do ao vivo
+    // ------------------------------------------------------------------
+
+    /** Versão do canal que tem replay no painel (a que está tocando ou a da lista). */
+    private fun archiveOf(ch: Channel): Channel? {
+        val c = Session.catchup ?: return null
+        if (ch.kind != ContentKind.LIVE) return null
+        return listOfNotNull(chosen[ch.url], ch).firstOrNull { c.daysFor(it.url) > 0 }
+    }
+
+    /** Canal "de mentira" apontando para o replay a partir de [tsStart] (ajusta ao minuto cheio). */
+    private fun replayChannel(ch: Channel): Channel? {
+        val c = Session.catchup ?: return null
+        val a = archiveOf(ch) ?: return null
+        // reconexão no meio do replay: continua de onde estava
+        if (tsLast > tsStart) tsStart = tsLast
+        val now = System.currentTimeMillis()
+        val oldest = now - c.daysFor(a.url) * com.iptv.player4k.data.Catchup.DAY_MS + 2 * 60_000L
+        val (url, start) = c.url(a.url, tsStart.coerceAtLeast(oldest), now) ?: return null
+        tsStart = start
+        tsLast = 0L
+        return Channel(a.name, url, a.logo, a.group, a.tvgId, a.headers, ContentKind.LIVE)
+    }
+
+    /** Ponto (relógio) que está na tela: no replay, começo do trecho + posição; ao vivo, agora. */
+    private fun tsHead(): Long {
+        val p = player
+        if (tsStart > 0) return if (tsLast > 0 && (p == null || p.playbackState != Player.STATE_READY)) tsLast
+        else tsStart + (p?.currentPosition ?: 0L)
+        val off = p?.currentLiveOffset ?: C.TIME_UNSET
+        return System.currentTimeMillis() - (if (off != C.TIME_UNSET && off in 0..120_000L) off else 0L)
+    }
+
+    /** Toca o canal atual a partir de [startMs] (relógio) pelo replay do servidor. */
+    private fun startReplay(startMs: Long, notice: Int = 0) {
+        val ch = channels.getOrNull(index) ?: return
+        val c = Session.catchup
+        val a = archiveOf(ch)
+        if (c == null || a == null) {
+            Toast.makeText(this, R.string.ts_no_archive, Toast.LENGTH_LONG).show()
+            return
+        }
+        val now = System.currentTimeMillis()
+        if (now - startMs < 60_000L) { goLive(); return }
+        val days = c.daysFor(a.url)
+        if (startMs < now - days * com.iptv.player4k.data.Catchup.DAY_MS) {
+            Toast.makeText(this, getString(R.string.ts_too_old, days), Toast.LENGTH_LONG).show()
+        }
+        handler.removeCallbacks(seekApply)
+        seekPending = 0L
+        tsStart = startMs
+        tsLast = 0L; tsOpened = false; tsQuickEnds = 0
+        liveReconnects.clear(); liveStalls.clear(); liveErrorStreak = 0; retryCount = 0
+        lastLivePos = -1L; stuckSince = android.os.SystemClock.elapsedRealtime(); bufferingSince = 0L
+        if (notice != 0) {
+            b.tvStatus.setText(notice)
+            b.tvStatus.isVisible = true
+            handler.postDelayed({ if (player?.playbackState == Player.STATE_READY) b.tvStatus.isVisible = false }, 3_000L)
+        }
+        startMedia(ch)
+        player?.playWhenReady = !asking
+    }
+
+    /** Volta para o ao vivo (sai do replay). */
+    private fun goLive() {
+        val ch = channels.getOrNull(index) ?: return
+        handler.removeCallbacks(seekApply)
+        seekPending = 0L
+        val was = tsStart > 0
+        tsStart = 0L; tsLast = 0L; tsOpened = false; tsQuickEnds = 0
+        livePausedAt = 0L
+        liveReconnects.clear(); liveStalls.clear(); retryCount = 0
+        lastLivePos = -1L; stuckSince = android.os.SystemClock.elapsedRealtime(); bufferingSince = 0L
+        if (was) {
+            startMedia(ch)
+            player?.playWhenReady = !asking
+        }
+        updateTsUi()
+    }
+
+    /** Programa atual desde o começo. */
+    private fun startOver() {
+        val ch = channels.getOrNull(index) ?: return
+        val prog = Session.epg?.now(ch, tsHead()) ?: Session.epg?.now(chosen[ch.url] ?: ch, tsHead())
+        if (prog == null) { startReplay(tsHead() - 30 * 60_000L); return }
+        startReplay(prog.start)
+    }
+
+    /**
+     * ◀◀/▶▶: 1 min por toque; apertando em sequência anda mais (1, 1, 2, 5, 10 min…).
+     * O destino aparece na hora e o vídeo só é pedido quando para de apertar.
+     */
+    private fun shiftReplay(dir: Int) {
+        val ch = channels.getOrNull(index) ?: return
+        if (archiveOf(ch) == null) {
+            Toast.makeText(this, R.string.ts_no_archive, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val nowUp = android.os.SystemClock.uptimeMillis()
+        seekBurst = if (nowUp - seekLastPress < 1_500L) seekBurst + 1 else 0
+        seekLastPress = nowUp
+        val stepMin = when {
+            seekBurst < 2 -> 1
+            seekBurst < 3 -> 2
+            seekBurst < 6 -> 5
+            else -> 10
+        }
+        val now = System.currentTimeMillis()
+        val base = if (seekPending > 0) seekPending else tsHead()
+        val target = (base + dir * stepMin * 60_000L).coerceAtMost(now)
+        val days = Session.catchup?.daysFor(archiveOf(ch)!!.url) ?: 1
+        val oldest = now - days * com.iptv.player4k.data.Catchup.DAY_MS + 3 * 60_000L
+        handler.removeCallbacks(seekApply)
+        if (now - target < 60_000L) {
+            seekPending = 0L
+            if (tsStart > 0) goLive()
+            b.tvStatus.setText(R.string.ts_caught_up)
+            b.tvStatus.isVisible = true
+            handler.postDelayed({ if (seekPending == 0L && player?.playbackState == Player.STATE_READY) b.tvStatus.isVisible = false }, 2_000L)
+            return
+        }
+        seekPending = target.coerceAtLeast(oldest)
+        b.tvStatus.text = getString(R.string.ts_seek_to, Fmt.time(seekPending), agoText(now - seekPending))
+        b.tvStatus.isVisible = true
+        b.playerView.showController()
+        handler.postDelayed(seekApply, 1_100L)
+    }
+
+    /** O trecho do replay chegou ao fim: perto de agora vira ao vivo; senão pede o trecho seguinte. */
+    private fun replayEnded() {
+        val head = maxOf(tsLast, tsHead())
+        val played = (player?.currentPosition ?: 0L)
+        if (System.currentTimeMillis() - head < 90_000L) {
+            goLive()
+            return
+        }
+        tsQuickEnds = if (played < 10_000L) tsQuickEnds + 1 else 0
+        if (tsQuickEnds >= 3) {
+            Toast.makeText(this, R.string.ts_failed, Toast.LENGTH_LONG).show()
+            goLive()
+            return
+        }
+        tsLast = head
+        tsOpened = false
+        startMedia(channels.getOrNull(index) ?: return)
+    }
+
+    /**
+     * Pausou o ao vivo: guarda o ponto. Voltando depois de mais de 20 s num canal com replay,
+     * continua exatamente dali pelo arquivo do servidor (sem replay: o que couber no buffer).
+     */
+    private fun livePauseChanged(playing: Boolean) {
+        val ch = channels.getOrNull(index) ?: return
+        if (ch.kind != ContentKind.LIVE || asking || gating) return
+        if (!playing) {
+            if (player?.playbackState == Player.STATE_READY || player?.playbackState == Player.STATE_BUFFERING) {
+                livePausedAt = System.currentTimeMillis()
+                livePausedHead = tsHead()
+            }
+            updateTsUi()
+            return
+        }
+        val pausedAt = livePausedAt
+        livePausedAt = 0L
+        if (pausedAt == 0L || System.currentTimeMillis() - pausedAt < 20_000L) return
+        if (archiveOf(ch) != null) startReplay(livePausedHead, R.string.ts_resumed)
+    }
+
+    private fun agoText(ms: Long): String {
+        val min = (ms / 60_000L).toInt()
+        return if (min < 1) "${(ms / 1000L).coerceAtLeast(0)}s" else Fmt.duration(min)
+    }
+
+    /** Botões e texto do replay na barra de baixo. */
+    private fun updateTsUi() {
+        val pv = b.playerView
+        val ch = channels.getOrNull(index)
+        val live = ch?.kind == ContentKind.LIVE
+        val arch = live && ch != null && archiveOf(ch) != null
+        val inReplay = live && tsStart > 0
+        pv.findViewById<View>(R.id.btnRewLive)?.isVisible = arch
+        pv.findViewById<View>(R.id.btnFwdLive)?.isVisible = arch && inReplay
+        pv.findViewById<View>(R.id.btnGoLive)?.isVisible = inReplay
+        val head = if (inReplay) tsHead() else System.currentTimeMillis()
+        val prog = if (arch && ch != null) Session.epg?.now(chosen[ch.url] ?: ch, head) ?: Session.epg?.now(ch, head) else null
+        // "Do início": programa atual (no guia) começou há mais de 2 min
+        pv.findViewById<View>(R.id.btnStartOver)?.isVisible = prog != null && head - prog.start > 2 * 60_000L
+        val info = pv.findViewById<TextView>(R.id.tvTsInfo) ?: return
+        info.isVisible = inReplay
+        if (inReplay) {
+            val ago = agoText(System.currentTimeMillis() - head)
+            info.text = if (prog != null) getString(R.string.ts_info_title, prog.title, Fmt.time(head), ago)
+            else getString(R.string.ts_info, Fmt.time(head), ago)
+        }
+    }
+
     /** Recria o player (filtro de imagem mudou ou falhou) e continua do mesmo ponto. */
     private fun restartPlayback() {
         val ch = channels.getOrNull(index) ?: return
@@ -1863,6 +2125,14 @@ class PlayerActivity : AppCompatActivity() {
                 }
                 return true
             }
+            // ◀◀/▶▶ do controle num canal com replay: volta/avança no tempo
+            if ((code == KeyEvent.KEYCODE_MEDIA_REWIND || code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) &&
+                channels.getOrNull(index)?.kind == ContentKind.LIVE
+            ) {
+                consumedKey = code
+                shiftReplay(if (code == KeyEvent.KEYCODE_MEDIA_REWIND) -1 else +1)
+                return true
+            }
             val delta = when (code) {
                 KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_MEDIA_NEXT -> +1
                 KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> -1
@@ -2048,6 +2318,8 @@ class PlayerActivity : AppCompatActivity() {
         /** tempo tocando som sem nenhum quadro de vídeo até o app tentar corrigir */
         private const val NO_VIDEO_MS = 7_000L
         const val EXTRA_INDEX = "index"
+        /** começa o canal no replay, deste horário (ms do relógio) */
+        const val EXTRA_REPLAY_START = "replay_start"
         private const val PIP_ACTION = "com.iptv.player4k.PIP_CONTROL"
         /** Segredo aleatório por processo: outro app não consegue controlar o PiP. */
         private val PIP_TOKEN: String = java.util.UUID.randomUUID().toString()

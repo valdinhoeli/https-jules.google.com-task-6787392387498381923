@@ -35,7 +35,7 @@ em **SD, HD, Full HD e 4K** (incluindo HDR10/HLG/Dolby Vision quando o aparelho 
 
 ## Instalar
 
-1. Baixe o APK `Eli-Player-4K-v1.28.0.apk` (pasta `release/`). Ele atualiza por cima das versões
+1. Baixe o APK `Eli-Player-4K-v1.29.0.apk` (pasta `release/`). Ele atualiza por cima das versões
    anteriores (IPTV Player 4K): o pacote e a assinatura são os mesmos, listas e ajustes são mantidos.
 2. No Android, permita "Instalar apps desconhecidos" para o navegador/gerenciador de arquivos.
 3. Abra o APK e instale. Na Android TV / TV Box, copie o APK via pendrive ou use
@@ -52,6 +52,18 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - Várias listas salvas, atualização manual, User-Agent configurável por lista
 - Parser tolerante: `tvg-logo`, `group-title`, `#EXTGRP`, `#EXTVLCOPT` (user-agent/referrer),
   `#EXTHTTP` e cabeçalhos estilo Kodi (`url|User-Agent=…`)
+
+**1.29.0 — Replay (programas que já passaram) e pausar o ao vivo**
+- Funciona com listas **Xtream** cujo servidor guarda a programação (canais com "replay"/catch-up). O app
+  descobre sozinho quais canais guardam e por quantos dias, e o fuso horário do servidor
+- **Guia**: num programa que já passou, em canal com replay, aparece **Assistir (replay)** — toca desde o começo
+- **Player ao vivo** (canal com replay): **⏮ Do início** (o programa atual desde o começo), **◀◀ / ▶▶**
+  (1 min por toque; apertando seguido anda 2, 5 e 10 min) e **● AO VIVO** para voltar para agora. Mostra
+  o programa e o horário que está passando ("Replay 21:34 · 12min atrás"). As teclas ◀◀/▶▶ do controle também funcionam
+- **Pausar o ao vivo**: pausou por mais de 20 s num canal com replay, ao dar play continua **de onde parou**
+  (pelo arquivo do servidor). Ao alcançar o horário atual, volta sozinho para o ao vivo
+- Sem replay no canal, a pausa usa só o buffer do aparelho (como antes)
+- Se o servidor não abrir o replay, o app avisa e volta para o ao vivo
 
 **1.28.0 — Janela (PiP) e multi-tela mais fáceis**
 - **Entrar**: no player, o botão de multi-tela pergunta o modo — **Janela** (este canal grande e outro

@@ -204,25 +204,35 @@ class EpgFragment : Fragment(R.layout.fragment_epg) {
             play(ch)
             return
         }
-        MaterialAlertDialogBuilder(requireContext())
+        // programa que já passou num canal com replay: assiste desde o começo
+        val replay = p.start < now && com.iptv.player4k.data.Session.catchup?.covers(ch.url, p.start, now) == true
+        val d = MaterialAlertDialogBuilder(requireContext())
             .setTitle(p.title)
             .setMessage(
                 listOfNotNull(
                     "${ch.name}\n${Fmt.day(p.start)} · ${Fmt.range(p.start, p.stop)} · ${Fmt.duration(p.minutes)}",
                     p.desc,
+                    if (replay) getString(R.string.epg_replay_hint) else null,
                 ).joinToString("\n\n")
             )
-            .setPositiveButton(R.string.epg_watch_channel) { _, _ -> play(ch) }
-            .setNegativeButton(R.string.cancel, null)
-            .showTracked()
+        if (replay) {
+            d.setPositiveButton(R.string.epg_watch_replay) { _, _ -> play(ch, p.start) }
+            d.setNeutralButton(R.string.epg_watch_channel) { _, _ -> play(ch) }
+        } else {
+            d.setPositiveButton(R.string.epg_watch_channel) { _, _ -> play(ch) }
+        }
+        d.setNegativeButton(R.string.cancel, null).showTracked()
     }
 
-    private fun play(ch: Channel) {
+    private fun play(ch: Channel, replayStart: Long = 0L) {
         stopPreview()
         val list = vm.state.value.channels
         val index = list.indexOfFirst { it.url == ch.url }.coerceAtLeast(0)
         PlaybackQueue.set(vm.state.value.playlist, list.ifEmpty { listOf(ch) })
         vm.addRecent(ch)
-        startActivity(Intent(requireContext(), PlayerActivity::class.java).putExtra(PlayerActivity.EXTRA_INDEX, index))
+        startActivity(
+            Intent(requireContext(), PlayerActivity::class.java).putExtra(PlayerActivity.EXTRA_INDEX, index)
+                .putExtra(PlayerActivity.EXTRA_REPLAY_START, replayStart)
+        )
     }
 }

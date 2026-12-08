@@ -9,6 +9,8 @@ object Session {
     @Volatile var epg: EpgData? = null
     /** painel Xtream detectado para a lista atual (catálogo, sinopses e guia pela API) */
     @Volatile var creds: XtreamCreds? = null
+    /** replay do painel (canais que guardam os programas passados); null = sem replay */
+    @Volatile var catchup: Catchup? = null
     /** canais ao vivo visíveis (respeitando o controle dos pais) */
     @Volatile var live: List<Channel> = emptyList()
     /** todos os canais ao vivo da lista, sem filtro de perfil (tela "o que o perfil pode assistir") */

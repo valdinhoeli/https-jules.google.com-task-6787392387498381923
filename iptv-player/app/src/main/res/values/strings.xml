@@ -690,4 +690,20 @@
     <string name="epg_retry_later">Guia indisponível agora. O app tenta de novo em alguns minutos (ou toque em Atualizar).</string>
     <string name="sec_guide">GUIA DE PROGRAMAÇÃO</string>
     <string name="yt_sub_fmt">%1$s · ao vivo</string>
+
+    <!-- replay / pausar o ao vivo -->
+    <string name="ts_rewind">Voltar no tempo</string>
+    <string name="ts_forward">Avançar</string>
+    <string name="ts_start_over">⏮ Do início</string>
+    <string name="ts_go_live">● AO VIVO</string>
+    <string name="ts_info">Replay %1$s · %2$s atrás</string>
+    <string name="ts_info_title">%1$s\nReplay %2$s · %3$s atrás</string>
+    <string name="ts_seek_to">Indo para %1$s (%2$s atrás)…</string>
+    <string name="ts_no_archive">Este canal não guarda os programas passados (sem replay).</string>
+    <string name="ts_failed">O servidor não abriu o replay deste canal. Voltando para o ao vivo.</string>
+    <string name="ts_too_old">Esse horário já saiu do replay do canal (guarda %1$d dia(s)).</string>
+    <string name="ts_resumed">Continuando de onde você pausou</string>
+    <string name="ts_caught_up">Você alcançou o ao vivo</string>
+    <string name="epg_watch_replay">Assistir (replay)</string>
+    <string name="epg_replay_hint">Este canal guarda os programas passados: dá para assistir desde o começo.</string>
 </resources>

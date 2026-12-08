@@ -186,10 +186,24 @@
                     android:src="@drawable/ic_skip_previous" />
 
                 <ImageButton
+                    android:id="@+id/btnRewLive"
+                    style="@style/PlayerButton"
+                    android:contentDescription="@string/ts_rewind"
+                    android:src="@drawable/ic_fast_rewind"
+                    android:visibility="gone" />
+
+                <ImageButton
                     android:id="@+id/btnPlayLive"
                     style="@style/PlayerButton"
                     android:contentDescription="@string/pip_play"
                     android:src="@drawable/ic_pip_pause" />
+
+                <ImageButton
+                    android:id="@+id/btnFwdLive"
+                    style="@style/PlayerButton"
+                    android:contentDescription="@string/ts_forward"
+                    android:src="@drawable/ic_fast_forward"
+                    android:visibility="gone" />
 
                 <ImageButton
                     android:id="@+id/btnNextLive"
@@ -197,6 +211,50 @@
                     android:contentDescription="@string/next_channel"
                     android:src="@drawable/ic_skip_next" />
             </LinearLayout>
+
+            <!-- replay: "Do início" (programa atual desde o começo) e "AO VIVO" (volta para agora) -->
+            <TextView
+                android:id="@+id/btnStartOver"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_ts_pill"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingHorizontal="14dp"
+                android:text="@string/ts_start_over"
+                android:textColor="@android:color/white"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/btnGoLive"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_ts_pill"
+                android:drawablePadding="6dp"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingHorizontal="14dp"
+                android:text="@string/ts_go_live"
+                android:textColor="@android:color/white"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tvTsInfo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:ellipsize="end"
+                android:maxWidth="320dp"
+                android:maxLines="2"
+                android:textColor="@android:color/white"
+                android:textSize="13sp"
+                android:visibility="gone" />
 
             <View
                 android:layout_width="0dp"

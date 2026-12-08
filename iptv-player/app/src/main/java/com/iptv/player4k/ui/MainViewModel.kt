@@ -8,6 +8,7 @@ import com.iptv.player4k.data.AutoRefresh
 import com.iptv.player4k.data.AccountInfo
 import com.iptv.player4k.data.Channel
 import com.iptv.player4k.data.XtreamApi
+import com.iptv.player4k.data.Catchup
 import com.iptv.player4k.epg.SportEvent
 import com.iptv.player4k.epg.SportsEvents
 import com.iptv.player4k.data.ContentKind
@@ -119,6 +120,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var sportsJob: Job? = null
     @Volatile private var sportsIndex: SportsEvents.Index? = null
     private var accountJob: Job? = null
+    private var catchupJob: Job? = null
 
     /** Incrementa quando progresso/"minha lista" mudam (outras telas recalculam). */
     private val _contentVersion = MutableStateFlow(0)
@@ -204,6 +206,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         Session.library = Library.EMPTY
         Session.epg = null
         Session.creds = null
+        Session.catchup = null
         accountJob?.cancel(); sportsJob?.cancel()
         _account.value = AccountState()
         _sports.value = null
@@ -252,6 +255,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 loadLibrary(saved, extrasForce, creds, repo.fingerprint(saved), maxAge)
                 loadEpg(saved, result.tvgUrls, extrasForce, creds)
                 loadAccount(saved, creds, forceRefresh)
+                loadCatchup(saved, creds, forceRefresh)
                 // ao abrir, usa o que está salvo; só baixa de novo (em segundo plano) quando
                 // passar o prazo escolhido nos Ajustes (todo dia, 3, 5, 7… dias ou só manual)
                 if (!forceRefresh && saved.type != PlaylistType.FILE &&
@@ -323,6 +327,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (fresh != null) store.saveAccount(p.id, fresh)
             _account.value = AccountState(info = fresh ?: cached, xtream = true, loading = false)
+        }
+    }
+
+    /**
+     * Replay: quais canais guardam os programas passados e o fuso do servidor. Fica salvo no
+     * aparelho e é consultado de novo a cada 12 h (a lista de canais do painel é grande).
+     */
+    private fun loadCatchup(p: Playlist, creds: XtreamCreds?, force: Boolean) {
+        catchupJob?.cancel()
+        if (creds == null) { Session.catchup = null; return }
+        val file = java.io.File(getApplication<Application>().filesDir, "catchup/${p.id.hashCode().toUInt()}.txt")
+        catchupJob = viewModelScope.launch {
+            val cached = withContext(Dispatchers.IO) { Catchup.load(file, creds) }
+            Session.catchup = cached
+            if (!force && cached != null && System.currentTimeMillis() - cached.loadedAt < CATCHUP_TTL_MS) return@launch
+            val fresh = withContext(Dispatchers.IO) {
+                runCatching {
+                    val api = XtreamApi(creds, p.userAgent)
+                    val (zone, offset) = Catchup.zoneOf(api.rootInfo())
+                    Catchup(creds, api.archiveDays(), zone, offset).also { it.save(file) }
+                }.getOrNull()
+            }
+            if (fresh != null && Session.creds == creds) Session.catchup = fresh
         }
     }
 
@@ -666,6 +693,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         private const val ACCOUNT_TTL_MS = 6 * 60 * 60 * 1000L
+        private const val CATCHUP_TTL_MS = 12 * 60 * 60 * 1000L
         const val GROUP_ALL = "\u0000all"
         const val GROUP_FAV = "\u0000fav"
         const val GROUP_RECENT = "\u0000recent"

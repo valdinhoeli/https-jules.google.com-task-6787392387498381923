@@ -53,14 +53,24 @@ class XtreamApi(creds: XtreamCreds, userAgent: String = "") {
         }
 
     /** Validade/situação da assinatura (player_api.php sem action). */
-    fun accountInfo(): AccountInfo? {
+    fun accountInfo(): AccountInfo? = AccountInfo.parseXtream(rootInfo())
+
+    /** player_api.php sem action: user_info (assinatura) e server_info (fuso do servidor). */
+    fun rootInfo(): String {
         val url = "$base/player_api.php?username=${enc(user)}&password=${enc(pass)}"
-        val body = Http.playlistClient.newCall(request(url)).execute().use { r ->
+        return Http.playlistClient.newCall(request(url)).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
             r.body?.string() ?: throw IOException("Resposta vazia")
         }
-        return AccountInfo.parseXtream(body)
     }
+
+    /** Canais com replay (get_live_streams lido em streaming: listas com dezenas de milhares de canais). */
+    fun archiveDays(): Map<String, Int> =
+        Http.playlistClient.newCall(request(apiUrl("get_live_streams"))).execute().use { r ->
+            if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
+            val body = r.body ?: throw IOException("Resposta vazia")
+            parseArchive(body.charStream())
+        }
 
     private fun request(url: String) = Request.Builder().url(url).header("User-Agent", userAgent).build()
 
@@ -138,6 +148,19 @@ class XtreamApi(creds: XtreamCreds, userAgent: String = "") {
                 }
                 else -> Unit
             }
+        }
+
+        /** id → dias de replay dos canais com "tv_archive" ligado. */
+        fun parseArchive(r: Reader): Map<String, Int> {
+            val out = HashMap<String, Int>()
+            forEachObject(r) { o ->
+                val id = o["stream_id"]?.trim()?.takeIf { it.isNotEmpty() } ?: return@forEachObject
+                val on = o["tv_archive"]?.trim()
+                if (on != "1" && on != "true") return@forEachObject
+                val d = o["tv_archive_duration"]?.trim()?.toDoubleOrNull()?.toInt() ?: 0
+                out[id] = d.coerceIn(1, 30)
+            }
+            return out
         }
 
         fun parseCategories(r: Reader): Map<String, String> {
