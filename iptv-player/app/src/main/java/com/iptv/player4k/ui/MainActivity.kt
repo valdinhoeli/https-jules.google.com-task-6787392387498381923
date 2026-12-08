@@ -1245,6 +1245,7 @@ class MainActivity : AppCompatActivity() {
             R.id.action_edit -> current?.let { guarded { showPlaylistDialog(it) } }
             R.id.action_delete -> current?.let { guarded { confirmDelete(it) } }
             R.id.action_settings -> openSettings()
+            R.id.action_recordings -> startActivity(Intent(this, com.iptv.player4k.ui.recordings.RecordingsActivity::class.java))
             R.id.action_multiview -> startActivity(Intent(this, MultiViewActivity::class.java))
             R.id.action_lock -> if (ParentalSession.isUnlocked) {
                 ParentalSession.lock()

@@ -370,6 +370,11 @@ class PlaylistStore(context: Context) {
         get() = prefs.getBoolean("set_start_last", false)
         set(v) = prefs.edit().putBoolean("set_start_last", v).apply()
 
+    /** destino das gravações: "" = automático, "dir:…" ou "tree:…" (ver Recordings) */
+    var recordDest: String
+        get() = prefs.getString("rec_dest", "") ?: ""
+        set(v) = prefs.edit().putString("rec_dest", v).apply()
+
     var pipEnabled: Boolean
         get() = prefs.getBoolean("set_pip", true)
         set(v) = prefs.edit().putBoolean("set_pip", v).apply()

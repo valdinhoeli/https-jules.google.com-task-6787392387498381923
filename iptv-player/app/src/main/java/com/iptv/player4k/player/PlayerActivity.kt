@@ -737,6 +737,8 @@ class PlayerActivity : AppCompatActivity() {
         // multi-tela não existe no perfil KIDS
         val multiOk = ch.kind == ContentKind.LIVE && !store.currentProfile.kids
         b.playerView.findViewById<View>(R.id.btnMulti)?.isVisible = multiOk
+        b.playerView.findViewById<View>(R.id.btnRecord)?.isVisible = multiOk && !com.iptv.player4k.data.YouTube.isYoutube(ch.url)
+        updateRecUi()
         // PiP: janela do sistema no celular; na TV, a "Janela" da multi-tela (só ao vivo)
         b.playerView.findViewById<View>(R.id.btnPip)?.isVisible = (canPip() && !isTv()) || multiOk
         b.playerView.findViewById<View>(R.id.btnPrev)?.isVisible = !single
@@ -1385,6 +1387,9 @@ class PlayerActivity : AppCompatActivity() {
         pv.findViewById<ImageButton>(R.id.btnFwdLive).setOnClickListener { shiftReplay(+1) }
         pv.findViewById<View>(R.id.btnStartOver).setOnClickListener { startOver() }
         pv.findViewById<View>(R.id.btnGoLive).setOnClickListener { goLive(); focusPlay() }
+        pv.findViewById<ImageButton>(R.id.btnRecord).setOnClickListener { recordMenu() }
+        // botão de gravar fica vermelho enquanto este canal grava
+        lifecycleScope.launch { com.iptv.player4k.record.Recordings.active.collect { updateRecUi() } }
         pv.findViewById<ImageButton>(R.id.btnQuality).setOnClickListener { showTrackDialog(C.TRACK_TYPE_VIDEO) }
         pv.findViewById<ImageButton>(R.id.btnAudio).setOnClickListener { showAudioMenu() }
         pv.findViewById<ImageButton>(R.id.btnSubtitle).setOnClickListener { showSubtitleMenu() }
@@ -1924,6 +1929,111 @@ class PlayerActivity : AppCompatActivity() {
             info.text = if (prog != null) getString(R.string.ts_info_title, prog.title, Fmt.time(head), ago)
             else getString(R.string.ts_info, Fmt.time(head), ago)
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Gravação
+    // ------------------------------------------------------------------
+
+    private fun updateRecUi() {
+        val btn = b.playerView.findViewById<ImageButton>(R.id.btnRecord) ?: return
+        val ch = channels.getOrNull(index)
+        val on = ch != null && com.iptv.player4k.record.Recordings.recordingOf(ch.url) != null
+        androidx.core.widget.ImageViewCompat.setImageTintList(btn, android.content.res.ColorStateList.valueOf(
+            if (on) ContextCompat.getColor(this, R.color.live_red) else android.graphics.Color.WHITE
+        ))
+    }
+
+    /** ● Gravar: por quanto tempo (até o fim do programa, 30 min… ou até parar); gravando: parar. */
+    private fun recordMenu() {
+        val ch = channels.getOrNull(index)?.takeIf { it.kind == ContentKind.LIVE } ?: return
+        val R_ = com.iptv.player4k.record.Recordings
+        R_.recordingOf(ch.url)?.let { a ->
+            val now = System.currentTimeMillis()
+            val until = if (a.stopAt > 0) getString(R.string.rec_running_until, Fmt.time(a.stopAt)) else getString(R.string.rec_running_open)
+            MaterialAlertDialogBuilder(this)
+                .setTitle(a.channelName)
+                .setMessage(getString(R.string.rec_running, Fmt.duration(((now - a.startedAt) / 60_000L).toInt().coerceAtLeast(1)), R_.size(a.bytes), until) +
+                    "\n" + getString(R.string.rec_where, a.destLabel))
+                .setPositiveButton(R.string.rec_stop) { _, _ -> com.iptv.player4k.record.RecordService.stop(this, a.id) }
+                .setNeutralButton(R.string.rec_see_all) { _, _ -> openRecordings() }
+                .setNegativeButton(R.string.rec_keep, null)
+                .showTracked()
+            return
+        }
+        val now = System.currentTimeMillis()
+        val prog = Session.epg?.now(chosen[ch.url] ?: ch, now) ?: Session.epg?.now(ch, now)
+        val labels = ArrayList<String>()
+        val stops = ArrayList<Long>()
+        if (prog != null && prog.stop > now + 60_000L) {
+            labels += getString(R.string.rec_until_end, prog.title, Fmt.time(prog.stop))
+            stops += prog.stop + 2 * 60_000L // programas costumam atrasar um pouco
+        }
+        for (m in listOf(30, 60, 120, 180)) { labels += Fmt.duration(m); stops += now + m * 60_000L }
+        labels += getString(R.string.rec_until_stop); stops += 0L
+        val dest = R_.current(this, store.recordDest)
+        val where = dest.freeBytes?.let { getString(R.string.rec_where_free, dest.label, R_.size(it)) } ?: getString(R.string.rec_where, dest.label)
+        // última linha: onde vai salvar (tocar abre a tela de gravações para trocar)
+        labels += "📁 $where"
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.rec_title, ch.name))
+            .setItems(labels.toTypedArray()) { _, w ->
+                if (w < stops.size) confirmRecord(ch, prog?.title, stops[w]) else openRecordings()
+            }
+            .setNeutralButton(R.string.rec_see_all) { _, _ -> openRecordings() }
+            .setNegativeButton(R.string.cancel, null)
+            .showTracked()
+    }
+
+    /** Lista com 1 conexão: gravar + assistir derruba um dos dois. Pergunta antes. */
+    private fun confirmRecord(ch: Channel, title: String?, stopAt: Long) {
+        val max = PlaybackQueue.playlist?.id?.let { store.account(it) }?.maxConnections
+        if (max == 1) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.rec_conn_one_title)
+                .setMessage(R.string.rec_conn_one)
+                .setPositiveButton(R.string.rec_and_exit) { _, _ -> startRecording(ch, title, stopAt, exitAfter = true) }
+                .setNeutralButton(R.string.rec_and_watch) { _, _ -> startRecording(ch, title, stopAt, exitAfter = false) }
+                .setNegativeButton(R.string.cancel, null)
+                .showTracked()
+            return
+        }
+        startRecording(ch, title, stopAt, exitAfter = false)
+    }
+
+    private fun startRecording(ch: Channel, title: String?, stopAt: Long, exitAfter: Boolean) {
+        val playing = chosen[ch.url] ?: ch
+        val headers = HashMap(com.iptv.player4k.util.HeaderText.clean(playing.headers))
+        val ua = headers.remove("User-Agent")
+            ?: PlaybackQueue.playlist?.userAgent?.let { com.iptv.player4k.util.HeaderText.value(it) }?.takeIf { it.isNotBlank() }
+            ?: Http.DEFAULT_USER_AGENT
+        val svc = com.iptv.player4k.record.RecordService
+        val i = Intent(this, com.iptv.player4k.record.RecordService::class.java)
+            .setAction(svc.ACTION_START)
+            .putExtra(svc.EXTRA_URL, playing.url)
+            .putExtra(svc.EXTRA_CHANNEL_URL, ch.url)
+            .putExtra(svc.EXTRA_NAME, ch.name)
+            .putExtra(svc.EXTRA_TITLE, title ?: "")
+            .putExtra(svc.EXTRA_DEST, store.recordDest)
+            .putExtra(svc.EXTRA_STOP_AT, stopAt)
+            .putExtra(svc.EXTRA_HEADERS, headers)
+            .putExtra(svc.EXTRA_UA, ua)
+        try {
+            ContextCompat.startForegroundService(this, i)
+        } catch (e: Exception) {
+            Toast.makeText(this, getString(R.string.rec_failed, ch.name, e.message ?: ""), Toast.LENGTH_LONG).show()
+            return
+        }
+        val dest = com.iptv.player4k.record.Recordings.current(this, store.recordDest)
+        Toast.makeText(this, getString(R.string.rec_started, ch.name, dest.label), Toast.LENGTH_LONG).show()
+        dest.freeBytes?.takeIf { it < 3L shl 30 }?.let {
+            Toast.makeText(this, getString(R.string.rec_low_space, com.iptv.player4k.record.Recordings.size(it)), Toast.LENGTH_LONG).show()
+        }
+        if (exitAfter) finish()
+    }
+
+    private fun openRecordings() {
+        startActivity(Intent(this, com.iptv.player4k.ui.recordings.RecordingsActivity::class.java))
     }
 
     /** Recria o player (filtro de imagem mudou ou falhou) e continua do mesmo ponto. */

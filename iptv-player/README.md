@@ -35,7 +35,7 @@ em **SD, HD, Full HD e 4K** (incluindo HDR10/HLG/Dolby Vision quando o aparelho 
 
 ## Instalar
 
-1. Baixe o APK `Eli-Player-4K-v1.29.0.apk` (pasta `release/`). Ele atualiza por cima das versões
+1. Baixe o APK `Eli-Player-4K-v1.30.0.apk` (pasta `release/`). Ele atualiza por cima das versões
    anteriores (IPTV Player 4K): o pacote e a assinatura são os mesmos, listas e ajustes são mantidos.
 2. No Android, permita "Instalar apps desconhecidos" para o navegador/gerenciador de arquivos.
 3. Abra o APK e instale. Na Android TV / TV Box, copie o APK via pendrive ou use
@@ -52,6 +52,20 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - Várias listas salvas, atualização manual, User-Agent configurável por lista
 - Parser tolerante: `tvg-logo`, `group-title`, `#EXTGRP`, `#EXTVLCOPT` (user-agent/referrer),
   `#EXTHTTP` e cabeçalhos estilo Kodi (`url|User-Agent=…`)
+
+**1.30.0 — Gravação (pendrive, aparelho ou rede)**
+- No canal ao vivo, barra de baixo → **● Gravar**: **até o fim do programa** (pelo guia), 30 min, 1 h, 2 h,
+  3 h ou **até eu parar**. A gravação continua sozinha com o player fechado, outro canal na tela ou a tela
+  apagada (aviso "Gravando…" com o botão Parar). Dá para gravar mais de um canal ao mesmo tempo
+- O botão fica **vermelho** enquanto o canal grava; tocar de novo mostra o tempo, o tamanho e **Parar gravação**
+- **Onde salvar** (menu ⋮ → Gravações, ou Ajustes → Gravações): **pendrive/cartão** aparecem sozinhos; dá para
+  escolher qualquer pasta no seletor do Android (inclusive pasta de rede, se o aparelho tiver um app que mostre
+  a rede no seletor). Sem escolher nada, vai para onde tiver mais espaço livre
+- **Gravações**: lista das prontas com **Assistir**, **Abrir em outro player** e **Apagar**
+- Lista que permite **só 1 conexão**: o app avisa e oferece **Gravar e sair do canal** (gravar + assistir usa 2)
+- Grava canais TS (Xtream) e HLS (.m3u8, juntando os pedaços); conexão que cai é reaberta sem perder o arquivo
+- Permissões novas são só de instalação (serviço em primeiro plano e manter o Wi-Fi ligado ao gravar):
+  nada é pedido na tela e o app continua sem acesso a fotos, arquivos, câmera etc.
 
 **1.29.0 — Replay (programas que já passaram) e pausar o ao vivo**
 - Funciona com listas **Xtream** cujo servidor guarda a programação (canais com "replay"/catch-up). O app

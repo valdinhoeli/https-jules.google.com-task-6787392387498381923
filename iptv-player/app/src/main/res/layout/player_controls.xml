@@ -262,6 +262,13 @@
                 android:layout_weight="1" />
 
             <ImageButton
+                android:id="@+id/btnRecord"
+                style="@style/PlayerButton"
+                android:contentDescription="@string/rec_button"
+                android:src="@drawable/ic_record"
+                android:visibility="gone" />
+
+            <ImageButton
                 android:id="@+id/btnChannels"
                 style="@style/PlayerButton"
                 android:contentDescription="@string/channel_list"

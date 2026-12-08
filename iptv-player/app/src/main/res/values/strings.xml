@@ -706,4 +706,54 @@
     <string name="ts_caught_up">Você alcançou o ao vivo</string>
     <string name="epg_watch_replay">Assistir (replay)</string>
     <string name="epg_replay_hint">Este canal guarda os programas passados: dá para assistir desde o começo.</string>
+
+    <!-- gravação -->
+    <string name="rec_button">Gravar</string>
+    <string name="rec_channel">Gravações</string>
+    <string name="rec_title">Gravar %1$s</string>
+    <string name="rec_until_end">Até o fim do programa: %1$s (até %2$s)</string>
+    <string name="rec_until_stop">Até eu parar</string>
+    <string name="rec_where">Salvar em: %1$s</string>
+    <string name="rec_where_free">Salvar em: %1$s (%2$s livres)</string>
+    <string name="rec_conn_note">A gravação usa mais uma conexão com a sua lista enquanto você assiste.</string>
+    <string name="rec_conn_one_title">Sua lista permite só 1 conexão</string>
+    <string name="rec_conn_one">Gravar e assistir ao mesmo tempo usa 2 conexões: o canal pode cair. Você pode gravar e sair do canal (a gravação continua sozinha), ou tentar assim mesmo.</string>
+    <string name="rec_and_exit">Gravar e sair do canal</string>
+    <string name="rec_and_watch">Gravar e continuar assistindo</string>
+    <string name="rec_started">Gravando %1$s em %2$s</string>
+    <string name="rec_done">Gravação de %1$s pronta (%2$s)</string>
+    <string name="rec_failed">A gravação de %1$s parou: %2$s</string>
+    <string name="rec_timeout">O Android encerrou a gravação (limite de 6 h por dia para transferências em segundo plano).</string>
+    <string name="rec_notif_starting">Começando a gravação…</string>
+    <plurals name="rec_notif_title">
+        <item quantity="one">Gravando %d canal</item>
+        <item quantity="other">Gravando %d canais</item>
+    </plurals>
+    <string name="rec_stop_all">Parar</string>
+    <string name="rec_stop">Parar gravação</string>
+    <string name="rec_running">Gravando há %1$s · %2$s · %3$s</string>
+    <string name="rec_running_until">até %1$s</string>
+    <string name="rec_running_open">até você parar</string>
+    <string name="rec_keep">Continuar gravando</string>
+    <string name="rec_see_all">Ver gravações</string>
+    <string name="rec_low_space">Pouco espaço livre (%1$s). Um jogo em HD ocupa uns 2 a 3 GB por hora.</string>
+    <string name="rec_dest_device">Aparelho</string>
+    <string name="rec_dest_usb">Pendrive/cartão %1$d</string>
+    <string name="rec_dest_chosen">Pasta escolhida</string>
+    <string name="rec_err_create">não foi possível criar o arquivo na pasta escolhida</string>
+    <string name="rec_screen">Gravações</string>
+    <string name="rec_screen_sum">Assistir, apagar e escolher onde salvar (aparelho, pendrive ou rede)</string>
+    <string name="rec_sec_dest">Onde salvar</string>
+    <string name="rec_sec_now">Gravando agora</string>
+    <string name="rec_sec_done">Gravações prontas</string>
+    <string name="rec_none">Nenhuma gravação ainda. No canal ao vivo, abra a barra de baixo e toque em ● Gravar.</string>
+    <string name="rec_dest_pick_folder">Escolher outra pasta (pendrive, cartão ou rede)…</string>
+    <string name="rec_dest_info">Pendrive ou cartão aparecem aqui sozinhos (pasta Android/data/com.iptv.player4k/files/Gravacoes; é apagada se o app for desinstalado). Para uma pasta sua, ou do computador/NAS pela rede, use "Escolher outra pasta" (para a rede, o aparelho precisa de um app que mostre pastas de rede no seletor do Android).</string>
+    <string name="rec_no_picker">Este aparelho não tem o seletor de pastas do Android. Use o pendrive/cartão da lista.</string>
+    <string name="rec_item_sum">%1$s · %2$s · %3$s</string>
+    <string name="rec_watch">Assistir</string>
+    <string name="rec_delete">Apagar</string>
+    <string name="rec_delete_confirm">Apagar a gravação \"%1$s\"?</string>
+    <string name="rec_open_external">Abrir em outro player</string>
+    <string name="rec_last_error">Última gravação com problema: %1$s</string>
 </resources>

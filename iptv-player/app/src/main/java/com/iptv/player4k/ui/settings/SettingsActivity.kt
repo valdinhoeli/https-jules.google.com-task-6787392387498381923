@@ -104,6 +104,11 @@ class SettingsActivity : AppCompatActivity() {
         header(R.string.sec_guide)
         switch(R.drawable.ic_guide, R.string.set_auto_epg, R.string.set_auto_epg_sum, store.autoEpg) { store.autoEpg = it }
 
+        header(R.string.rec_channel)
+        row(R.drawable.ic_record, getString(R.string.rec_screen), getString(R.string.rec_screen_sum)) {
+            startActivity(Intent(this, com.iptv.player4k.ui.recordings.RecordingsActivity::class.java))
+        }
+
         header(R.string.sec_playback)
         switch(R.drawable.ic_play, R.string.set_start_last, R.string.set_start_last_sum, store.startLastChannel) { store.startLastChannel = it }
         switch(R.drawable.ic_hq, R.string.set_best_version, R.string.set_best_version_sum, store.autoBestVersion) { store.autoBestVersion = it }
