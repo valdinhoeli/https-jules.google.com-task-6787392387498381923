@@ -35,7 +35,7 @@ em **SD, HD, Full HD e 4K** (incluindo HDR10/HLG/Dolby Vision quando o aparelho 
 
 ## Instalar
 
-1. Baixe o APK `Eli-Player-4K-v1.26.0.apk` (pasta `release/`). Ele atualiza por cima das versões
+1. Baixe o APK `Eli-Player-4K-v1.27.0.apk` (pasta `release/`). Ele atualiza por cima das versões
    anteriores (IPTV Player 4K): o pacote e a assinatura são os mesmos, listas e ajustes são mantidos.
 2. No Android, permita "Instalar apps desconhecidos" para o navegador/gerenciador de arquivos.
 3. Abra o APK e instale. Na Android TV / TV Box, copie o APK via pendrive ou use
@@ -52,6 +52,18 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - Várias listas salvas, atualização manual, User-Agent configurável por lista
 - Parser tolerante: `tvg-logo`, `group-title`, `#EXTGRP`, `#EXTVLCOPT` (user-agent/referrer),
   `#EXTHTTP` e cabeçalhos estilo Kodi (`url|User-Agent=…`)
+
+**1.27.0 — decodificação HW/SW, outro player e buffer ajustável**
+- **Decodificação de vídeo**: Automática, Hardware (chip de vídeo) ou Software (processador). Troca na
+  hora pelo botão HQ do player ("Decodificação: … · em uso: HW/SW") ou em Ajustes → Reprodução. Software
+  resolve canal com tela preta ou imagem com defeito; o modo escolhido fica salvo
+- **Abrir em outro player** (VLC, MX Player…): no botão HQ e no botão "Outro player" da tela de erro. Leva o
+  título, o User-Agent da lista e, em filmes/séries, o ponto onde parou
+- **Tamanho do buffer**: Pequeno, Normal, Grande ou Muito grande (Ajustes → Reprodução), no lugar do
+  antigo liga/desliga "Buffer maior" (quem tinha ligado fica no Grande). Grande e Muito grande respeitam a
+  memória do aparelho para o app não fechar em 4K
+- H.265/HEVC e AV1 já tocavam pelo decodificador do aparelho (Ajustes → Aparelho mostra o que ele aceita);
+  com "Software", o Android usa o decodificador próprio dele quando o chip não tem o formato
 
 **1.26.0 — movimento mais liso e som Dolby/DTS em qualquer TV Box**
 - **TV na taxa do canal** (Ajustes → Reprodução, ligado por padrão): canal a 25/50 quadros por segundo

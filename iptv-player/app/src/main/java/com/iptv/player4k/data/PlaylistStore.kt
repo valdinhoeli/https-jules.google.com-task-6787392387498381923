@@ -317,6 +317,16 @@ class PlaylistStore(context: Context) {
         get() = prefs.getBoolean("set_large_buffer", false)
         set(v) = prefs.edit().putBoolean("set_large_buffer", v).apply()
 
+    /** 0 pequeno, 1 normal, 2 grande, 3 muito grande (quem tinha "Buffer maior" ligado começa no grande). */
+    var bufferLevel: Int
+        get() = prefs.getInt("set_buffer_level", if (largeBuffer) 2 else 1)
+        set(v) = prefs.edit().putInt("set_buffer_level", v).apply()
+
+    /** Decodificação de vídeo: 0 automática, 1 hardware, 2 software. */
+    var decoderMode: Int
+        get() = prefs.getInt("set_decoder", 0)
+        set(v) = prefs.edit().putInt("set_decoder", v).apply()
+
     var matchDisplayMode: Boolean
         get() = prefs.getBoolean("set_match_display", false)
         set(v) = prefs.edit().putBoolean("set_match_display", v).apply()

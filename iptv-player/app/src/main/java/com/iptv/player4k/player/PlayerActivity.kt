@@ -41,7 +41,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -559,18 +558,12 @@ class PlayerActivity : AppCompatActivity() {
             // FFmpeg (AC3, E-AC3, DTS, TrueHD…) só quando o aparelho não tem o decodificador:
             // o do aparelho continua primeiro (mais leve e manda Dolby para o receiver/soundbar)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+            // decodificação de vídeo escolhida: automática, hardware ou software
+            .setMediaCodecSelector(Decoders.selector(store.decoderMode))
+        videoDecoderName = null
 
-        val loadControl = if (store.largeBuffer) {
-            DefaultLoadControl.Builder()
-                .setBufferDurationsMs(40_000, 120_000, 3_000, 6_000)
-                .setPrioritizeTimeOverSizeThresholds(true)
-                .build()
-        } else {
-            DefaultLoadControl.Builder()
-                .setBufferDurationsMs(20_000, 50_000, 1_500, 3_000)
-                .setPrioritizeTimeOverSizeThresholds(true)
-                .build()
-        }
+        // tamanho do buffer escolhido nos Ajustes (pequeno, normal, grande, muito grande)
+        val loadControl = BufferSize.loadControl(this, store.bufferLevel)
 
         // começa já na qualidade que a internet aguentou da última vez (em vez de SD e ir subindo devagar)
         val saved = store.lastBitrate
@@ -616,6 +609,13 @@ class PlayerActivity : AppCompatActivity() {
         p.setVideoFrameMetadataListener(fpsMeter)
         // "Máximo" pesado demais para o aparelho (perde 50+ quadros em menos de 20 s): desce para "Forte"
         p.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onVideoDecoderInitialized(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, decoderName: String,
+                initializedTimestampMs: Long, initializationDurationMs: Long,
+            ) {
+                videoDecoderName = decoderName
+            }
+
             override fun onDroppedVideoFrames(
                 eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long,
             ) {
@@ -1344,6 +1344,7 @@ class PlayerActivity : AppCompatActivity() {
             channels.getOrNull(index)?.let { startMedia(it) }
         }
         b.btnErrorNext.setOnClickListener { switchChannel(+1) }
+        b.btnErrorExternal.setOnClickListener { openExternal() }
     }
 
     private fun switchChannel(delta: Int) {
@@ -1567,6 +1568,72 @@ class PlayerActivity : AppCompatActivity() {
         resources.getStringArray(R.array.enhance_levels)[level.coerceIn(0, 3)] +
             if (store.enhanceBroken && level > 0) " " + getString(R.string.enhance_off_device) else ""
 
+    // ---- decodificação HW/SW ----
+    /** decodificador de vídeo em uso agora (nome do Android), para mostrar no menu */
+    private var videoDecoderName: String? = null
+
+    private fun decoderModeName(mode: Int): String = getString(
+        when (mode) {
+            Decoders.HARDWARE -> R.string.dec_hw
+            Decoders.SOFTWARE -> R.string.dec_sw
+            else -> R.string.dec_auto
+        }
+    )
+
+    private fun decoderMenuLabel(): String {
+        val inUse = videoDecoderName?.let {
+            getString(if (Decoders.isSoftwareName(it)) R.string.dec_in_use_sw else R.string.dec_in_use_hw)
+        }
+        return getString(R.string.dec_menu, decoderModeName(store.decoderMode)) + (inUse?.let { " · $it" } ?: "")
+    }
+
+    /** Troca na hora (o canal reabre com o outro decodificador) e fica salva para os próximos. */
+    private fun showDecoderDialog() {
+        val modes = intArrayOf(Decoders.AUTO, Decoders.HARDWARE, Decoders.SOFTWARE)
+        val labels = arrayOf(getString(R.string.dec_auto_long), getString(R.string.dec_hw_long), getString(R.string.dec_sw_long))
+        MaterialAlertDialogBuilder(this).setTitle(R.string.dec_title)
+            .setSingleChoiceItems(labels, modes.indexOf(store.decoderMode).coerceAtLeast(0)) { d, which ->
+                d.dismiss()
+                if (store.decoderMode == modes[which]) return@setSingleChoiceItems
+                store.decoderMode = modes[which]
+                Toast.makeText(this, getString(R.string.dec_changed, decoderModeName(modes[which])), Toast.LENGTH_SHORT).show()
+                restartPlayback()
+            }
+            .showTracked()
+    }
+
+    // ---- abrir em outro player (VLC, MX Player…) ----
+    /**
+     * Manda o canal/filme para outro player instalado: saída para o arquivo que o player interno
+     * não abre. Leva o título, o User-Agent/cabeçalhos da lista (MX Player) e a posição do filme.
+     */
+    private fun openExternal() {
+        val ch = channels.getOrNull(index) ?: return
+        val target = chosen[ch.url] ?: ch
+        val url = target.url
+        val path = url.lowercase(java.util.Locale.ROOT).substringBefore('?')
+        val mime = if (path.endsWith(".m3u8") || "m3u8" in path) "application/x-mpegURL" else "video/*"
+        val headers = HashMap(com.iptv.player4k.util.HeaderText.clean(target.headers))
+        val ua = headers.remove("User-Agent")
+            ?: PlaybackQueue.playlist?.userAgent?.takeIf { it.isNotBlank() }
+            ?: Http.DEFAULT_USER_AGENT
+        val pos = if (isVod) player?.currentPosition?.takeIf { it > 0 } else null
+        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(android.net.Uri.parse(url), mime)
+            .putExtra("title", target.name)
+            .putExtra("headers", (listOf("User-Agent", ua) + headers.flatMap { listOf(it.key, it.value) }).toTypedArray())
+        if (pos != null) {
+            intent.putExtra("position", pos.toInt()) // MX Player
+            intent.putExtra("from_start", false)     // VLC
+        }
+        saveProgress()
+        player?.pause()
+        try {
+            startActivity(Intent.createChooser(intent, getString(R.string.external_choose)))
+        } catch (e: android.content.ActivityNotFoundException) {
+            Toast.makeText(this, R.string.external_none, Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun showEnhanceDialog() {
         val names = resources.getStringArray(R.array.enhance_levels)
         MaterialAlertDialogBuilder(this).setTitle(R.string.enhance_title)
@@ -1656,6 +1723,8 @@ class PlayerActivity : AppCompatActivity() {
                 if (n > 1) entries += Entry(getString(R.string.versions_menu, n), false, 0) { showVersionsDialog() }
             }
             entries += Entry(getString(R.string.enhance_menu, enhanceName(store.enhanceLevel)), false, 0) { showEnhanceDialog() }
+            entries += Entry(decoderMenuLabel(), false, 0) { showDecoderDialog() }
+            entries += Entry(getString(R.string.external_menu), false, 0) { openExternal() }
         }
 
         val title = when (type) {

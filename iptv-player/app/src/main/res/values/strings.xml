@@ -83,6 +83,33 @@
     <string name="settings_title">Configurações do player</string>
     <string name="set_force_max">Sempre usar a qualidade máxima disponível (4K/Full HD)</string>
     <string name="set_large_buffer">Buffer maior (internet instável)</string>
+    <string name="set_buffer">Tamanho do buffer</string>
+    <string-array name="buffer_levels">
+        <item>Pequeno — abre o canal mais rápido (internet boa)</item>
+        <item>Normal — recomendado</item>
+        <item>Grande — segura quedas curtas da internet</item>
+        <item>Muito grande — internet que oscila muito (demora mais para abrir)</item>
+    </string-array>
+    <string name="dec_title">Decodificação de vídeo</string>
+    <string-array name="decoder_modes">
+        <item>Automática (hardware; troca sozinha se falhar)</item>
+        <item>Hardware (chip de vídeo: mais leve, aguenta 4K)</item>
+        <item>Software (processador: para canal com tela preta ou imagem com defeito)</item>
+    </string-array>
+    <string name="dec_auto">Automática</string>
+    <string name="dec_hw">Hardware</string>
+    <string name="dec_sw">Software</string>
+    <string name="dec_auto_long">Automática — hardware; troca sozinha se falhar</string>
+    <string name="dec_hw_long">Hardware (HW) — chip de vídeo: mais leve, aguenta 4K</string>
+    <string name="dec_sw_long">Software (SW) — processador: resolve tela preta e imagem com defeito; pesa em Full HD/4K</string>
+    <string name="dec_menu">Decodificação: %1$s</string>
+    <string name="dec_in_use_hw">em uso: HW</string>
+    <string name="dec_in_use_sw">em uso: SW</string>
+    <string name="dec_changed">Decodificação: %1$s — reabrindo o vídeo</string>
+    <string name="external_menu">Abrir em outro player (VLC, MX Player…)</string>
+    <string name="external_button">Outro player</string>
+    <string name="external_choose">Abrir com</string>
+    <string name="external_none">Nenhum player de vídeo instalado. Instale o VLC ou o MX Player pela loja de apps.</string>
     <string name="set_match_fps">Ajustar a TV à taxa de quadros do canal</string>
     <string name="set_match_fps_sum">Movimento mais liso em futebol, notícias e filmes (ex.: canal a 50 quadros → TV a 50 Hz). A tela pode ficar preta 1 a 2 segundos ao trocar para um canal com outra taxa</string>
     <string name="set_match_display">Mudar a TV para 4K ao reproduzir vídeo 4K</string>
@@ -559,7 +586,7 @@
     <string name="enhance_title">Melhorar imagem</string>
     <string name="enhance_menu">Melhorar imagem: %1$s</string>
     <string name="enhance_max_heavy">O nível Máximo ficou pesado para este aparelho: a imagem continua melhorada no nível Forte.</string>
-    <string name="no_video_codec">Este canal está tocando só o som: o aparelho não conseguiu mostrar o vídeo (formato %1$s). Tente outra versão do canal no botão HQ.</string>
+    <string name="no_video_codec">Este canal está tocando só o som: o aparelho não conseguiu mostrar o vídeo (formato %1$s). No botão HQ, tente outra versão do canal, "Decodificação: Software" ou "Abrir em outro player".</string>
     <string name="enhance_off_device">(desligada neste aparelho)</string>
     <string name="enhance_failed">Este aparelho não aguentou a melhoria de imagem: ela foi desligada e o vídeo continua normal.</string>
     <string-array name="enhance_levels">

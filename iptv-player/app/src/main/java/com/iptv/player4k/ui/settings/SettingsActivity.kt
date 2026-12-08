@@ -108,7 +108,14 @@ class SettingsActivity : AppCompatActivity() {
         switch(R.drawable.ic_play, R.string.set_start_last, R.string.set_start_last_sum, store.startLastChannel) { store.startLastChannel = it }
         switch(R.drawable.ic_hq, R.string.set_best_version, R.string.set_best_version_sum, store.autoBestVersion) { store.autoBestVersion = it }
         switch(R.drawable.ic_hq, R.string.set_force_max, R.string.set_force_max_sum, store.forceMaxQuality) { store.forceMaxQuality = it }
-        switch(R.drawable.ic_refresh, R.string.set_large_buffer, R.string.set_large_buffer_sum, store.largeBuffer) { store.largeBuffer = it }
+        val bufNames = resources.getStringArray(R.array.buffer_levels)
+        row(R.drawable.ic_refresh, getString(R.string.set_buffer), bufNames[store.bufferLevel.coerceIn(0, bufNames.lastIndex)]) {
+            choose(R.string.set_buffer, bufNames, store.bufferLevel.coerceIn(0, bufNames.lastIndex)) { store.bufferLevel = it }
+        }
+        val decNames = resources.getStringArray(R.array.decoder_modes)
+        row(R.drawable.ic_hq, getString(R.string.dec_title), decNames[store.decoderMode.coerceIn(0, decNames.lastIndex)]) {
+            choose(R.string.dec_title, decNames, store.decoderMode.coerceIn(0, decNames.lastIndex)) { store.decoderMode = it }
+        }
         switch(R.drawable.ic_tv, R.string.set_match_fps, R.string.set_match_fps_sum, store.matchFrameRate) { store.matchFrameRate = it }
         switch(R.drawable.ic_tv, R.string.set_match_display, R.string.set_match_display_sum, store.matchDisplayMode) { store.matchDisplayMode = it }
         switch(R.drawable.ic_pip, R.string.set_pip, R.string.set_pip_sum, store.pipEnabled) { store.pipEnabled = it }
