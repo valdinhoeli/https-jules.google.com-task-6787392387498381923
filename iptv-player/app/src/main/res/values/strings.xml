@@ -66,6 +66,18 @@
     <string name="fav_added">Adicionado aos favoritos</string>
     <string name="fav_removed">Removido dos favoritos</string>
     <string name="add_new_playlist">+ Adicionar nova lista</string>
+    <string name="sec_lists">LISTAS IPTV</string>
+    <string name="lists_none">Nenhuma lista cadastrada</string>
+    <string name="list_in_use">%1$s  •  em uso</string>
+    <string name="list_row_sum">%1$s · Escolha para usar, editar, atualizar ou excluir</string>
+    <string name="list_add_sum">Link M3U, Xtream Codes, arquivo do aparelho ou pelo celular (QR code)</string>
+    <string name="list_use">Usar esta lista</string>
+    <string name="list_edit">Editar (nome, endereço, usuário, senha)</string>
+    <string name="list_refresh_now">Atualizar agora</string>
+    <string name="list_delete">Excluir lista</string>
+    <string name="lists_manage">Editar ou excluir</string>
+    <string name="lists_manage_pick">Qual lista?</string>
+    <string name="list_deleted">Lista "%s" excluída</string>
     <string name="loading_playlist">Carregando lista…</string>
 
     <string name="settings_title">Configurações do player</string>

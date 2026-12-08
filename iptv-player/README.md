@@ -35,7 +35,7 @@ em **SD, HD, Full HD e 4K** (incluindo HDR10/HLG/Dolby Vision quando o aparelho 
 
 ## Instalar
 
-1. Baixe o APK `Eli-Player-4K-v1.24.2.apk` (pasta `release/`). Ele atualiza por cima das versões
+1. Baixe o APK `Eli-Player-4K-v1.25.0.apk` (pasta `release/`). Ele atualiza por cima das versões
    anteriores (IPTV Player 4K): o pacote e a assinatura são os mesmos, listas e ajustes são mantidos.
 2. No Android, permita "Instalar apps desconhecidos" para o navegador/gerenciador de arquivos.
 3. Abra o APK e instale. Na Android TV / TV Box, copie o APK via pendrive ou use
@@ -52,6 +52,13 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - Várias listas salvas, atualização manual, User-Agent configurável por lista
 - Parser tolerante: `tvg-logo`, `group-title`, `#EXTGRP`, `#EXTVLCOPT` (user-agent/referrer),
   `#EXTHTTP` e cabeçalhos estilo Kodi (`url|User-Agent=…`)
+
+**1.25.0 — editar e excluir listas pelos Ajustes**
+- Nova seção **LISTAS IPTV** no topo dos Ajustes: cada lista cadastrada aparece com as opções **Usar esta
+  lista**, **Editar** (nome, endereço, usuário, senha), **Atualizar agora** e **Excluir**, além de
+  **Adicionar lista**. Antes essas opções ficavam só no menu ⋮ do topo da tela, difícil de achar no controle
+- "Minhas listas" ganhou o botão **Editar ou excluir**
+- Com "Proteger listas com PIN" ligado, editar, excluir e adicionar continuam pedindo o PIN
 
 **1.24.2 — canal FHD/4K que "volta e trava logo" passa para a versão HD/SD**
 - Canal FHD ou 4K que trava 3 vezes em 10 minutos (o servidor da lista não entrega a qualidade alta a

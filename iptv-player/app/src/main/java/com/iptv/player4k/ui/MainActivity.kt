@@ -57,6 +57,31 @@ class MainActivity : AppCompatActivity() {
     private var dialogBinding: DialogPlaylistBinding? = null
     private var pickedUri: Uri? = null
 
+    /** Ajustes: volta pedindo uma ação numa lista (usar, editar, atualizar, excluir, adicionar). */
+    private val settingsLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val action = r.data?.getStringExtra(SettingsActivity.EXTRA_LIST_ACTION)
+        if (r.resultCode != RESULT_OK || action == null) return@registerForActivityResult
+        if (action == SettingsActivity.ListAction.ADD) { guarded { showPlaylistDialog(null) }; return@registerForActivityResult }
+        val id = r.data?.getStringExtra(SettingsActivity.EXTRA_LIST_ID)
+        val p = vm.store.playlists().firstOrNull { it.id == id } ?: return@registerForActivityResult
+        runListAction(action, p)
+    }
+
+    private fun openSettings() = settingsLauncher.launch(Intent(this, SettingsActivity::class.java))
+
+    private fun runListAction(action: String, p: Playlist) {
+        when (action) {
+            SettingsActivity.ListAction.USE -> guarded {
+                searchItem?.collapseActionView()
+                vm.selectPlaylist(p)
+                invalidateOptionsMenu()
+            }
+            SettingsActivity.ListAction.EDIT -> guarded { showPlaylistDialog(p) }
+            SettingsActivity.ListAction.REFRESH -> if (vm.state.value.playlist?.id == p.id) vm.refresh()
+            SettingsActivity.ListAction.DELETE -> guarded { confirmDelete(p) }
+        }
+    }
+
     /** Lista enviada pelo celular (tela do QR code). */
     private val phoneAdd = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val p = com.iptv.player4k.ui.phone.PhoneAddActivity.playlistFrom(r.data)
@@ -442,7 +467,7 @@ class MainActivity : AppCompatActivity() {
         h.btnHomeProfile.setOnClickListener { openProfiles() }
         h.btnHomeLists.setOnClickListener { guarded { showPlaylistPicker() } }
         h.btnHomeRefresh.setOnClickListener { vm.refresh() }
-        h.btnHomeSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
+        h.btnHomeSettings.setOnClickListener { openSettings() }
         b.root.post(clockTick)
     }
 
@@ -1219,7 +1244,7 @@ class MainActivity : AppCompatActivity() {
             R.id.action_refresh -> vm.refresh()
             R.id.action_edit -> current?.let { guarded { showPlaylistDialog(it) } }
             R.id.action_delete -> current?.let { guarded { confirmDelete(it) } }
-            R.id.action_settings -> startActivity(Intent(this, SettingsActivity::class.java))
+            R.id.action_settings -> openSettings()
             R.id.action_multiview -> startActivity(Intent(this, MultiViewActivity::class.java))
             R.id.action_lock -> if (ParentalSession.isUnlocked) {
                 ParentalSession.lock()
@@ -1256,6 +1281,37 @@ class MainActivity : AppCompatActivity() {
                     invalidateOptionsMenu()
                 }
             }
+            .setNeutralButton(R.string.lists_manage) { _, _ -> manageLists() }
+            .setNegativeButton(R.string.cancel, null)
+            .showTracked()
+    }
+
+    /** Escolhe a lista (se houver mais de uma) e mostra o que dá para fazer com ela. */
+    private fun manageLists() {
+        val lists = vm.store.playlists()
+        when (lists.size) {
+            0 -> showPlaylistDialog(null)
+            1 -> listActions(lists[0])
+            else -> MaterialAlertDialogBuilder(this).setTitle(R.string.lists_manage_pick)
+                .setItems(lists.map { it.name }.toTypedArray()) { d, which -> d.dismiss(); listActions(lists[which]) }
+                .setNegativeButton(R.string.cancel, null)
+                .showTracked()
+        }
+    }
+
+    private fun listActions(p: Playlist) {
+        val inUse = vm.state.value.playlist?.id == p.id
+        val actions = buildList {
+            if (!inUse) add(SettingsActivity.ListAction.USE to R.string.list_use)
+            add(SettingsActivity.ListAction.EDIT to R.string.list_edit)
+            if (inUse && p.type != PlaylistType.FILE) add(SettingsActivity.ListAction.REFRESH to R.string.list_refresh_now)
+            add(SettingsActivity.ListAction.DELETE to R.string.list_delete)
+        }
+        MaterialAlertDialogBuilder(this).setTitle(p.name)
+            .setItems(actions.map { getString(it.second) }.toTypedArray()) { d, which ->
+                d.dismiss()
+                runListAction(actions[which].first, p)
+            }
             .setNegativeButton(R.string.cancel, null)
             .showTracked()
     }
@@ -1266,6 +1322,7 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton(R.string.delete) { _, _ ->
                 vm.deletePlaylist(p)
                 invalidateOptionsMenu()
+                Toast.makeText(this, getString(R.string.list_deleted, p.name), Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton(R.string.cancel, null)
             .showTracked()

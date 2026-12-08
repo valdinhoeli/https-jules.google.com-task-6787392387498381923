@@ -68,6 +68,19 @@ class SettingsActivity : AppCompatActivity() {
         val c = b.container
         c.removeAllViews()
 
+        // ---- listas IPTV: usar, editar, atualizar, excluir, adicionar ----
+        header(R.string.sec_lists)
+        val lists = store.playlists()
+        val currentId = store.selected()?.id
+        if (lists.isEmpty()) info(R.string.lists_none)
+        lists.forEach { p ->
+            val title = if (p.id == currentId) getString(R.string.list_in_use, p.name) else p.name
+            row(R.drawable.ic_list, title, getString(R.string.list_row_sum, typeLabel(p.type))) { listActions(p, p.id == currentId) }
+        }
+        row(R.drawable.ic_add, getString(R.string.action_add), getString(R.string.list_add_sum)) {
+            backToMain(ListAction.ADD, null)
+        }
+
         // atalho em destaque: tela própria para escolher os canais do YouTube
         val ytCount = store.youtubeChannels().size
         row(R.drawable.ic_tv, getString(R.string.ytc_open), getString(R.string.ytc_open_sum, ytCount, YouTubeCatalog.ITEMS.size)) {
@@ -320,6 +333,45 @@ class SettingsActivity : AppCompatActivity() {
             .showTracked()
     }
 
+    private fun typeLabel(t: com.iptv.player4k.data.PlaylistType): String = getString(
+        when (t) {
+            com.iptv.player4k.data.PlaylistType.XTREAM -> R.string.type_xtream
+            com.iptv.player4k.data.PlaylistType.FILE -> R.string.type_file
+            else -> R.string.type_url
+        }
+    )
+
+    /** O que fazer com a lista: a tela principal executa (lá ficam o formulário e o PIN das listas). */
+    private fun listActions(p: com.iptv.player4k.data.Playlist, inUse: Boolean) {
+        val actions = buildList {
+            if (!inUse) add(ListAction.USE to R.string.list_use)
+            add(ListAction.EDIT to R.string.list_edit)
+            if (inUse && p.type != com.iptv.player4k.data.PlaylistType.FILE) add(ListAction.REFRESH to R.string.list_refresh_now)
+            add(ListAction.DELETE to R.string.list_delete)
+        }
+        MaterialAlertDialogBuilder(this).setTitle(p.name)
+            .setItems(actions.map { getString(it.second) }.toTypedArray()) { d, which ->
+                d.dismiss()
+                backToMain(actions[which].first, p.id)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .showTracked()
+    }
+
+    private fun backToMain(action: String, listId: String?) {
+        setResult(RESULT_OK, android.content.Intent().putExtra(EXTRA_LIST_ACTION, action).putExtra(EXTRA_LIST_ID, listId))
+        finish()
+    }
+
+    /** Ações de lista pedidas em Ajustes e feitas pela tela principal. */
+    object ListAction {
+        const val USE = "use"
+        const val EDIT = "edit"
+        const val REFRESH = "refresh"
+        const val DELETE = "delete"
+        const val ADD = "add"
+    }
+
     private fun withPin(action: () -> Unit) {
         if (pinOk) { action(); return }
         PinDialog.require(this) { pinOk = true; action() }
@@ -474,5 +526,7 @@ class SettingsActivity : AppCompatActivity() {
 
     companion object {
         private const val TELEGRAM_URL = "https://t.me/+5581997631866"
+        const val EXTRA_LIST_ACTION = "list_action"
+        const val EXTRA_LIST_ID = "list_id"
     }
 }
