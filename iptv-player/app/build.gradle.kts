@@ -21,8 +21,8 @@ android {
         applicationId = "com.iptv.player4k"
         minSdk = 21
         targetSdk = 35
-        versionCode = 47
-        versionName = "1.27.0"
+        versionCode = 48
+        versionName = "1.28.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // FFmpeg nativo: TV Box (ARM 64/32 bits) e emulador; sem x86 32 bits (APK menor)
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }

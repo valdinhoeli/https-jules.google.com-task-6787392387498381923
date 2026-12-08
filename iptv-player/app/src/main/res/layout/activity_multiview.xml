@@ -6,34 +6,17 @@
     android:background="@android:color/black"
     android:keepScreenOn="true">
 
-    <LinearLayout
+    <!-- quadros posicionados pelo código conforme o modo (janela, 2 telas, 4 telas) -->
+    <FrameLayout
+        android:id="@+id/grid"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:padding="2dp">
+        android:layout_height="match_parent">
 
-        <LinearLayout
-            android:id="@+id/row1"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:orientation="horizontal">
-
-            <include android:id="@+id/slot0" layout="@layout/item_mv_slot" />
-            <include android:id="@+id/slot1" layout="@layout/item_mv_slot" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/row2"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:orientation="horizontal">
-
-            <include android:id="@+id/slot2" layout="@layout/item_mv_slot" />
-            <include android:id="@+id/slot3" layout="@layout/item_mv_slot" />
-        </LinearLayout>
-    </LinearLayout>
+        <include android:id="@+id/slot0" layout="@layout/item_mv_slot" />
+        <include android:id="@+id/slot1" layout="@layout/item_mv_slot" />
+        <include android:id="@+id/slot2" layout="@layout/item_mv_slot" />
+        <include android:id="@+id/slot3" layout="@layout/item_mv_slot" />
+    </FrameLayout>
 
     <LinearLayout
         android:id="@+id/mvBar"
@@ -47,10 +30,19 @@
         android:padding="4dp">
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnModePip"
+            style="@style/GhostButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/mv_pip"
+            app:icon="@drawable/ic_pip" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnMode2"
             style="@style/GhostButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
             android:text="@string/mv_two" />
 
         <com.google.android.material.button.MaterialButton
@@ -60,6 +52,14 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:text="@string/mv_four" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnMvFull"
+            style="@style/GhostButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:text="@string/mv_full" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnMvClose"

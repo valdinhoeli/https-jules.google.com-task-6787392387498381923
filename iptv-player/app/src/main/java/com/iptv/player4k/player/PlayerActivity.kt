@@ -67,6 +67,7 @@ import com.iptv.player4k.data.Session
 import com.iptv.player4k.data.ChannelVersions
 import com.iptv.player4k.util.Fmt
 import com.iptv.player4k.data.Http
+import com.iptv.player4k.ui.multiview.MultiViewActivity
 import com.iptv.player4k.data.PlaybackQueue
 import com.iptv.player4k.data.PlaylistStore
 import com.iptv.player4k.databinding.ActivityPlayerBinding
@@ -696,7 +697,10 @@ class PlayerActivity : AppCompatActivity() {
         if (ch.kind == ContentKind.LIVE) PlaybackQueue.playlist?.let { store.addRecent(it.id, ch.url) }
         val single = channels.size <= 1
         // multi-tela não existe no perfil KIDS
-        b.playerView.findViewById<View>(R.id.btnMulti)?.isVisible = ch.kind == ContentKind.LIVE && !store.currentProfile.kids
+        val multiOk = ch.kind == ContentKind.LIVE && !store.currentProfile.kids
+        b.playerView.findViewById<View>(R.id.btnMulti)?.isVisible = multiOk
+        // PiP: janela do sistema no celular; na TV, a "Janela" da multi-tela (só ao vivo)
+        b.playerView.findViewById<View>(R.id.btnPip)?.isVisible = (canPip() && !isTv()) || multiOk
         b.playerView.findViewById<View>(R.id.btnPrev)?.isVisible = !single
         b.playerView.findViewById<View>(R.id.btnNext)?.isVisible = !single
         bindEpg(ch)
@@ -1320,17 +1324,12 @@ class PlayerActivity : AppCompatActivity() {
         pv.findViewById<ImageButton>(R.id.btnAudio).setOnClickListener { showAudioMenu() }
         pv.findViewById<ImageButton>(R.id.btnSubtitle).setOnClickListener { showSubtitleMenu() }
         pv.findViewById<ImageButton>(R.id.btnAspect).setOnClickListener { cycleResize() }
-        pv.findViewById<ImageButton>(R.id.btnMulti).setOnClickListener {
-            val ch = channels.getOrNull(index) ?: return@setOnClickListener
-            startActivity(
-                Intent(this, com.iptv.player4k.ui.multiview.MultiViewActivity::class.java)
-                    .putExtra(com.iptv.player4k.ui.multiview.MultiViewActivity.EXTRA_URL, ch.url)
-            )
-            finish()
-        }
+        pv.findViewById<ImageButton>(R.id.btnMulti).setOnClickListener { chooseMultiMode() }
         pv.findViewById<ImageButton>(R.id.btnPip).apply {
-            isVisible = canPip()
-            setOnClickListener { enterPip() }
+            // visível ou não conforme o conteúdo: playCurrent()
+            // celular: janela flutuante do Android (dá para usar outros apps). TV/TV Box: a janela do
+            // sistema costuma não aparecer, então abre a "Janela" da multi-tela (canal grande + pequeno)
+            setOnClickListener { if (canPip() && !isTv()) enterPip() else openMulti(MultiViewActivity.MODE_PIP) }
         }
         pv.findViewById<View>(R.id.btnAudio).isVisible = true
         pv.findViewById<View>(R.id.btnSubtitle).isVisible = true
@@ -1567,6 +1566,26 @@ class PlayerActivity : AppCompatActivity() {
     private fun enhanceName(level: Int): String =
         resources.getStringArray(R.array.enhance_levels)[level.coerceIn(0, 3)] +
             if (store.enhanceBroken && level > 0) " " + getString(R.string.enhance_off_device) else ""
+
+    // ---- multi-tela: janela (PiP), 2 ou 4 telas ----
+    /** Botão de multi-tela: escolhe o modo; o canal atual entra e já pede o próximo. */
+    private fun chooseMultiMode() {
+        val modes = intArrayOf(MultiViewActivity.MODE_PIP, 2, 4)
+        MaterialAlertDialogBuilder(this).setTitle(R.string.mv_enter_title)
+            .setItems(resources.getStringArray(R.array.mv_modes)) { d, which -> d.dismiss(); openMulti(modes[which]) }
+            .setNegativeButton(R.string.cancel, null)
+            .showTracked()
+    }
+
+    private fun openMulti(mode: Int) {
+        val ch = channels.getOrNull(index) ?: return
+        startActivity(
+            Intent(this, MultiViewActivity::class.java)
+                .putExtra(MultiViewActivity.EXTRA_URL, ch.url)
+                .putExtra(MultiViewActivity.EXTRA_MODE, mode)
+        )
+        finish()
+    }
 
     // ---- decodificação HW/SW ----
     /** decodificador de vídeo em uso agora (nome do Android), para mostrar no menu */

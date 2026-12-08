@@ -35,7 +35,7 @@ em **SD, HD, Full HD e 4K** (incluindo HDR10/HLG/Dolby Vision quando o aparelho 
 
 ## Instalar
 
-1. Baixe o APK `Eli-Player-4K-v1.27.0.apk` (pasta `release/`). Ele atualiza por cima das versões
+1. Baixe o APK `Eli-Player-4K-v1.28.0.apk` (pasta `release/`). Ele atualiza por cima das versões
    anteriores (IPTV Player 4K): o pacote e a assinatura são os mesmos, listas e ajustes são mantidos.
 2. No Android, permita "Instalar apps desconhecidos" para o navegador/gerenciador de arquivos.
 3. Abra o APK e instale. Na Android TV / TV Box, copie o APK via pendrive ou use
@@ -52,6 +52,18 @@ Requisitos: Android 5.0 (API 21) ou superior.
 - Várias listas salvas, atualização manual, User-Agent configurável por lista
 - Parser tolerante: `tvg-logo`, `group-title`, `#EXTGRP`, `#EXTVLCOPT` (user-agent/referrer),
   `#EXTHTTP` e cabeçalhos estilo Kodi (`url|User-Agent=…`)
+
+**1.28.0 — Janela (PiP) e multi-tela mais fáceis**
+- **Entrar**: no player, o botão de multi-tela pergunta o modo — **Janela** (este canal grande e outro
+  pequeno no canto), **2 telas** ou **4 telas** — e já abre a lista para escolher o próximo canal. O botão
+  PiP também aparece na TV: lá abre a Janela (no celular continua a janela flutuante do Android)
+- **Adicionar telas**: barra no topo (▲) com Janela / 2 telas / 4 telas; ao passar para um modo com quadro
+  vazio, a lista de canais abre sozinha. Também em "OK" no quadro → "Adicionar mais um canal"
+- **Mexer em um quadro**: OK = ouvir este quadro; OK de novo = **Tela cheia**, **Trocar canal**, **Trocar com
+  a tela grande** (na Janela) ou **Fechar este quadro** — sem precisar segurar botão nem tecla MENU
+- **Sair**: **Voltar** sai da multi-tela continuando no canal que está com o áudio, em tela cheia; o botão
+  **Sair** da barra volta ao menu. Fechar a janela pequena também volta para tela cheia
+- A janela pequena toca até 540p e a grande até 1080p, para não pesar no aparelho
 
 **1.27.0 — decodificação HW/SW, outro player e buffer ajustável**
 - **Decodificação de vídeo**: Automática, Hardware (chip de vídeo) ou Software (processador). Troca na

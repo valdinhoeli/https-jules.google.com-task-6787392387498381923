@@ -299,7 +299,23 @@
     <string name="mv_two">2 telas</string>
     <string name="mv_four">4 telas</string>
     <string name="mv_close">Sair</string>
-    <string name="mv_help">OK: áudio deste quadro · OK de novo: tela cheia · Segurar/MENU: trocar canal</string>
+    <string name="mv_help">OK: ouvir este quadro · OK de novo: tela cheia, trocar ou fechar · ▲: modos · Voltar: sair em tela cheia</string>
+    <string name="mv_pip">Janela</string>
+    <string name="mv_full">Tela cheia</string>
+    <string name="mv_opt_full">Tela cheia</string>
+    <string name="mv_opt_change">Trocar canal</string>
+    <string name="mv_opt_close">Fechar este quadro</string>
+    <string name="mv_opt_close_pip">Fechar a janela</string>
+    <string name="mv_opt_swap">Trocar com a tela grande</string>
+    <string name="mv_opt_add">Adicionar mais um canal</string>
+    <string name="mv_choose_main">Canal da tela grande</string>
+    <string name="mv_choose_small">Canal da janela pequena</string>
+    <string name="mv_enter_title">Assistir mais de um canal</string>
+    <string-array name="mv_modes">
+        <item>Janela — este canal grande e outro pequeno no canto</item>
+        <item>2 telas — lado a lado</item>
+        <item>4 telas</item>
+    </string-array>
     <string name="mv_choose_title">Canal para o quadro %d</string>
     <string name="mv_no_channels">Nenhum canal ao vivo disponível</string>
     <string name="pip_prev">Canal anterior</string>
