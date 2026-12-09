@@ -6,6 +6,11 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- só para carregar o fundo do mapa das viagens (OpenStreetMap); os dados continuam no aparelho -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
     <application
@@ -36,6 +41,10 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- Gravação de viagem: continua com a tela desligada (notificação fixa enquanto grava) -->
+        <service android:name=".TripService" android:exported="false" android:foregroundServiceType="location" />
+        <receiver android:name=".TripService$StopReceiver" android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

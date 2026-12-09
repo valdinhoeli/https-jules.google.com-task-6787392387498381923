@@ -12,9 +12,9 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
   p.on('dialog', d => d.accept());
   await p.addInitScript(() => {
     window.__calls = [];
-    const rec = name => (...a) => { window.__calls.push([name, ...a]); return name === 'saveFile' ? (window.__failSave ? 'ERRO: disco cheio' : 'Downloads/MotoGestao/' + a[0]) : undefined; };
+    const rec = name => (...a) => { window.__calls.push([name, ...a]); if (window.__ret && window.__ret[name]) return window.__ret[name](...a); return name === 'saveFile' ? (window.__failSave ? 'ERRO: disco cheio' : 'Downloads/MotoGestao/' + a[0]) : undefined; };
     window.AndroidBridge = {};
-    ['saveFile', 'shareFile', 'shareText', 'printHtml', 'keepScreenOn', 'vibrate', 'openUrl', 'setTheme', 'getVersion', 'scheduleReminders', 'requestNotificationPermission', 'getLocation', 'openLocationSettings', 'openAppSettings'].forEach(n => window.AndroidBridge[n] = rec(n));
+    ['saveFile', 'shareFile', 'shareText', 'printHtml', 'keepScreenOn', 'vibrate', 'openUrl', 'setTheme', 'getVersion', 'scheduleReminders', 'requestNotificationPermission', 'getLocation', 'openLocationSettings', 'openAppSettings', 'tripStart', 'tripStatus', 'tripStop', 'tripDiscard', 'batteryOptimized', 'openBatterySettings'].forEach(n => window.AndroidBridge[n] = rec(n));
   });
   await p.goto('http://127.0.0.1:8765/index.html');
   await p.evaluate(() => localStorage.clear()); await p.reload();
@@ -106,6 +106,43 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
   await p.evaluate(id => { window.__nativeGeoResult(id, JSON.stringify({ lat: -23.55, lng: -46.63, acc: 20 })); window.__nativeGeoResult(id, '{"error":"off"}'); }, g[1]);
   await p.waitForTimeout(50);
   assert((await p.textContent('#stationsList')).includes('a 0 m'), 'distância calculada com a posição nativa (resposta repetida ignorada)');
+  // Viagem gravada pelo serviço nativo
+  await p.evaluate(() => {
+    window.__trip = { active: false };
+    window.__ret = {
+      tripStatus: () => JSON.stringify(window.__trip),
+      batteryOptimized: () => true,
+      tripStop: () => { const t = window.__trip.start; window.__trip = { active: false }; return JSON.stringify({ start: t, end: t + 600000, points: Array.from({ length: 21 }, (_, i) => [t + i * 30000, -23.55 + i * 0.002, -46.63, 6, 8]) }); }
+    };
+    APP.settings.currentKm = 1600; navigateTo('rides');
+  });
+  await p.waitForTimeout(100); await calls();
+  assert(await p.isVisible('#rideBattery'), 'pede para liberar da economia de bateria');
+  await p.click('#rideBattery button'); c = await calls();
+  assert(c.some(x => x[0] === 'openBatterySettings'), 'abre a configuração de bateria');
+  await p.click('#rideStartBtn'); await p.waitForTimeout(50);
+  g = (await calls()).find(x => x[0] === 'tripStart');
+  assert(g && /^t\d+$/.test(g[1]), 'viagem começa pelo serviço nativo');
+  await p.evaluate(id => { window.__trip = { active: true, start: Date.now() - 65000, dist: 1234, count: 40, maxSpd: 16.7, curSpd: 11.1, lastFix: Date.now(), acc: 7 }; window.__nativeGeoResult(id, '{"ok":true,"approx":false}'); }, g[1]);
+  await p.waitForTimeout(50);
+  const liveN = await p.textContent('#rideLive');
+  assert(liveN.includes('1,23') && liveN.includes('0:01:05') && liveN.includes('40 km/h') && liveN.includes('60 km/h') && liveN.includes('GPS ok (±7 m)'), 'tela ao vivo com dados do serviço');
+  // encerrada pelo botão da notificação: o app salva sozinho
+  await p.evaluate(() => { window.__trip.active = false; window.__trip.pending = true; });
+  await p.clock.runFor(2100);
+  c = await calls();
+  const rideN = await p.evaluate(() => APP.rides[0]);
+  assert(c.some(x => x[0] === 'tripStop') && rideN && Math.abs(rideN.dist - 4.45) < 0.02 && rideN.maxSpd === 28.8, 'viagem encerrada na notificação é salva (' + (rideN && rideN.dist) + ' km)');
+  assert(await p.evaluate(() => APP.settings.currentKm === 1604 && $('modalRide').classList.contains('active')), 'odômetro atualizado e detalhes abertos');
+  await p.evaluate(() => closeModal('modalRide'));
+  await p.click('#rideStartBtn'); await p.waitForTimeout(50);
+  g = (await calls()).find(x => x[0] === 'tripStart');
+  await p.evaluate(id => window.__nativeGeoResult(id, '{"error":"off"}'), g[1]); await p.waitForTimeout(150);
+  c = await calls();
+  assert(c.some(x => x[0] === 'openLocationSettings') && await p.evaluate(() => $('rideLive').dataset.mode === 'idle'), 'GPS desligado ao iniciar viagem: oferece ligar');
+  await p.evaluate(() => { window.__trip = { active: true, start: Date.now(), dist: 0, count: 0, maxSpd: 0, lastFix: 0, acc: 0 }; ensureRideTimer(); });
+  await p.click('#rideLive .btn-secondary'); c = await calls();
+  assert(c.some(x => x[0] === 'tripDiscard'), 'descartar pelo serviço nativo');
   // atalho do Android (motogestao://page/fuel) chama navigateTo via APP global
   assert(await p.evaluate(() => typeof window.APP === 'object' && (navigateTo('maintenance'), currentPage === 'maintenance')), 'APP exposto para o shell nativo');
   assert(errors.length === 0, 'sem erros JS ' + errors.join(' | '));

@@ -1,7 +1,7 @@
 /* =====================================================
-   MotoGestão PRO v7.0 — manutenção e gastos da moto
+   MotoGestão PRO v7.3 — manutenção e gastos da moto
    ===================================================== */
-const APP_VERSION = '7.2';
+const APP_VERSION = '7.3';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -9,7 +9,8 @@ const DEFAULT_SETTINGS = {
   fuelPrice: 6.00, consumption: 35, currentKm: 0,
   monthlyBudget: 0, tank: 0,
   model: '', plate: '', year: '',
-  reminders: true
+  reminders: true,
+  tripOdometer: true
 };
 
 const APP = {
@@ -26,6 +27,7 @@ const APP = {
   epis: [],
   kmLog: [],
   stations: [],
+  rides: [],
   checklist: [],
   checklistDate: '',
   checklistLog: [],
@@ -38,7 +40,8 @@ const APP = {
   folder: null
 };
 const TRANSIENT_KEYS = ['user', 'folder'];
-const COLLECTIONS = ['fuel', 'maintenance', 'maintenanceItems', 'expenses', 'documents', 'fines', 'goals', 'epis', 'kmLog', 'stations', 'checklist', 'checklistLog'];
+const COLLECTIONS = ['fuel', 'maintenance', 'maintenanceItems', 'expenses', 'documents', 'fines', 'goals', 'epis', 'kmLog', 'stations', 'rides', 'checklist', 'checklistLog'];
+const KMLOG_MAX = 2000; // leituras de km guardadas (cada viagem gravada gera uma)
 const LEGACY_KEYS = ['trips', 'workSessions', 'clients', 'privateTrips', 'meiDas', 'communityPosts', 'health', 'vacation', 'calcApp'];
 
 /* Itens de manutenção. Intervalos de referência para motos de baixa/média cilindrada:
@@ -309,6 +312,10 @@ function normalizeState() {
   [...APP.documents, ...APP.fines].forEach(d => { d.value = +d.value || 0; if (d.paid && !d.paidDate) d.paidDate = d.dueDate || todayStr(); });
   APP.epis.forEach(e => { e.value = +e.value || 0; });
   APP.kmLog.forEach(k => { k.km = +k.km || 0; });
+  APP.rides = APP.rides.filter(r => r && r.start > 0 && typeof r.route === 'string').map(r => ({
+    ...r, dist: +r.dist || 0, duration: +r.duration || 0, moving: +r.moving || 0, maxSpd: +r.maxSpd || 0, cost: +r.cost || 0,
+    date: r.date || todayStr(new Date(r.start)), end: r.end || r.start, purpose: r.purpose || 'pessoal', name: r.name || ''
+  }));
   APP.goals.forEach(g => { g.current = +g.current || 0; g.target = +g.target || 0; });
   APP.settings.currentKm = Math.max(APP.settings.currentKm || 0, ...odometerReadings().map(r => r.km));
   resetDailyCounters();
@@ -509,7 +516,7 @@ function showApp() {
   const name = APP.user?.name || 'M';
   $('userName').textContent = name;
   $('drawerUserName').textContent = name;
-  setTimeout(() => { renderAll(); maybeAutoBackup(); syncReminders(); }, 0);
+  setTimeout(() => { renderAll(); maybeAutoBackup(); syncReminders(); initRides(); }, 0);
 }
 
 function renderAll() {
@@ -520,6 +527,7 @@ function renderAll() {
   renderMaintenanceHistory();
   renderReminders();
   renderStations();
+  renderRides();
   renderExpenses();
   renderDocs();
   renderGoals();
@@ -688,6 +696,7 @@ const PAGE_INFO = {
   maintenance: { title: 'Manutenção', sub: 'Revisões e trocas' },
   reminders: { title: 'Lembretes', sub: 'Quanto falta' },
   stations: { title: 'Postos', sub: 'Preço e rendimento' },
+  rides: { title: 'Viagens', sub: 'Percurso pelo GPS' },
   expenses: { title: 'Despesas', sub: 'Outros gastos' },
   docs: { title: 'Documentos', sub: 'IPVA e multas' },
   calculator: { title: 'Calculadoras', sub: 'Viagem e combustível' },
@@ -709,6 +718,7 @@ const PAGE_RENDERERS = {
   maintenance: () => { renderMaintenanceItems(); renderMaintenanceHistory(); },
   reminders: renderReminders,
   stations: renderStations,
+  rides: renderRides,
   expenses: renderExpenses,
   docs: renderDocs,
   calculator: () => { prefillCalculator(); calcTrip(); calcFlex(); },
@@ -739,6 +749,8 @@ function navigateTo(page, tabEl) {
   $('mainEl').scrollTop = 0;
   const renderer = PAGE_RENDERERS[page];
   if (renderer) setTimeout(renderer, 50);
+  if ($('rideBar') && page === 'rides') $('rideBar').classList.add('hidden');
+  else if (rideTimer) rideTick();
   vibrate(20);
 }
 
@@ -842,6 +854,7 @@ function setupAutoSave() {
   window.addEventListener('beforeunload', () => { if (APP.user) persist(); });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && APP.user) persist();
+    if (!document.hidden && APP.user) initRides(); // voltou ao app: atualiza a viagem em gravação
   });
 }
 
@@ -875,7 +888,7 @@ function saveKmReading(e) {
   if (km < (APP.settings.currentKm || 0) && !confirm(`O km informado (${fmtKm(km)}) é menor que o atual (${fmtKm(APP.settings.currentKm)}). Corrigir o odômetro mesmo assim?`)) return;
   const date = $('ukDate').value || todayStr();
   APP.kmLog.push({ id: uid(), date, km });
-  APP.kmLog = APP.kmLog.slice(-500);
+  APP.kmLog = APP.kmLog.slice(-KMLOG_MAX);
   if (km < APP.settings.currentKm) APP.settings.currentKm = km; else bumpKm(km);
   persist();
   closeModal('modalUpdateKm');
@@ -1074,6 +1087,7 @@ function afterDataChange() {
   renderMaintenanceHistory();
   renderReminders();
   renderStations();
+  renderRides();
   renderExpenses();
   renderDocs();
   renderEpis();
@@ -3016,7 +3030,7 @@ function importJSON(e) {
 
 function clearAllData() {
   if (confirm('⚠️ Apagar TODOS os registros?') && confirm('Certeza? Esta ação não pode ser desfeita! (Dica: faça um backup antes)')) {
-    ['fuel', 'maintenance', 'expenses', 'documents', 'fines', 'goals', 'epis', 'kmLog', 'stations', 'checklist', 'checklistLog'].forEach(k => { APP[k] = []; });
+    ['fuel', 'maintenance', 'expenses', 'documents', 'fines', 'goals', 'epis', 'kmLog', 'stations', 'rides', 'checklist', 'checklistLog'].forEach(k => { APP[k] = []; });
     APP.maintenanceItems = DEFAULT_ITEMS.map(i => ({ ...i }));
     APP.settings.currentKm = 0;
     persist();
@@ -3045,7 +3059,8 @@ function saveSettings(e) {
     fuelPrice: num('setFuel'),
     consumption: num('setCons') || DEFAULT_SETTINGS.consumption,
     monthlyBudget: num('setBudget'),
-    reminders: $('setReminders').checked
+    reminders: $('setReminders').checked,
+    tripOdometer: $('setTripOdo').checked
   });
   APP.autoNight = $('setAutoNight').checked;
   persist();
@@ -3070,6 +3085,7 @@ function loadSettingsForm() {
   set('setCons', s.consumption);
   set('setBudget', s.monthlyBudget || '');
   if ($('setReminders')) $('setReminders').checked = s.reminders !== false;
+  if ($('setTripOdo')) $('setTripOdo').checked = s.tripOdometer !== false;
   if ($('setAutoNight')) $('setAutoNight').checked = APP.autoNight !== false;
   if ($('remindersHint')) $('remindersHint').textContent = IS_ANDROID
     ? 'Notificação 7 dias antes e no dia (às 9h) para documentos, multas e manutenções previstas.'
@@ -3108,6 +3124,486 @@ function saveProfile(e) {
 }
 
 /* =====================================================
+   VIAGENS (gravação do percurso pelo GPS)
+   No Android grava num serviço nativo (continua com a tela desligada);
+   no navegador grava enquanto a página está aberta.
+   ===================================================== */
+const TRIP_MAX_ACC = 35;     // ignora posições com precisão pior que isso (m)
+const TRIP_MIN_STEP = 10;    // novo ponto a cada 10 m (ou a precisão, se maior)
+const TRIP_MAX_SPEED = 70;   // m/s (252 km/h): acima disso é salto do GPS
+const TRIP_MIN_KM = 0.1;     // viagens menores não são salvas
+const RIDE_PURPOSES = { pessoal: '🏠 Pessoal', trabalho: '💼 Trabalho', passeio: '🏞️ Passeio' };
+let rideFilter = 'all';
+let rideTimer = null;
+let editingRideId = null;
+
+/* Mesmo filtro do serviço nativo (TripStore.java). Ponto: [t, lat, lng, precisão, velocidade m/s ou -1] */
+function tripAcceptFix(st, f) {
+  st.lastFix = f.t; st.acc = f.acc;
+  st.curSpd = f.spd != null && f.spd >= 0 ? f.spd : null;
+  if (!(f.acc <= TRIP_MAX_ACC)) return false;
+  const last = st.pts[st.pts.length - 1];
+  let d = 0;
+  if (last) {
+    d = distanceM({ lat: last[1], lng: last[2] }, f);
+    const dt = (f.t - last[0]) / 1000;
+    if (d < Math.max(TRIP_MIN_STEP, f.acc)) return false;
+    if (dt > 0 && d / dt > TRIP_MAX_SPEED) return false;
+  }
+  const spd = st.curSpd != null ? Math.round(st.curSpd * 10) / 10 : -1;
+  st.pts.push([f.t, +f.lat.toFixed(6), +f.lng.toFixed(6), Math.round(f.acc), spd]);
+  st.dist += d; st.count = st.pts.length;
+  if (spd >= 0 && spd <= TRIP_MAX_SPEED && spd > st.maxSpd) st.maxSpd = spd;
+  return true;
+}
+
+/* Gravação no navegador (watchPosition); o estado fica no aparelho para sobreviver a um recarregamento */
+const webTrip = {
+  key: 'mg5_trip_rec', st: null, watch: null,
+  load() {
+    if (!this.st) { try { this.st = JSON.parse(localStorage.getItem(this.key)); } catch (e) { this.st = null; } }
+    return this.st;
+  },
+  save() { try { localStorage.setItem(this.key, JSON.stringify(this.st)); } catch (e) {} },
+  watchOn() {
+    if (this.watch != null || !navigator.geolocation) return;
+    this.watch = navigator.geolocation.watchPosition(p => {
+      if (!this.st || !this.st.active) return;
+      tripAcceptFix(this.st, { t: Date.now(), lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy || 0, spd: p.coords.speed });
+      this.save();
+    }, e => {
+      if (e.code === 1 && this.st && this.st.active) { this.discard(); handleGeoError(e); renderRides(); }
+    }, { enableHighAccuracy: true, maximumAge: 0 });
+  },
+  watchOff() { if (this.watch != null && navigator.geolocation) navigator.geolocation.clearWatch(this.watch); this.watch = null; },
+  start() {
+    if (!navigator.geolocation) return Promise.reject({ code: 0 });
+    this.st = { active: true, start: Date.now(), dist: 0, count: 0, maxSpd: 0, curSpd: null, lastFix: 0, acc: 0, pts: [] };
+    this.save(); this.watchOn();
+    return Promise.resolve({ ok: true });
+  },
+  resume() { const st = this.load(); if (st && st.active) this.watchOn(); },
+  status() {
+    const st = this.load();
+    if (!st || !st.active) return { active: false };
+    const { pts, ...rest } = st;
+    return rest;
+  },
+  stop() {
+    const st = this.load();
+    this.watchOff(); this.clear();
+    return st && st.active ? { start: st.start, end: Date.now(), points: st.pts } : { empty: true };
+  },
+  discard() { this.watchOff(); this.clear(); },
+  clear() { this.st = null; try { localStorage.removeItem(this.key); } catch (e) {} }
+};
+
+/* Gravação pelo app Android (TripService) */
+const nativeTrip = {
+  start() {
+    return new Promise((resolve, reject) => {
+      const id = 't' + (++nativeGeoSeq);
+      nativeGeo[id] = { resolve, reject, timer: setTimeout(() => { if (nativeGeo[id]) { delete nativeGeo[id]; reject({ code: 3, reason: 'timeout' }); } }, 120000) };
+      window.AndroidBridge.tripStart(id);
+    });
+  },
+  resume() {},
+  status() { try { return JSON.parse(window.AndroidBridge.tripStatus()) || {}; } catch (e) { return { active: false }; } },
+  stop() { try { return JSON.parse(window.AndroidBridge.tripStop()); } catch (e) { return { empty: true }; } },
+  discard() { try { window.AndroidBridge.tripDiscard(); } catch (e) {} }
+};
+function tripRecorder() { return IS_ANDROID && window.AndroidBridge.tripStart ? nativeTrip : webTrip; }
+
+/* ---------- cálculos ---------- */
+function rideStats(pts) {
+  let dist = 0, moving = 0, maxSpd = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const d = distanceM({ lat: a[1], lng: a[2] }, { lat: b[1], lng: b[2] });
+    const dt = (b[0] - a[0]) / 1000;
+    dist += d;
+    const seg = dt > 0 ? d / dt : 0;
+    if (seg >= 1) moving += dt; // parado (menos de 3,6 km/h) não conta
+    const spd = b[4] >= 0 ? b[4] : seg;
+    if (spd <= TRIP_MAX_SPEED && spd > maxSpd) maxSpd = spd;
+  }
+  return { dist, moving, maxSpd };
+}
+
+/* Simplifica o traçado (Douglas-Peucker) para guardar pouco espaço */
+function simplifyRoute(pts, tol) {
+  if (pts.length < 3) return pts.slice();
+  const lat0 = pts[0][0] * Math.PI / 180;
+  const xy = pts.map(p => [p[1] * 111320 * Math.cos(lat0), p[0] * 110540]);
+  const keep = new Uint8Array(pts.length);
+  keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [s, e] = stack.pop();
+    const [x1, y1] = xy[s], [x2, y2] = xy[e];
+    const dx = x2 - x1, dy = y2 - y1, len2 = dx * dx + dy * dy;
+    let maxD = 0, idx = -1;
+    for (let i = s + 1; i < e; i++) {
+      const [x, y] = xy[i];
+      let t = len2 ? ((x - x1) * dx + (y - y1) * dy) / len2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      const ex = x - (x1 + t * dx), ey = y - (y1 + t * dy);
+      const d = ex * ex + ey * ey;
+      if (d > maxD) { maxD = d; idx = i; }
+    }
+    if (idx > 0 && maxD > tol * tol) { keep[idx] = 1; stack.push([s, idx], [idx, e]); }
+  }
+  return pts.filter((p, i) => keep[i]);
+}
+
+/* Formato "polyline" (o mesmo do Google Maps): ~5 caracteres por ponto. Pontos [lat, lng] */
+function encodeRoute(pts) {
+  let out = '', pLat = 0, pLng = 0;
+  const enc = v => { v = v < 0 ? ~(v << 1) : v << 1; let s = ''; while (v >= 0x20) { s += String.fromCharCode((0x20 | (v & 0x1f)) + 63); v >>= 5; } return s + String.fromCharCode(v + 63); };
+  pts.forEach(([lat, lng]) => {
+    const a = Math.round(lat * 1e5), b = Math.round(lng * 1e5);
+    out += enc(a - pLat) + enc(b - pLng); pLat = a; pLng = b;
+  });
+  return out;
+}
+function decodeRoute(str) {
+  const pts = [];
+  let i = 0, lat = 0, lng = 0;
+  const dec = () => { let r = 0, sh = 0, b; do { b = str.charCodeAt(i++) - 63; r |= (b & 0x1f) << sh; sh += 5; } while (b >= 0x20 && i < str.length); return r & 1 ? ~(r >> 1) : r >> 1; };
+  while (i < (str || '').length) { lat += dec(); lng += dec(); pts.push([lat / 1e5, lng / 1e5]); }
+  return pts;
+}
+
+function buildRide(data) {
+  if (!data || data.empty || !Array.isArray(data.points)) return null;
+  const pts = data.points.filter(p => Array.isArray(p) && p.length >= 3 && isFinite(p[1]) && isFinite(p[2]));
+  const st = rideStats(pts);
+  const km = st.dist / 1000;
+  if (pts.length < 2 || km < TRIP_MIN_KM) return null;
+  let ll = pts.map(p => [p[1], p[2]]), tol = 5, route = simplifyRoute(ll, tol);
+  while (route.length > 1500) { tol *= 2; route = simplifyRoute(ll, tol); }
+  const start = data.start || pts[0][0], end = Math.max(data.end || 0, pts[pts.length - 1][0]);
+  const kml = currentConsumption(), price = APP.settings.fuelPrice || 0;
+  return {
+    id: uid(), start, end, date: todayStr(new Date(start)),
+    dist: Math.round(km * 100) / 100,
+    duration: Math.round((end - start) / 1000),
+    moving: Math.round(st.moving),
+    maxSpd: Math.round(st.maxSpd * 36) / 10,
+    cost: kml > 0 && price > 0 ? Math.round(km / kml * price * 100) / 100 : 0,
+    route: encodeRoute(route),
+    name: '', purpose: 'pessoal'
+  };
+}
+const rideAvg = r => r.moving > 0 ? r.dist / (r.moving / 3600) : 0;
+
+/* Soma os km ao odômetro; o arredondamento sobra para a próxima viagem */
+function applyRideOdometer(ride) {
+  if (APP.settings.tripOdometer === false || !(APP.settings.currentKm > 0)) return;
+  const carry = APP.rides.reduce((s, r) => s + (r.odoKm != null ? r.dist - r.odoKm : 0), 0);
+  const add = Math.max(0, Math.round(ride.dist + carry));
+  ride.odoKm = add;
+  if (!add) return;
+  const km = APP.settings.currentKm + add;
+  const entry = { id: uid(), date: ride.date, km, rideId: ride.id };
+  APP.kmLog.push(entry);
+  APP.kmLog = APP.kmLog.slice(-KMLOG_MAX);
+  ride.kmLogId = entry.id;
+  bumpKm(km);
+}
+
+/* ---------- ações ---------- */
+async function startRide() {
+  const rec = tripRecorder();
+  const st = rec.status();
+  if (st.pending) { finishRide(); return; } // encerrada pela notificação: salva antes de começar outra
+  if (st.active) { navigateTo('rides'); return; }
+  const btn = $('rideStartBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Iniciando...'; }
+  try {
+    const r = await rec.start();
+    vibrate([60, 40, 60]);
+    showToast('🛰️ Gravando a viagem. Boa viagem!', 'success');
+    if (r && r.approx) showToast('⚠️ Só a localização aproximada foi permitida: permita "Localização precisa" para gravar o percurso', 'warning');
+    ensureRideTimer();
+  } catch (e) {
+    handleGeoError(e);
+  }
+  renderRides();
+}
+
+function stopRide() {
+  if (!confirm('Encerrar e salvar a viagem?')) return;
+  finishRide();
+}
+
+function discardRide() {
+  if (!confirm('Descartar esta viagem? O percurso gravado será apagado.')) return;
+  tripRecorder().discard();
+  stopRideTimer();
+  renderRides();
+  showToast('🗑️ Viagem descartada', 'warning');
+}
+
+function finishRide() {
+  const data = tripRecorder().stop();
+  stopRideTimer();
+  const ride = buildRide(data);
+  if (!ride) {
+    renderRides();
+    if (!data || !data.empty) showToast('Viagem muito curta (menos de 100 m): não foi salva', 'warning');
+    return;
+  }
+  applyRideOdometer(ride);
+  APP.rides.push(ride);
+  persist();
+  afterDataChange();
+  vibrate([50, 50, 50]);
+  showToast(`🏁 Viagem salva: ${fmtNum(ride.dist)} km${ride.odoKm ? ` • odômetro ${fmtKm(APP.settings.currentKm)} km` : ''}`, 'success');
+  openRide(ride.id);
+}
+
+/* Atualiza a tela a cada 2 s enquanto grava; salva a viagem encerrada pela notificação */
+function rideTick() {
+  if (!APP.user) return;
+  const st = tripRecorder().status();
+  if (st.pending) { finishRide(); return; }
+  updateRideLive(st);
+  if (!st.active) stopRideTimer();
+}
+function ensureRideTimer() {
+  if (!rideTimer) rideTimer = setInterval(rideTick, 2000);
+  rideTick();
+}
+function stopRideTimer() { clearInterval(rideTimer); rideTimer = null; updateRideBar({ active: false }); }
+function initRides() {
+  const rec = tripRecorder();
+  rec.resume();
+  const st = rec.status();
+  if (st.active || st.pending) ensureRideTimer();
+}
+
+/* ---------- tela ---------- */
+function fmtDur(sec) {
+  sec = Math.max(0, Math.round(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60);
+  if (h) return `${h}h${String(m).padStart(2, '0')}`;
+  if (m) return `${m} min`;
+  return `${sec} s`;
+}
+function fmtClock(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  return `${Math.floor(sec / 3600)}:${String(Math.floor(sec % 3600 / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+}
+function fmtHour(ms) { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+
+function gpsSignalText(st) {
+  const now = Date.now();
+  if (st.approx) return '⚠️ Só localização aproximada permitida: o percurso não será gravado';
+  if (!st.lastFix || now - st.lastFix > 15000) return '📡 Aguardando sinal do GPS... (fique em local aberto)';
+  if (st.acc > TRIP_MAX_ACC) return `📡 Sinal fraco (±${Math.round(st.acc)} m): pontos ignorados até melhorar`;
+  return `📡 GPS ok (±${Math.round(st.acc)} m)`;
+}
+
+function updateRideBar(st) {
+  const bar = $('rideBar');
+  if (!bar) return;
+  const show = !!st.active && currentPage !== 'rides';
+  bar.classList.toggle('hidden', !show);
+  if (show) $('rideBarText').textContent = `Gravando viagem • ${fmtNum(st.dist / 1000)} km • ${fmtClock((Date.now() - st.start) / 1000)}`;
+}
+
+function updateRideLive(st) {
+  updateRideBar(st);
+  const el = $('rideLive');
+  if (!el) return;
+  if (!st.active) {
+    if (el.dataset.mode !== 'idle') renderRideLiveIdle();
+    return;
+  }
+  const elapsed = (Date.now() - st.start) / 1000;
+  const cur = st.curSpd != null && Date.now() - st.lastFix < 10000 ? st.curSpd * 3.6 : 0;
+  const html = `
+    <div class="ride-rec"><span class="rec-dot"></span> Gravando desde ${fmtHour(st.start)}</div>
+    <div class="ride-big">${fmtNum(st.dist / 1000, 2)} <small>km</small></div>
+    <div class="st-grid ride-grid">
+      <div><span>Tempo</span><b>${fmtClock(elapsed)}</b></div>
+      <div><span>Agora</span><b>${Math.round(cur)} km/h</b></div>
+      <div><span>Máxima</span><b>${Math.round((st.maxSpd || 0) * 3.6)} km/h</b></div>
+    </div>
+    <p class="hint" style="margin:var(--sp-3) 0">${gpsSignalText(st)}</p>
+    <div class="form-row">
+      <button class="btn btn-secondary" onclick="discardRide()">🗑️ Descartar</button>
+      <button class="btn btn-danger" onclick="stopRide()">⏹️ Encerrar</button>
+    </div>`;
+  el.dataset.mode = 'live';
+  el.innerHTML = html;
+}
+
+function renderRideLiveIdle() {
+  const el = $('rideLive');
+  el.dataset.mode = 'idle';
+  el.innerHTML = `
+    <button class="btn btn-primary btn-block btn-lg" id="rideStartBtn" onclick="startRide()">▶️ Iniciar viagem</button>
+    <p class="hint" style="margin:var(--sp-3) 0 0">${IS_ANDROID
+      ? 'O app grava o percurso pelo GPS mesmo com a tela desligada. Uma notificação fica aberta enquanto grava; dá para encerrar por ela.'
+      : 'No navegador a gravação para se a tela apagar ou você sair da página. Use o app Android para gravar com a tela desligada.'}</p>`;
+}
+
+function renderRides() {
+  if (!$('page-rides')) return;
+  const st = tripRecorder().status();
+  $('rideLive').dataset.mode = '';
+  updateRideLive(st);
+
+  const bat = $('rideBattery');
+  let showBat = false;
+  if (IS_ANDROID && window.AndroidBridge.batteryOptimized) { try { showBat = window.AndroidBridge.batteryOptimized(); } catch (e) {} }
+  bat.classList.toggle('hidden', !showBat);
+
+  const odo = $('rideOdoHint');
+  odo.textContent = APP.settings.tripOdometer === false
+    ? 'Os km das viagens não estão sendo somados ao odômetro (veja em Configurações).'
+    : APP.settings.currentKm > 0
+      ? `Os km de cada viagem são somados ao odômetro (${fmtKm(APP.settings.currentKm)} km). O GPS pode diferir um pouco do painel: ao abastecer, informe o km do painel que o app corrige.`
+      : 'Informe o km do painel (📏 Atualizar km) para o app somar os km das viagens ao odômetro.';
+
+  const month = todayStr().slice(0, 7);
+  const inMonth = APP.rides.filter(r => r.date.slice(0, 7) === month);
+  const sumKm = list => sum(list, r => r.dist);
+  const byPurpose = Object.keys(RIDE_PURPOSES).map(k => [k, sumKm(inMonth.filter(r => (r.purpose || 'pessoal') === k))]).filter(x => x[1] > 0);
+  $('rideSummary').innerHTML = APP.rides.length ? `
+    <div class="card-header"><h3 class="card-title">📅 Este mês</h3></div>
+    <div class="st-grid">
+      <div><span>Viagens</span><b>${inMonth.length}</b></div>
+      <div><span>Distância</span><b>${fmtNum(sumKm(inMonth))} km</b></div>
+      <div><span>Em movimento</span><b>${fmtDur(sum(inMonth, r => r.moving))}</b></div>
+      <div><span>Combustível (estim.)</span><b>${fmt(sum(inMonth, r => r.cost || 0))}</b></div>
+    </div>
+    ${byPurpose.length ? `<p class="hint" style="margin:var(--sp-3) 0 0">${byPurpose.map(([k, km]) => `${RIDE_PURPOSES[k]}: ${fmtNum(km)} km`).join(' • ')}</p>` : ''}
+    <p class="hint" style="margin:var(--sp-2) 0 0">Total: ${APP.rides.length} viagem(ns) • ${fmtNum(sumKm(APP.rides))} km</p>` : '';
+  $('rideSummary').classList.toggle('hidden', !APP.rides.length);
+
+  $('rideTabs').classList.toggle('hidden', !APP.rides.length);
+  document.querySelectorAll('#rideTabs [data-f]').forEach(b => {
+    b.classList.toggle('btn-primary', b.dataset.f === rideFilter);
+    b.classList.toggle('btn-secondary', b.dataset.f !== rideFilter);
+  });
+  const list = APP.rides.filter(r => rideFilter === 'all' || (r.purpose || 'pessoal') === rideFilter).sort((a, b) => b.start - a.start);
+  $('ridesList').innerHTML = list.length ? list.map(r => `
+    <div class="list-item wrap" onclick="openRide(${r.id})">
+      <div class="list-item-icon">${(RIDE_PURPOSES[r.purpose] || RIDE_PURPOSES.pessoal).split(' ')[0]}</div>
+      <div class="list-item-content">
+        <div class="list-item-title">${escapeHtml(r.name) || 'Viagem ' + fmtDate(r.date).slice(0, 5)}</div>
+        <div class="list-item-subtitle">${fmtDate(r.date)} • ${fmtHour(r.start)}–${fmtHour(r.end)} • ${fmtDur(r.duration)} • média ${Math.round(rideAvg(r))} km/h</div>
+      </div>
+      <div class="row-side"><div class="list-item-value">${fmtNum(r.dist)} km</div>${r.cost ? `<div class="list-item-subtitle">${fmt(r.cost)}</div>` : ''}</div>
+    </div>`).join('') : `<div class="empty-state"><div class="empty-state-icon">🛰️</div><div class="empty-state-title">${APP.rides.length ? 'Nenhuma viagem deste tipo' : 'Nenhuma viagem gravada ainda'}</div><div class="empty-state-text">Toque em ▶️ Iniciar viagem antes de sair. Os km entram sozinhos no odômetro.</div></div>`;
+}
+
+function setRideFilter(f) { rideFilter = f; renderRides(); }
+
+function openBatterySettings() {
+  if (IS_ANDROID && window.AndroidBridge.openBatterySettings) window.AndroidBridge.openBatterySettings();
+}
+
+/* ---------- detalhes da viagem e mapa ---------- */
+function openRide(id) {
+  const r = APP.rides.find(x => x.id === id);
+  if (!r) return;
+  editingRideId = r.id;
+  $('rdTitle').textContent = '🛰️ ' + (r.name || 'Viagem ' + fmtDate(r.date).slice(0, 5));
+  $('rdName').value = r.name || '';
+  $('rdPurpose').value = r.purpose || 'pessoal';
+  $('rdStats').innerHTML = `
+    <div><span>Distância</span><b>${fmtNum(r.dist, 2)} km</b></div>
+    <div><span>Tempo total</span><b>${fmtDur(r.duration)}</b><small>${fmtHour(r.start)} – ${fmtHour(r.end)}</small></div>
+    <div><span>Em movimento</span><b>${fmtDur(r.moving)}</b></div>
+    <div><span>Velocidade média</span><b>${Math.round(rideAvg(r))} km/h</b></div>
+    <div><span>Velocidade máxima</span><b>${Math.round(r.maxSpd || 0)} km/h</b></div>
+    <div><span>Combustível (estim.)</span><b>${r.cost ? fmt(r.cost) : '—'}</b></div>`;
+  $('rdOdo').textContent = r.odoKm ? `📏 +${r.odoKm} km somados ao odômetro` : '';
+  openModal('modalRide');
+  requestAnimationFrame(() => drawRideMap($('rdMap'), decodeRoute(r.route)));
+}
+
+function saveRide(e) {
+  e.preventDefault();
+  const r = APP.rides.find(x => x.id === editingRideId);
+  if (!r) return;
+  r.name = $('rdName').value.trim().slice(0, 40);
+  r.purpose = RIDE_PURPOSES[$('rdPurpose').value] ? $('rdPurpose').value : 'pessoal';
+  persist();
+  closeModal('modalRide');
+  renderRides();
+  showToast('💾 Viagem salva', 'success');
+}
+
+function deleteRide() {
+  const r = APP.rides.find(x => x.id === editingRideId);
+  if (!r || !confirm('Excluir esta viagem?' + (r.kmLogId ? `\n\nOs ${r.odoKm} km somados ao odômetro também serão retirados.` : ''))) return;
+  APP.rides = APP.rides.filter(x => x !== r);
+  if (r.kmLogId) {
+    const entry = APP.kmLog.find(k => k.id === r.kmLogId);
+    APP.kmLog = APP.kmLog.filter(k => k.id !== r.kmLogId);
+    if (entry && entry.km >= APP.settings.currentKm) {
+      const rest = odometerReadings().map(x => x.km);
+      APP.settings.currentKm = rest.length ? Math.max(...rest) : Math.max(0, APP.settings.currentKm - (r.odoKm || 0));
+    }
+  }
+  persist();
+  closeModal('modalRide');
+  afterDataChange();
+  showToast('🗑️ Viagem excluída', 'warning');
+}
+
+function openRideInMaps() {
+  const r = APP.rides.find(x => x.id === editingRideId);
+  if (!r) return;
+  const pts = decodeRoute(r.route);
+  if (pts.length < 2) return;
+  const f = p => `${p[0].toFixed(5)},${p[1].toFixed(5)}`;
+  const n = Math.min(8, pts.length - 2), way = [];
+  for (let i = 1; i <= n; i++) way.push(f(pts[Math.round(i * (pts.length - 1) / (n + 1))]));
+  openExternal(`https://www.google.com/maps/dir/?api=1&origin=${f(pts[0])}&destination=${f(pts[pts.length - 1])}${way.length ? '&waypoints=' + encodeURIComponent(way.join('|')) : ''}&travelmode=driving`);
+}
+
+/* Mapa sem biblioteca: fundo do OpenStreetMap (com internet) + traçado em SVG (funciona offline) */
+function drawRideMap(el, pts) {
+  if (!el) return;
+  const W = el.clientWidth || 320, H = el.clientHeight || 240, pad = 28;
+  if (pts.length < 2) { el.innerHTML = '<div class="ride-map-empty">Sem percurso</div>'; return; }
+  const mx = lng => (lng + 180) / 360;
+  const my = lat => { const s = Math.sin(lat * Math.PI / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
+  const X = pts.map(p => mx(p[1])), Y = pts.map(p => my(p[0]));
+  const minX = Math.min(...X), maxX = Math.max(...X), minY = Math.min(...Y), maxY = Math.max(...Y);
+  let z = 17;
+  while (z > 2 && ((maxX - minX) * 256 * 2 ** z > W - 2 * pad || (maxY - minY) * 256 * 2 ** z > H - 2 * pad)) z--;
+  const scale = 256 * 2 ** z, ox = (minX + maxX) / 2 * scale - W / 2, oy = (minY + maxY) / 2 * scale - H / 2;
+  let tiles = '';
+  if (navigator.onLine !== false) {
+    const n = 2 ** z;
+    for (let tx = Math.floor(ox / 256); tx <= Math.floor((ox + W) / 256); tx++) {
+      for (let ty = Math.floor(oy / 256); ty <= Math.floor((oy + H) / 256); ty++) {
+        if (ty < 0 || ty >= n) continue;
+        tiles += `<img class="ride-tile" src="https://tile.openstreetmap.org/${z}/${((tx % n) + n) % n}/${ty}.png" style="left:${Math.round(tx * 256 - ox)}px;top:${Math.round(ty * 256 - oy)}px" alt="" onload="this.parentNode.classList.add('has-tiles')" onerror="this.remove()">`;
+      }
+    }
+  }
+  const P = pts.map((p, i) => `${(X[i] * scale - ox).toFixed(1)},${(Y[i] * scale - oy).toFixed(1)}`);
+  const [sx, sy] = P[0].split(','), [ex, ey] = P[P.length - 1].split(',');
+  el.innerHTML = `${tiles}
+    <svg class="ride-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+      <polyline points="${P.join(' ')}" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/>
+      <polyline points="${P.join(' ')}" fill="none" stroke="#6366f1" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="${sx}" cy="${sy}" r="7" fill="#10b981" stroke="#fff" stroke-width="2.5"/>
+      <circle cx="${ex}" cy="${ey}" r="7" fill="#ef4444" stroke="#fff" stroke-width="2.5"/>
+    </svg>
+    ${tiles ? '<div class="ride-attr">© OpenStreetMap</div>' : ''}
+    <div class="ride-legend"><span style="color:#10b981">●</span> saída <span style="color:#ef4444">●</span> chegada</div>`;
+}
+
+/* =====================================================
    REGISTRO RÁPIDO (botão ➕)
    ===================================================== */
 function quickAction(kind) {
@@ -3116,6 +3612,7 @@ function quickAction(kind) {
   if (kind === 'maint') openRegisterMaint();
   if (kind === 'expense') openNewExpense();
   if (kind === 'km') openUpdateKm();
+  if (kind === 'ride') { navigateTo('rides'); if (!tripRecorder().status().active) startRide(); }
   if (kind === 'wash') {
     let wash = APP.maintenanceItems.find(i => i.name === 'Lavagem');
     if (!wash) { wash = { ...DEFAULT_ITEMS.find(i => i.name === 'Lavagem'), id: uid() }; APP.maintenanceItems.push(wash); persist(); }

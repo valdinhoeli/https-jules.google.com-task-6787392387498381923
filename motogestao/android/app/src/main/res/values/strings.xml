@@ -4,4 +4,5 @@
     <string name="shortcut_fuel">Abastecer</string>
     <string name="shortcut_maint">Manutenção</string>
     <string name="shortcut_expense">Despesa</string>
+    <string name="shortcut_ride">Viagem</string>
 </resources>

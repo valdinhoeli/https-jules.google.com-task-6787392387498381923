@@ -18,4 +18,10 @@
             android:targetPackage="com.motogestao.pro" android:targetClass="com.motogestao.pro.MainActivity"
             android:data="motogestao://page/expenses" />
     </shortcut>
+    <shortcut android:shortcutId="rides" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_ride">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="com.motogestao.pro" android:targetClass="com.motogestao.pro.MainActivity"
+            android:data="motogestao://page/rides" />
+    </shortcut>
 </shortcuts>

@@ -1,18 +1,42 @@
-# 🏍️ MotoGestão PRO v7.2
+# 🏍️ MotoGestão PRO v7.3
 
 App para controlar a **manutenção e os gastos da sua moto**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
-Funciona 100% offline: os dados ficam somente no aparelho.
+Funciona offline e os dados ficam somente no aparelho. A internet só é usada para o fundo do mapa das viagens.
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v7.2.apk`](dist/MotoGestaoPRO-v7.2.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v7.3.apk`](dist/MotoGestaoPRO-v7.3.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
-Quem já tem a v6.0, v7.0 ou v7.1 instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
+Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v7.2
+## 🆕 O que mudou na v7.3
+
+**🛰️ Viagens (rastreamento do percurso pelo GPS)**: no menu, no botão ➕ e no atalho do ícone (toque longo).
+- **▶️ Iniciar viagem**: o app grava o percurso. No Android a gravação continua **com a tela desligada**
+  ou com outro app aberto, e fica uma notificação "Gravando viagem" com km, tempo e o botão **Encerrar**.
+- Ao vivo: km, tempo, velocidade atual e máxima e qualidade do sinal do GPS. Uma barra vermelha
+  aparece nas outras telas enquanto grava.
+- No fim de cada viagem: **mapa do percurso**, distância, tempo total e em movimento, velocidade média e máxima,
+  e **custo estimado de combustível** (pelo seu consumo e preço do litro). Dá para dar nome, escolher o tipo
+  (🏠 Pessoal, 💼 Trabalho, 🏞️ Passeio) e abrir o trajeto no Google Maps.
+- Os km da viagem **entram sozinhos no odômetro**, então as previsões de troca e os lembretes se atualizam sem
+  digitar o km. O arredondamento passa de uma viagem para a outra, e ao excluir uma viagem os km saem do odômetro.
+  Dá para desligar em Configurações.
+- Resumo do mês: número de viagens, km, tempo em movimento, custo e km por tipo.
+- Filtros contra erro do GPS: ignora posições imprecisas, saltos e o "tremido" com a moto parada.
+- Viagens de menos de 100 m não são salvas.
+
+**Permissões novas no Android**
+- Localização: só "durante o uso do app".
+- Serviço em primeiro plano, para gravar com a tela desligada.
+- Internet: só para o fundo do mapa (OpenStreetMap). Sem internet, o percurso aparece sobre uma grade.
+- Pedido para ignorar a economia de bateria: o app mostra um botão para liberar, porque alguns celulares
+  (Xiaomi, Samsung, Motorola) param apps em segundo plano.
+
+## O que mudou na v7.2
 
 **GPS dos postos corrigido.** No app Android a localização agora vem direto do Android
 (GPS + rede/Wi-Fi + última posição conhecida), no lugar do GPS da WebView, que podia
@@ -152,5 +176,6 @@ Sem esse arquivo o build usa a chave de debug da máquina.
 ```bash
 cd www && python3 -m http.server 8765 &
 node tests/e2e_web.js             # fluxo completo no navegador (fuso de São Paulo)
-node tests/e2e_android_bridge.js  # ponte nativa simulada: arquivos, PDF, lembretes
+node tests/e2e_android_bridge.js  # ponte nativa simulada: arquivos, PDF, lembretes, GPS, viagens
+node tests/e2e_rides.js           # gravação de viagem com GPS simulado e cálculos do percurso
 ```

@@ -44,6 +44,7 @@
       <button class="header-btn" onclick="toggleTheme()" id="themeBtn" aria-label="Tema">🌓</button>
     </div>
   </header>
+  <button class="ride-bar hidden" id="rideBar" onclick="navigateTo('rides')"><span class="rec-dot"></span><span id="rideBarText">Gravando viagem</span><span class="ride-bar-go">Ver ›</span></button>
 
   <main class="app-main" id="mainEl">
 
@@ -245,6 +246,29 @@
       <p class="hint hidden" id="stNearInfo" style="margin-top:0"></p>
       <div id="stationsList"></div>
       <p class="hint">O <b>rendimento</b> (km/L) é medido entre dois abastecimentos de tanque cheio e atribuído ao posto onde o tanque foi enchido. Marque o posto com 📍 ao abastecer para ver a localização no mapa.</p>
+    </section>
+
+    <!-- VIAGENS -->
+    <section class="page" id="page-rides">
+      <div class="page-header">
+        <h1 class="page-title">🛰️ Viagens</h1>
+        <p class="page-subtitle">Grave o percurso pelo GPS: km, tempo, velocidade e custo</p>
+      </div>
+      <div class="card ride-live" id="rideLive"></div>
+      <div class="card ride-battery hidden" id="rideBattery">
+        <p style="margin:0 0 var(--sp-3)">🔋 <b>Libere o app da economia de bateria</b> para o Android não parar a gravação com a tela desligada.</p>
+        <button class="btn btn-secondary btn-block" onclick="openBatterySettings()">Liberar nas configurações</button>
+        <p class="hint" style="margin:var(--sp-2) 0 0">Em alguns celulares (Xiaomi, Samsung, Motorola) também é preciso deixar o app "sem restrições" em Bateria.</p>
+      </div>
+      <div class="card hidden" id="rideSummary"></div>
+      <div class="chip-row" id="rideTabs">
+        <button type="button" class="btn btn-sm btn-primary" data-f="all" onclick="setRideFilter('all')">Todas</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-f="pessoal" onclick="setRideFilter('pessoal')">🏠 Pessoal</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-f="trabalho" onclick="setRideFilter('trabalho')">💼 Trabalho</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-f="passeio" onclick="setRideFilter('passeio')">🏞️ Passeio</button>
+      </div>
+      <div class="list" id="ridesList"></div>
+      <p class="hint" id="rideOdoHint"></p>
     </section>
 
     <!-- DESPESAS -->
@@ -541,6 +565,7 @@
           <div class="settings-section">🔔 Lembretes e aparência</div>
           <label class="checkbox"><input type="checkbox" id="setReminders"> 🔔 Lembretes de manutenção e vencimentos</label>
           <p class="hint" id="remindersHint">No app Android, avisa 7 dias antes e no dia (às 9h).</p>
+          <label class="checkbox"><input type="checkbox" id="setTripOdo"> 🛰️ Somar os km das viagens gravadas ao odômetro</label>
           <label class="checkbox" style="margin:0"><input type="checkbox" id="setAutoNight"> 🌙 Tema escuro automático à noite (18h–6h)</label>
         </div>
         <button type="submit" class="btn btn-primary btn-block btn-lg mb-4">💾 Salvar Configurações</button>
@@ -582,7 +607,7 @@
   <div class="drawer-header">
     <div class="drawer-brand">
       <span class="drawer-brand-icon">🏍️</span>
-      <div><h2>MotoGestão PRO</h2><small>v7.0 • Manutenção e gastos</small></div>
+      <div><h2>MotoGestão PRO</h2><small>v7.3 • Manutenção e gastos</small></div>
     </div>
     <div class="drawer-user">
       <div class="drawer-user-greeting" id="drawerMoto">Olá!</div>
@@ -596,6 +621,7 @@
     <button class="drawer-nav-item" data-page="maintenance" onclick="navigateTo('maintenance');toggleDrawer()"><span class="drawer-nav-icon">🔧</span> Manutenção</button>
     <button class="drawer-nav-item" data-page="reminders" onclick="navigateTo('reminders');toggleDrawer()"><span class="drawer-nav-icon">🔔</span> Lembretes</button>
     <button class="drawer-nav-item" data-page="stations" onclick="navigateTo('stations');toggleDrawer()"><span class="drawer-nav-icon">🏪</span> Postos</button>
+    <button class="drawer-nav-item" data-page="rides" onclick="navigateTo('rides');toggleDrawer()"><span class="drawer-nav-icon">🛰️</span> Viagens</button>
     <button class="drawer-nav-item" data-page="expenses" onclick="navigateTo('expenses');toggleDrawer()"><span class="drawer-nav-icon">🧾</span> Outras despesas</button>
     <button class="drawer-nav-item" data-page="docs" onclick="navigateTo('docs');toggleDrawer()"><span class="drawer-nav-icon">📄</span> Documentos & Multas</button>
     <div class="drawer-section">Ferramentas</div>
@@ -629,6 +655,7 @@
       <button class="backup-option" onclick="quickAction('maint')"><span class="backup-option-icon">🔧</span><span class="backup-option-title">Manutenção</span></button>
       <button class="backup-option" onclick="quickAction('expense')"><span class="backup-option-icon">🧾</span><span class="backup-option-title">Despesa</span></button>
       <button class="backup-option" onclick="quickAction('wash')"><span class="backup-option-icon">🧽</span><span class="backup-option-title">Lavagem</span></button>
+      <button class="backup-option" onclick="quickAction('ride')"><span class="backup-option-icon">🛰️</span><span class="backup-option-title">Viagem</span></button>
       <button class="backup-option" onclick="quickAction('km')"><span class="backup-option-icon">📏</span><span class="backup-option-title">Atualizar km</span></button>
       <button class="backup-option" onclick="quickAction('doc')"><span class="backup-option-icon">📄</span><span class="backup-option-title">Documento</span></button>
       <button class="backup-option" onclick="quickAction('fine')"><span class="backup-option-icon">🚨</span><span class="backup-option-title">Multa</span></button>
@@ -892,6 +919,33 @@
       <div class="modal-footer">
         <button type="button" class="btn btn-danger hidden" id="stDelete" onclick="deleteStation()">🗑️</button>
         <button type="button" class="btn btn-secondary" onclick="closeModal('modalStation')">Cancelar</button>
+        <button type="submit" class="btn btn-primary">💾 Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalRide">
+  <div class="modal">
+    <div class="modal-header"><h3 class="modal-title" id="rdTitle">🛰️ Viagem</h3><button class="modal-close" onclick="closeModal('modalRide')">✕</button></div>
+    <div class="ride-map" id="rdMap"></div>
+    <div class="st-grid" id="rdStats" style="margin-top:var(--sp-3)"></div>
+    <p class="hint" id="rdOdo" style="margin:var(--sp-2) 0 0"></p>
+    <form onsubmit="saveRide(event)" style="margin-top:var(--sp-3)">
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">📝 Nome (opcional)</label><input type="text" class="form-control" id="rdName" maxlength="40" placeholder="Ex.: Casa → trabalho"></div>
+        <div class="form-group"><label class="form-label">Tipo</label>
+          <select class="form-control" id="rdPurpose">
+            <option value="pessoal">🏠 Pessoal</option>
+            <option value="trabalho">💼 Trabalho</option>
+            <option value="passeio">🏞️ Passeio</option>
+          </select>
+        </div>
+      </div>
+      <button type="button" class="btn btn-secondary btn-block" onclick="openRideInMaps()">🗺️ Ver no Google Maps</button>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-danger" onclick="deleteRide()">🗑️</button>
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modalRide')">Fechar</button>
         <button type="submit" class="btn btn-primary">💾 Salvar</button>
       </div>
     </form>

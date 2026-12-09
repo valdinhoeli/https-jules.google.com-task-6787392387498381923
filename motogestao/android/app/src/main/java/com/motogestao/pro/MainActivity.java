@@ -20,6 +20,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -97,6 +98,7 @@ public class MainActivity extends AppCompatActivity {
     private final List<String> geoPending = new ArrayList<>();
     private long geoMaxAge;
     private boolean geoWaitingPermission;
+    private String tripPendingId;
     private boolean geoActive;
     private Location geoBest;
     private Location geoLast;
@@ -139,6 +141,8 @@ public class MainActivity extends AppCompatActivity {
         s.setSupportZoom(false);
         s.setMediaPlaybackRequiresUserGesture(true);
         s.setGeolocationEnabled(true);
+        // identifica o app nos pedidos de mapa (exigência do OpenStreetMap)
+        s.setUserAgentString(s.getUserAgentString() + " MotoGestaoPRO/" + appVersion());
 
         final WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
@@ -252,14 +256,14 @@ public class MainActivity extends AppCompatActivity {
             }
             if (geoWaitingPermission) {
                 geoWaitingPermission = false;
-                if (granted) {
-                    beginLocation();
-                } else {
-                    // sem o pedido de justificativa = "não perguntar de novo": só pelas configurações
-                    boolean permanent = !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
-                            && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_COARSE_LOCATION);
-                    deliverGeoError(permanent ? "denied_forever" : "denied");
-                }
+                if (granted) beginLocation();
+                else deliverGeoError(deniedCode());
+            }
+            if (tripPendingId != null) {
+                String id = tripPendingId;
+                tripPendingId = null;
+                if (granted) beginTrip(id);
+                else sendJsResult(id, "{\"error\":\"" + deniedCode() + "\"}");
             }
         });
         Reminders.ensureChannel(this);
@@ -470,11 +474,80 @@ public class MainActivity extends AppCompatActivity {
 
     private void sendGeoResult(String json) {
         stopLocationUpdates();
-        String arg = JSONObject.quote(json);
-        for (String id : geoPending) {
-            webView.evaluateJavascript("window.__nativeGeoResult&&window.__nativeGeoResult('" + id + "'," + arg + ")", null);
-        }
+        for (String id : geoPending) sendJsResult(id, json);
         geoPending.clear();
+    }
+
+    private void sendJsResult(String id, String json) {
+        webView.evaluateJavascript("window.__nativeGeoResult&&window.__nativeGeoResult('" + id + "'," + JSONObject.quote(json) + ")", null);
+    }
+
+    /** Permissão negada; sem o pedido de justificativa = "não perguntar de novo": só pelas configurações. */
+    private String deniedCode() {
+        boolean permanent = !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
+                && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_COARSE_LOCATION);
+        return permanent ? "denied_forever" : "denied";
+    }
+
+    /* ---------- Gravação de viagem ---------- */
+
+    private void requestTripStart(String id) {
+        if (TripStore.isActive(this)) {
+            sendJsResult(id, "{\"ok\":true}");
+            return;
+        }
+        if (!hasLocationPermission()) {
+            tripPendingId = id;
+            locationPermission.launch(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION});
+            return;
+        }
+        beginTrip(id);
+    }
+
+    private void beginTrip(String id) {
+        LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+        if (lm == null) { sendJsResult(id, "{\"error\":\"unavailable\"}"); return; }
+        if (!LocationManagerCompat.isLocationEnabled(lm)) { sendJsResult(id, "{\"error\":\"off\"}"); return; }
+        TripStore.begin(this);
+        try {
+            TripService.start(this);
+        } catch (Exception e) {
+            TripStore.clear(this);
+            sendJsResult(id, "{\"error\":\"unavailable\"}");
+            return;
+        }
+        // Android 13+: sem esta permissão a notificação "Gravando viagem" fica escondida
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS);
+        }
+        sendJsResult(id, "{\"ok\":true,\"approx\":" + !hasFineLocation() + "}");
+    }
+
+    private boolean batteryOptimized() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false;
+        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        return pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName());
+    }
+
+    @SuppressLint("BatteryLife")
+    private void openBatteryOptimization() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+        try {
+            Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) {
+            openSettingsScreen(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+        }
+    }
+
+    private String appVersion() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     private void openSettingsScreen(Intent i) {
@@ -675,6 +748,49 @@ public class MainActivity extends AppCompatActivity {
         public void openAppSettings() {
             runOnUiThread(() -> openSettingsScreen(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     Uri.fromParts("package", getPackageName(), null))));
+        }
+
+        /** Começa a gravar a viagem. A resposta chega em window.__nativeGeoResult(id, json). */
+        @JavascriptInterface
+        public void tripStart(String id) {
+            if (id == null || !id.matches("[A-Za-z0-9_]{1,32}")) return;
+            runOnUiThread(() -> requestTripStart(id));
+        }
+
+        /** Situação da gravação: ativa, km, velocidade, sinal do GPS... */
+        @JavascriptInterface
+        public String tripStatus() {
+            JSONObject o = TripStore.status(MainActivity.this);
+            try {
+                o.put("approx", hasLocationPermission() && !hasFineLocation());
+            } catch (Exception ignored) {
+            }
+            return o.toString();
+        }
+
+        /** Encerra e devolve {start, end, points:[[t, lat, lng, precisão, velocidade]...]}. */
+        @JavascriptInterface
+        public String tripStop() {
+            String r = TripStore.take(MainActivity.this);
+            TripService.stop(MainActivity.this);
+            return r;
+        }
+
+        @JavascriptInterface
+        public void tripDiscard() {
+            TripStore.clear(MainActivity.this);
+            TripService.stop(MainActivity.this);
+        }
+
+        /** true = o Android pode pausar a gravação com a tela desligada (economia de bateria). */
+        @JavascriptInterface
+        public boolean batteryOptimized() {
+            return MainActivity.this.batteryOptimized();
+        }
+
+        @JavascriptInterface
+        public void openBatterySettings() {
+            runOnUiThread(MainActivity.this::openBatteryOptimization);
         }
 
         /** Android 13+: pede a permissão de notificações (uma vez). */
