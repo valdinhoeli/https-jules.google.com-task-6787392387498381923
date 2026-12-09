@@ -768,6 +768,12 @@ public class MainActivity extends AppCompatActivity {
             return o.toString();
         }
 
+        /** Pontos gravados a partir do índice "from" (mini mapa durante a viagem). */
+        @JavascriptInterface
+        public String tripPoints(int from) {
+            return TripStore.points(MainActivity.this, Math.max(0, from));
+        }
+
         /** Encerra e devolve {start, end, points:[[t, lat, lng, precisão, velocidade]...]}. */
         @JavascriptInterface
         public String tripStop() {

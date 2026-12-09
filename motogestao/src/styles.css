@@ -385,3 +385,12 @@ button.badge{border:none;cursor:pointer}
 .ride-legend{position:absolute;left:6px;top:6px;font-size:11px;font-weight:700;background:rgba(255,255,255,.85);color:#333;padding:2px 8px;border-radius:10px}
 .ride-map-empty{display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-3)}
 .ride-map.has-tiles .ride-attr{display:block}
+/* v7.4: mini mapa ao vivo */
+.ride-live-map{position:relative;margin-top:var(--sp-3)}
+.ride-map-live{height:200px}
+.ride-map-ctrl{position:absolute;right:6px;top:6px;display:flex;gap:4px;z-index:2}
+.map-btn{border:0;border-radius:14px;padding:4px 10px;font-size:11px;font-weight:700;background:rgba(255,255,255,.9);color:#333;box-shadow:0 1px 4px rgba(0,0,0,.2);cursor:pointer}
+.map-btn.active{background:var(--c-primary,#6366f1);color:#fff}
+.here-halo{animation:hereHalo 1.6s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes hereHalo{0%{transform:scale(.6);opacity:.45}100%{transform:scale(1.6);opacity:0}}
+.ride-map-empty{text-align:center;padding:0 var(--sp-4);font-size:13px}

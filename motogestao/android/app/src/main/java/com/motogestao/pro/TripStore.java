@@ -129,6 +129,29 @@ final class TripStore {
         return o;
     }
 
+    /** Pontos já gravados a partir do índice "from" (para o mini mapa ao vivo), em JSON. */
+    static synchronized String points(Context c, int from) {
+        StringBuilder sb = new StringBuilder("[");
+        File f = file(c);
+        if (f.exists()) {
+            try (BufferedReader r = new BufferedReader(new FileReader(f))) {
+                String line;
+                int i = 0;
+                boolean first = true;
+                while ((line = r.readLine()) != null) {
+                    line = line.trim();
+                    if (!line.matches("[0-9.,eE+-]+")) continue;
+                    if (i++ < from) continue;
+                    if (!first) sb.append(',');
+                    sb.append('[').append(line).append(']');
+                    first = false;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return sb.append(']').toString();
+    }
+
     /** Entrega a viagem (início, fim e pontos) em JSON e limpa o estado. */
     static synchronized String take(Context c) {
         SharedPreferences p = prefs(c);

@@ -98,6 +98,36 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert(liveText.includes('1,67') && liveText.includes('0:04:') && liveText.includes('GPS ok'), 'tela ao vivo: km, tempo e sinal');
   if (SHOTS) await p.screenshot({ path: SHOTS + '/ride_live.png' });
 
+  // ---- mini mapa ao vivo
+  const mm = await p.evaluate(() => {
+    const el = $('rlMap'), svg = el.querySelector('svg');
+    return { pts: svg.querySelectorAll('polyline')[1].getAttribute('points').split(' ').length, here: !!svg.querySelector('.here-dot'), start: !!svg.querySelector('circle[fill="#10b981"]'), tiles: el.querySelectorAll('.ride-tile').length, view: el.dataset.view, follow: document.querySelector('#rlMapWrap .map-btn.active').dataset.m };
+  });
+  assert(mm.pts === 30 && mm.here && mm.start && mm.tiles > 0 && mm.follow === 'follow' && mm.view.startsWith('16/'), `mini mapa ao vivo: percurso (${mm.pts} pontos), posição atual e fundo (${mm.tiles} blocos)`);
+  // um passo a mais dentro da área visível: o fundo não é refeito (não pisca)
+  const tile0 = await p.evaluate(() => { window.__tile0 = $('rlMap').querySelector('.ride-tile'); return $('rlMap').dataset.view; });
+  await p.evaluate(() => setLiveMap({ mode: 'follow' })); // recentraliza na posição atual
+  const v1 = await p.evaluate(() => { window.__tile1 = $('rlMap').querySelector('.ride-tile'); return $('rlMap').dataset.view; });
+  await p.clock.fastForward(5000); await ctx.setGeolocation({ latitude: lat0 + 31 * 0.0005, longitude: lng0, accuracy: 8 }); await p.waitForTimeout(40);
+  await p.clock.runFor(2100);
+  const step = await p.evaluate(() => ({ view: $('rlMap').dataset.view, same: $('rlMap').querySelector('.ride-tile') === window.__tile1, pts: $('rlMap').querySelectorAll('polyline')[1].getAttribute('points').split(' ').length }));
+  assert(step.same && step.view === v1 && step.pts === 31, 'novo ponto atualiza só o traçado, sem refazer o fundo');
+  // percurso todo: todos os pontos dentro do mini mapa
+  await p.click('#rlMapWrap .map-btn[data-m="all"]'); await p.waitForTimeout(50);
+  const all = await p.evaluate(() => {
+    const el = $('rlMap'), W = el.clientWidth, H = el.clientHeight;
+    const xy = el.querySelectorAll('polyline')[1].getAttribute('points').split(' ').map(q => q.split(',').map(Number));
+    return { inside: xy.every(([x, y]) => x >= 0 && x <= W && y >= 0 && y <= H), mode: JSON.parse(localStorage.getItem('mg5_livemap')).mode, view: el.dataset.view };
+  });
+  assert(all.inside && all.mode === 'all' && all.view !== v1, 'modo percurso mostra todo o trajeto (preferência salva)');
+  await p.click('#rlMapToggle'); await p.waitForTimeout(50);
+  assert(!(await p.isVisible('#rlMap')) && (await p.textContent('#rlMapToggle')).includes('Mostrar mapa'), 'dá para ocultar o mini mapa');
+  await p.click('#rlMapToggle'); await p.click('#rlMapWrap .map-btn[data-m="follow"]'); await p.waitForTimeout(50);
+  assert(await p.isVisible('#rlMap'), 'e mostrar de novo');
+  const empty = await p.evaluate(() => { const d = document.createElement('div'); drawLiveMap(d, [], 'follow'); return d.textContent; });
+  assert(empty.includes('Aguardando o GPS'), 'mini mapa espera o primeiro sinal do GPS');
+  if (SHOTS) await p.screenshot({ path: SHOTS + '/ride_minimap.png', fullPage: false });
+
   // barra "gravando" nas outras telas
   await p.evaluate(() => navigateTo('fuel')); await p.clock.runFor(2100);
   assert(await p.isVisible('#rideBar') && (await p.textContent('#rideBarText')).includes('1,7 km'), 'barra de gravação aparece nas outras telas');
@@ -106,20 +136,20 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
   // recarregar a página não perde a viagem
   await p.reload(); await p.waitForTimeout(300);
-  assert(await p.evaluate(() => webTrip.status().active && webTrip.status().count === 30 && webTrip.watch != null), 'viagem continua após recarregar a página');
+  assert(await p.evaluate(() => webTrip.status().active && webTrip.status().count === 31 && webTrip.watch != null), 'viagem continua após recarregar a página');
   await p.evaluate(() => navigateTo('rides')); await p.waitForTimeout(100);
 
   // encerra
   await p.click('#rideLive .btn-danger'); await p.waitForTimeout(200);
   const saved = await p.evaluate(() => ({ ride: APP.rides[0], n: APP.rides.length, odo: APP.settings.currentKm, log: APP.kmLog[APP.kmLog.length - 1], rec: localStorage.getItem('mg5_trip_rec'), routePts: decodeRoute(APP.rides[0].route).length }));
   const r = saved.ride;
-  assert(saved.n === 1 && Math.abs(r.dist - 1.67) < 0.01, 'viagem salva com ' + r.dist + ' km');
+  assert(saved.n === 1 && Math.abs(r.dist - 1.72) < 0.01, 'viagem salva com ' + r.dist + ' km');
   assert(r.duration >= 271 && r.duration <= 285, 'tempo total ' + r.duration + ' s');
   assert(Math.abs(r.moving - 150) <= 6 && Math.round(r.dist / (r.moving / 3600)) >= 38 && Math.round(r.dist / (r.moving / 3600)) <= 42, `em movimento ${r.moving} s, média ${Math.round(r.dist / (r.moving / 3600))} km/h`);
-  assert(r.cost === 0.25, 'custo estimado de combustível ' + r.cost);
+  assert(r.cost === 0.26, 'custo estimado de combustível ' + r.cost);
   assert(r.odoKm === 2 && saved.odo === 10002 && saved.log.rideId === r.id && saved.log.km === 10002, 'km somados ao odômetro (+2)');
   assert(saved.rec === null && saved.routePts >= 2, 'gravação limpa e percurso guardado');
-  assert(await p.isVisible('#modalRide') && (await p.textContent('#rdStats')).includes('1,67 km') && (await p.textContent('#rdOdo')).includes('+2 km'), 'detalhes abertos ao encerrar');
+  assert(await p.isVisible('#modalRide') && (await p.textContent('#rdStats')).includes('1,72 km') && (await p.textContent('#rdOdo')).includes('+2 km'), 'detalhes abertos ao encerrar');
   await p.waitForTimeout(300);
   const map = await p.evaluate(() => ({ pts: $('rdMap').querySelector('polyline').getAttribute('points').split(' ').length, tiles: $('rdMap').querySelectorAll('.ride-tile').length, attr: $('rdMap').classList.contains('has-tiles') && getComputedStyle($('rdMap').querySelector('.ride-attr')).display !== 'none' }));
   assert(map.pts >= 2 && map.tiles > 0 && tileRequests > 0 && map.attr, `mapa com percurso (${map.pts} pontos) e fundo (${map.tiles} blocos)`);
@@ -129,7 +159,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await p.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); }; });
   await p.click('#modalRide button[onclick="openRideInMaps()"]');
   const gm = await p.evaluate(() => window.__opened[0] || '');
-  assert(gm.startsWith('https://www.google.com/maps/dir/?api=1&origin=-23.55000,-46.63000&destination=-23.53500,-46.63000') && gm.endsWith('travelmode=driving'), 'abre o percurso no Google Maps');
+  assert(gm.startsWith('https://www.google.com/maps/dir/?api=1&origin=-23.55000,-46.63000&destination=-23.53450,-46.63000') && gm.endsWith('travelmode=driving'), 'abre o percurso no Google Maps');
   const gm2 = await p.evaluate(() => {
     const pts = Array.from({ length: 40 }, (_, i) => [-23 + i * 0.001, -46 + (i % 2) * 0.0005]);
     const r2 = { id: 77, route: encodeRoute(pts) }; APP.rides.push(r2); editingRideId = 77; window.__opened = [];

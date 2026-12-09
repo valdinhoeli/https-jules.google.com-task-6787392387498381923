@@ -1,4 +1,4 @@
-# 🏍️ MotoGestão PRO v7.3
+# 🏍️ MotoGestão PRO v7.4
 
 App para controlar a **manutenção e os gastos da sua moto**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
@@ -6,13 +6,23 @@ Funciona offline e os dados ficam somente no aparelho. A internet só é usada p
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v7.3.apk`](dist/MotoGestaoPRO-v7.3.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v7.4.apk`](dist/MotoGestaoPRO-v7.4.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v7.3
+## 🆕 O que mudou na v7.4
+
+**🗺️ Mini mapa durante a gravação da viagem**, logo abaixo dos números ao vivo:
+- **📍 Seguir** (padrão): zoom de rua centrado na moto, com um ponto azul onde você está e o caminho já percorrido.
+- **🗺️ Percurso**: mostra todo o trajeto desde a saída (ponto verde).
+- Só os pontos novos são buscados a cada atualização, e o fundo do mapa só é refeito quando você sai
+  da área visível, então o mapa não pisca.
+- **Ocultar mapa** economiza internet e bateria. A escolha fica salva no aparelho.
+- Sem internet, o traçado aparece sobre uma grade.
+
+## O que mudou na v7.3
 
 **🛰️ Viagens (rastreamento do percurso pelo GPS)**: no menu, no botão ➕ e no atalho do ícone (toque longo).
 - **▶️ Iniciar viagem**: o app grava o percurso. No Android a gravação continua **com a tela desligada**

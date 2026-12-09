@@ -5,6 +5,7 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'America/Sao_Paulo' });
+  await ctx.route('https://tile.openstreetmap.org/**', r => r.abort()); // mapa sem internet
   const p = await ctx.newPage();
   await p.clock.install({ time: new Date('2026-12-02T10:00:00-03:00') });
   const errors = [];
@@ -14,7 +15,7 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
     window.__calls = [];
     const rec = name => (...a) => { window.__calls.push([name, ...a]); if (window.__ret && window.__ret[name]) return window.__ret[name](...a); return name === 'saveFile' ? (window.__failSave ? 'ERRO: disco cheio' : 'Downloads/MotoGestao/' + a[0]) : undefined; };
     window.AndroidBridge = {};
-    ['saveFile', 'shareFile', 'shareText', 'printHtml', 'keepScreenOn', 'vibrate', 'openUrl', 'setTheme', 'getVersion', 'scheduleReminders', 'requestNotificationPermission', 'getLocation', 'openLocationSettings', 'openAppSettings', 'tripStart', 'tripStatus', 'tripStop', 'tripDiscard', 'batteryOptimized', 'openBatterySettings'].forEach(n => window.AndroidBridge[n] = rec(n));
+    ['saveFile', 'shareFile', 'shareText', 'printHtml', 'keepScreenOn', 'vibrate', 'openUrl', 'setTheme', 'getVersion', 'scheduleReminders', 'requestNotificationPermission', 'getLocation', 'openLocationSettings', 'openAppSettings', 'tripStart', 'tripStatus', 'tripPoints', 'tripStop', 'tripDiscard', 'batteryOptimized', 'openBatterySettings'].forEach(n => window.AndroidBridge[n] = rec(n));
   });
   await p.goto('http://127.0.0.1:8765/index.html');
   await p.evaluate(() => localStorage.clear()); await p.reload();
@@ -112,6 +113,7 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
     window.__ret = {
       tripStatus: () => JSON.stringify(window.__trip),
       batteryOptimized: () => true,
+      tripPoints: from => JSON.stringify((window.__tripPts || []).slice(from)),
       tripStop: () => { const t = window.__trip.start; window.__trip = { active: false }; return JSON.stringify({ start: t, end: t + 600000, points: Array.from({ length: 21 }, (_, i) => [t + i * 30000, -23.55 + i * 0.002, -46.63, 6, 8]) }); }
     };
     APP.settings.currentKm = 1600; navigateTo('rides');
@@ -127,6 +129,16 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
   await p.waitForTimeout(50);
   const liveN = await p.textContent('#rideLive');
   assert(liveN.includes('1,23') && liveN.includes('0:01:05') && liveN.includes('40 km/h') && liveN.includes('60 km/h') && liveN.includes('GPS ok (±7 m)'), 'tela ao vivo com dados do serviço');
+  // mini mapa: busca só os pontos novos no serviço nativo
+  assert(await p.evaluate(() => $('rlMap').textContent.includes('Aguardando o GPS')), 'mini mapa aguarda o primeiro ponto');
+  await p.evaluate(() => { const t = Date.now(); window.__tripPts = Array.from({ length: 12 }, (_, i) => [t + i * 3000, -23.55 + i * 0.0004, -46.63, 6, 11]); });
+  await p.clock.runFor(2100);
+  await p.evaluate(() => { const t = Date.now(); for (let i = 12; i < 15; i++) window.__tripPts.push([t + i * 3000, -23.55 + i * 0.0004, -46.63, 6, 11]); });
+  await p.clock.runFor(2100);
+  c = await calls();
+  const froms = c.filter(x => x[0] === 'tripPoints').map(x => x[1]);
+  const mmN = await p.evaluate(() => $('rlMap').querySelectorAll('polyline')[1].getAttribute('points').split(' ').length);
+  assert(froms.includes(0) && froms[froms.length - 1] === 12 && mmN === 15, `mini mapa com os pontos do serviço (pedidos a partir de ${[...new Set(froms)].join(', ')})`);
   // encerrada pelo botão da notificação: o app salva sozinho
   await p.evaluate(() => { window.__trip.active = false; window.__trip.pending = true; });
   await p.clock.runFor(2100);

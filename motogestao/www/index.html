@@ -399,6 +399,15 @@ button.badge{border:none;cursor:pointer}
 .ride-legend{position:absolute;left:6px;top:6px;font-size:11px;font-weight:700;background:rgba(255,255,255,.85);color:#333;padding:2px 8px;border-radius:10px}
 .ride-map-empty{display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-3)}
 .ride-map.has-tiles .ride-attr{display:block}
+/* v7.4: mini mapa ao vivo */
+.ride-live-map{position:relative;margin-top:var(--sp-3)}
+.ride-map-live{height:200px}
+.ride-map-ctrl{position:absolute;right:6px;top:6px;display:flex;gap:4px;z-index:2}
+.map-btn{border:0;border-radius:14px;padding:4px 10px;font-size:11px;font-weight:700;background:rgba(255,255,255,.9);color:#333;box-shadow:0 1px 4px rgba(0,0,0,.2);cursor:pointer}
+.map-btn.active{background:var(--c-primary,#6366f1);color:#fff}
+.here-halo{animation:hereHalo 1.6s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes hereHalo{0%{transform:scale(.6);opacity:.45}100%{transform:scale(1.6);opacity:0}}
+.ride-map-empty{text-align:center;padding:0 var(--sp-4);font-size:13px}
 </style>
 </head>
 <body>
@@ -1012,7 +1021,7 @@ button.badge{border:none;cursor:pointer}
   <div class="drawer-header">
     <div class="drawer-brand">
       <span class="drawer-brand-icon">🏍️</span>
-      <div><h2>MotoGestão PRO</h2><small>v7.3 • Manutenção e gastos</small></div>
+      <div><h2>MotoGestão PRO</h2><small>v7.4 • Manutenção e gastos</small></div>
     </div>
     <div class="drawer-user">
       <div class="drawer-user-greeting" id="drawerMoto">Olá!</div>
@@ -1382,9 +1391,9 @@ button.badge{border:none;cursor:pointer}
 
 <script>
 /* =====================================================
-   MotoGestão PRO v7.3 — manutenção e gastos da moto
+   MotoGestão PRO v7.4 — manutenção e gastos da moto
    ===================================================== */
-const APP_VERSION = '7.3';
+const APP_VERSION = '7.4';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -4637,6 +4646,7 @@ const webTrip = {
     this.watchOff(); this.clear();
     return st && st.active ? { start: st.start, end: Date.now(), points: st.pts } : { empty: true };
   },
+  points(from) { const st = this.load(); return st && st.pts ? st.pts.slice(from) : []; },
   discard() { this.watchOff(); this.clear(); },
   clear() { this.st = null; try { localStorage.removeItem(this.key); } catch (e) {} }
 };
@@ -4653,6 +4663,10 @@ const nativeTrip = {
   resume() {},
   status() { try { return JSON.parse(window.AndroidBridge.tripStatus()) || {}; } catch (e) { return { active: false }; } },
   stop() { try { return JSON.parse(window.AndroidBridge.tripStop()); } catch (e) { return { empty: true }; } },
+  points(from) {
+    if (!window.AndroidBridge.tripPoints) return [];
+    try { return JSON.parse(window.AndroidBridge.tripPoints(from)) || []; } catch (e) { return []; }
+  },
   discard() { try { window.AndroidBridge.tripDiscard(); } catch (e) {} }
 };
 function tripRecorder() { return IS_ANDROID && window.AndroidBridge.tripStart ? nativeTrip : webTrip; }
@@ -4856,6 +4870,26 @@ function updateRideBar(st) {
   if (show) $('rideBarText').textContent = `Gravando viagem • ${fmtNum(st.dist / 1000)} km • ${fmtClock((Date.now() - st.start) / 1000)}`;
 }
 
+/* Pontos da viagem em gravação para o mini mapa (busca só os novos a cada atualização) */
+let liveRoute = { start: 0, pts: [] };
+function syncLivePoints(st) {
+  if (liveRoute.start !== st.start) liveRoute = { start: st.start, pts: [] };
+  const more = tripRecorder().points(liveRoute.pts.length);
+  if (Array.isArray(more) && more.length) more.forEach(p => liveRoute.pts.push(p));
+  return liveRoute.pts;
+}
+
+/* Preferência do mini mapa (só neste aparelho): seguir a moto ou mostrar o percurso todo; oculto */
+let liveMapPref = { mode: 'follow', hidden: false };
+try { liveMapPref = Object.assign(liveMapPref, JSON.parse(localStorage.getItem('mg5_livemap')) || {}); } catch (e) {}
+function setLiveMap(change) {
+  Object.assign(liveMapPref, change);
+  try { localStorage.setItem('mg5_livemap', JSON.stringify(liveMapPref)); } catch (e) {}
+  const el = $('rlMap');
+  if (el) el._view = null; // recentraliza
+  rideTick();
+}
+
 function updateRideLive(st) {
   updateRideBar(st);
   const el = $('rideLive');
@@ -4864,23 +4898,43 @@ function updateRideLive(st) {
     if (el.dataset.mode !== 'idle') renderRideLiveIdle();
     return;
   }
+  if (el.dataset.mode !== 'live') {
+    el.dataset.mode = 'live';
+    el.innerHTML = `
+      <div class="ride-rec"><span class="rec-dot"></span> <span id="rlSince"></span></div>
+      <div class="ride-big"><span id="rlDist">0,00</span> <small>km</small></div>
+      <div class="st-grid ride-grid">
+        <div><span>Tempo</span><b id="rlTime">0:00:00</b></div>
+        <div><span>Agora</span><b id="rlCur">0 km/h</b></div>
+        <div><span>Máxima</span><b id="rlMax">0 km/h</b></div>
+      </div>
+      <div class="ride-live-map" id="rlMapWrap">
+        <div class="ride-map ride-map-live" id="rlMap"></div>
+        <div class="ride-map-ctrl">
+          <button type="button" class="map-btn" data-m="follow" onclick="setLiveMap({ mode: 'follow' })">📍 Seguir</button>
+          <button type="button" class="map-btn" data-m="all" onclick="setLiveMap({ mode: 'all' })">🗺️ Percurso</button>
+        </div>
+      </div>
+      <button type="button" class="link-btn" id="rlMapToggle" onclick="setLiveMap({ hidden: !liveMapPref.hidden })"></button>
+      <p class="hint" style="margin:var(--sp-2) 0 var(--sp-3)" id="rlSignal"></p>
+      <div class="form-row">
+        <button class="btn btn-secondary" onclick="discardRide()">🗑️ Descartar</button>
+        <button class="btn btn-danger" onclick="stopRide()">⏹️ Encerrar</button>
+      </div>`;
+  }
   const elapsed = (Date.now() - st.start) / 1000;
   const cur = st.curSpd != null && Date.now() - st.lastFix < 10000 ? st.curSpd * 3.6 : 0;
-  const html = `
-    <div class="ride-rec"><span class="rec-dot"></span> Gravando desde ${fmtHour(st.start)}</div>
-    <div class="ride-big">${fmtNum(st.dist / 1000, 2)} <small>km</small></div>
-    <div class="st-grid ride-grid">
-      <div><span>Tempo</span><b>${fmtClock(elapsed)}</b></div>
-      <div><span>Agora</span><b>${Math.round(cur)} km/h</b></div>
-      <div><span>Máxima</span><b>${Math.round((st.maxSpd || 0) * 3.6)} km/h</b></div>
-    </div>
-    <p class="hint" style="margin:var(--sp-3) 0">${gpsSignalText(st)}</p>
-    <div class="form-row">
-      <button class="btn btn-secondary" onclick="discardRide()">🗑️ Descartar</button>
-      <button class="btn btn-danger" onclick="stopRide()">⏹️ Encerrar</button>
-    </div>`;
-  el.dataset.mode = 'live';
-  el.innerHTML = html;
+  $('rlSince').textContent = 'Gravando desde ' + fmtHour(st.start);
+  $('rlDist').textContent = fmtNum(st.dist / 1000, 2);
+  $('rlTime').textContent = fmtClock(elapsed);
+  $('rlCur').textContent = Math.round(cur) + ' km/h';
+  $('rlMax').textContent = Math.round((st.maxSpd || 0) * 3.6) + ' km/h';
+  $('rlSignal').textContent = gpsSignalText(st);
+  $('rlMapWrap').classList.toggle('hidden', !!liveMapPref.hidden);
+  $('rlMapToggle').textContent = liveMapPref.hidden ? '🗺️ Mostrar mapa' : 'Ocultar mapa';
+  document.querySelectorAll('#rlMapWrap .map-btn').forEach(b => b.classList.toggle('active', b.dataset.m === liveMapPref.mode));
+  const pts = syncLivePoints(st);
+  if (!liveMapPref.hidden) drawLiveMap($('rlMap'), pts, liveMapPref.mode);
 }
 
 function renderRideLiveIdle() {
@@ -5012,38 +5066,82 @@ function openRideInMaps() {
 }
 
 /* Mapa sem biblioteca: fundo do OpenStreetMap (com internet) + traçado em SVG (funciona offline) */
-function drawRideMap(el, pts) {
-  if (!el) return;
-  const W = el.clientWidth || 320, H = el.clientHeight || 240, pad = 28;
-  if (pts.length < 2) { el.innerHTML = '<div class="ride-map-empty">Sem percurso</div>'; return; }
-  const mx = lng => (lng + 180) / 360;
-  const my = lat => { const s = Math.sin(lat * Math.PI / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
-  const X = pts.map(p => mx(p[1])), Y = pts.map(p => my(p[0]));
+const mercX = lng => (lng + 180) / 360;
+const mercY = lat => { const s = Math.sin(lat * Math.PI / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
+
+/* Enquadra os pontos (coordenadas Mercator 0..1) na área W×H, com zoom máximo maxZ */
+function mapView(W, H, X, Y, pad, maxZ) {
   const minX = Math.min(...X), maxX = Math.max(...X), minY = Math.min(...Y), maxY = Math.max(...Y);
-  let z = 17;
+  let z = maxZ;
   while (z > 2 && ((maxX - minX) * 256 * 2 ** z > W - 2 * pad || (maxY - minY) * 256 * 2 ** z > H - 2 * pad)) z--;
-  const scale = 256 * 2 ** z, ox = (minX + maxX) / 2 * scale - W / 2, oy = (minY + maxY) / 2 * scale - H / 2;
+  const scale = 256 * 2 ** z;
+  return { z, scale, ox: (minX + maxX) / 2 * scale - W / 2, oy: (minY + maxY) / 2 * scale - H / 2 };
+}
+
+function mapTilesHtml(v, W, H) {
+  if (navigator.onLine === false) return '';
   let tiles = '';
-  if (navigator.onLine !== false) {
-    const n = 2 ** z;
-    for (let tx = Math.floor(ox / 256); tx <= Math.floor((ox + W) / 256); tx++) {
-      for (let ty = Math.floor(oy / 256); ty <= Math.floor((oy + H) / 256); ty++) {
-        if (ty < 0 || ty >= n) continue;
-        tiles += `<img class="ride-tile" src="https://tile.openstreetmap.org/${z}/${((tx % n) + n) % n}/${ty}.png" style="left:${Math.round(tx * 256 - ox)}px;top:${Math.round(ty * 256 - oy)}px" alt="" onload="this.parentNode.classList.add('has-tiles')" onerror="this.remove()">`;
-      }
+  const n = 2 ** v.z;
+  for (let tx = Math.floor(v.ox / 256); tx <= Math.floor((v.ox + W) / 256); tx++) {
+    for (let ty = Math.floor(v.oy / 256); ty <= Math.floor((v.oy + H) / 256); ty++) {
+      if (ty < 0 || ty >= n) continue;
+      tiles += `<img class="ride-tile" src="https://tile.openstreetmap.org/${v.z}/${((tx % n) + n) % n}/${ty}.png" style="left:${Math.round(tx * 256 - v.ox)}px;top:${Math.round(ty * 256 - v.oy)}px" alt="" onload="this.parentNode&&this.parentNode.classList.add('has-tiles')" onerror="this.remove()">`;
     }
   }
-  const P = pts.map((p, i) => `${(X[i] * scale - ox).toFixed(1)},${(Y[i] * scale - oy).toFixed(1)}`);
+  return tiles;
+}
+
+function routeSvgInner(P, endMark) {
+  if (!P.length) return '';
+  const line = P.length > 1 ? `
+    <polyline points="${P.join(' ')}" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/>
+    <polyline points="${P.join(' ')}" fill="none" stroke="#6366f1" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>` : '';
   const [sx, sy] = P[0].split(','), [ex, ey] = P[P.length - 1].split(',');
-  el.innerHTML = `${tiles}
-    <svg class="ride-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
-      <polyline points="${P.join(' ')}" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/>
-      <polyline points="${P.join(' ')}" fill="none" stroke="#6366f1" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
-      <circle cx="${sx}" cy="${sy}" r="7" fill="#10b981" stroke="#fff" stroke-width="2.5"/>
-      <circle cx="${ex}" cy="${ey}" r="7" fill="#ef4444" stroke="#fff" stroke-width="2.5"/>
-    </svg>
-    ${tiles ? '<div class="ride-attr">© OpenStreetMap</div>' : ''}
+  return `${line}
+    <circle cx="${sx}" cy="${sy}" r="7" fill="#10b981" stroke="#fff" stroke-width="2.5"/>
+    ${endMark === 'here'
+      ? `<circle class="here-halo" cx="${ex}" cy="${ey}" r="16" fill="#3b82f6" opacity=".25"/><circle class="here-dot" cx="${ex}" cy="${ey}" r="8" fill="#3b82f6" stroke="#fff" stroke-width="3"/>`
+      : `<circle cx="${ex}" cy="${ey}" r="7" fill="#ef4444" stroke="#fff" stroke-width="2.5"/>`}`;
+}
+
+function drawRideMap(el, pts) {
+  if (!el) return;
+  const W = el.clientWidth || 320, H = el.clientHeight || 240;
+  if (pts.length < 2) { el.innerHTML = '<div class="ride-map-empty">Sem percurso</div>'; return; }
+  const X = pts.map(p => mercX(p[1])), Y = pts.map(p => mercY(p[0]));
+  const v = mapView(W, H, X, Y, 28, 17);
+  const P = X.map((x, i) => `${(x * v.scale - v.ox).toFixed(1)},${(Y[i] * v.scale - v.oy).toFixed(1)}`);
+  el.innerHTML = `${mapTilesHtml(v, W, H)}
+    <svg class="ride-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${routeSvgInner(P, 'end')}</svg>
+    <div class="ride-attr">© OpenStreetMap</div>
     <div class="ride-legend"><span style="color:#10b981">●</span> saída <span style="color:#ef4444">●</span> chegada</div>`;
+}
+
+/* Mini mapa durante a gravação. "Seguir": zoom de rua centrado na moto; "Percurso": tudo o que já rodou.
+   O fundo só é refeito quando a moto/percurso sai da área visível (sem piscar a cada atualização). */
+function drawLiveMap(el, pts, mode) {
+  if (!el) return;
+  const W = el.clientWidth || 320, H = el.clientHeight || 200;
+  if (!pts.length) {
+    if (el.dataset.view !== 'empty') { el.dataset.view = 'empty'; el._view = null; el.innerHTML = '<div class="ride-map-empty">📡 Aguardando o GPS para mostrar o mapa...</div>'; }
+    return;
+  }
+  const X = pts.map(p => mercX(p[2])), Y = pts.map(p => mercY(p[1]));
+  const last = X.length - 1;
+  let v = el._view;
+  const inside = (i, m) => { const px = X[i] * v.scale - v.ox, py = Y[i] * v.scale - v.oy; return px >= m && px <= W - m && py >= m && py <= H - m; };
+  let ok = v && el._w === W && el._mode === mode;
+  if (ok) ok = mode === 'follow' ? inside(last, Math.min(W, H) * 0.22) : X.every((x, i) => inside(i, 16));
+  if (!ok) {
+    v = mode === 'follow' ? mapView(W, H, [X[last]], [Y[last]], 0, 16) : mapView(W, H, X, Y, 48, 16);
+    el._view = v; el._w = W; el._mode = mode; el._n = -1;
+    el.dataset.view = `${v.z}/${Math.round(v.ox)}/${Math.round(v.oy)}`;
+    el.innerHTML = `${mapTilesHtml(v, W, H)}<svg class="ride-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"></svg><div class="ride-attr">© OpenStreetMap</div>`;
+  }
+  if (el._n === pts.length) return; // nada novo
+  el._n = pts.length;
+  const P = X.map((x, i) => `${(x * v.scale - v.ox).toFixed(1)},${(Y[i] * v.scale - v.oy).toFixed(1)}`);
+  el.querySelector('svg').innerHTML = routeSvgInner(P, 'here');
 }
 
 /* =====================================================
