@@ -385,12 +385,42 @@ button.badge{border:none;cursor:pointer}
 .ride-legend{position:absolute;left:6px;top:6px;font-size:11px;font-weight:700;background:rgba(255,255,255,.85);color:#333;padding:2px 8px;border-radius:10px}
 .ride-map-empty{display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-3)}
 .ride-map.has-tiles .ride-attr{display:block}
-/* v7.4: mini mapa ao vivo */
-.ride-live-map{position:relative;margin-top:var(--sp-3)}
-.ride-map-live{height:200px}
-.ride-map-ctrl{position:absolute;right:6px;top:6px;display:flex;gap:4px;z-index:2}
-.map-btn{border:0;border-radius:14px;padding:4px 10px;font-size:11px;font-weight:700;background:rgba(255,255,255,.9);color:#333;box-shadow:0 1px 4px rgba(0,0,0,.2);cursor:pointer}
-.map-btn.active{background:var(--c-primary,#6366f1);color:#fff}
-.here-halo{animation:hereHalo 1.6s ease-out infinite;transform-box:fill-box;transform-origin:center}
-@keyframes hereHalo{0%{transform:scale(.6);opacity:.45}100%{transform:scale(1.6);opacity:0}}
-.ride-map-empty{text-align:center;padding:0 var(--sp-4);font-size:13px}
+/* v7.5: mapa da viagem (Leaflet), busca e rota */
+.tm-card{padding:var(--sp-3)}
+.tm-search{display:flex;gap:var(--sp-2)}
+.tm-search .form-control{flex:1;min-width:0}
+.tm-search .btn{flex-shrink:0;padding-left:var(--sp-4);padding-right:var(--sp-4)}
+.tm-results{margin-top:var(--sp-2);border:1px solid var(--divider);border-radius:var(--r-m);overflow:hidden;max-height:320px;overflow-y:auto;background:var(--surface)}
+.tm-result{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--divider);background:transparent;padding:10px var(--sp-3);color:var(--text);cursor:pointer}
+.tm-result:active{background:var(--muted)}
+.tm-result.muted{color:var(--text-3);font-size:13px;cursor:default}
+.tm-r-main{display:block;font-weight:700;font-size:14px}
+.tm-r-sub{display:block;font-size:12px;color:var(--text-3);margin-top:2px}
+.tm-result-foot{font-size:10px;color:var(--text-3);padding:4px var(--sp-3);text-align:right}
+.tm-wrap{position:relative;margin-top:var(--sp-2)}
+.tm-map{height:300px;border-radius:var(--r-m);overflow:hidden;background:var(--muted);z-index:0}
+.tm-ctrl{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;z-index:500}
+.map-btn{border:0;border-radius:50%;width:40px;height:40px;font-size:18px;background:rgba(255,255,255,.95);color:#333;box-shadow:0 1px 5px rgba(0,0,0,.3);cursor:pointer}
+.map-btn.active{background:var(--c-primary);color:#fff}
+.tm-me{animation:tmPulse 2s ease-in-out infinite}
+@keyframes tmPulse{50%{stroke-width:7px;stroke-opacity:.6}}
+.leaflet-container{font:inherit}
+.leaflet-control-attribution{font-size:10px}
+.tm-popup .leaflet-popup-content{margin:10px 12px}
+.tm-route{margin-top:var(--sp-3);padding-top:var(--sp-3);border-top:1px solid var(--divider)}
+.tm-dest{font-size:15px}
+.tm-dest small{display:block;font-size:12px;color:var(--text-3);margin-top:2px}
+.tm-sum{margin:var(--sp-2) 0;font-size:14px}
+.tm-actions{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-2)}
+.tm-actions .btn{flex:1 1 auto}
+.tm-actions .btn-ghost{flex:0 0 auto}
+.tm-actions .btn-primary,.tm-actions .btn-danger{flex-basis:100%}
+.tm-steps{margin-top:var(--sp-3);font-size:13px}
+.tm-steps summary{cursor:pointer;font-weight:700;color:var(--c-primary);padding:4px 0}
+.tm-step{display:flex;gap:var(--sp-2);padding:6px 0;border-bottom:1px solid var(--divider)}
+.tm-step small{display:block;color:var(--text-3);font-size:11px}
+.tm-next{display:flex;align-items:center;gap:var(--sp-3);background:var(--c-primary);color:#fff;border-radius:var(--r-m);padding:var(--sp-3)}
+.tm-next.tm-off{background:var(--c-warning)}
+.tm-next b{display:block;font-size:16px;line-height:1.25}
+.tm-next small{display:block;font-size:13px;opacity:.9;margin-top:2px}
+.tm-next-icon{font-size:30px;line-height:1}

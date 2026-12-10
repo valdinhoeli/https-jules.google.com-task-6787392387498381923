@@ -15,7 +15,7 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
     window.__calls = [];
     const rec = name => (...a) => { window.__calls.push([name, ...a]); if (window.__ret && window.__ret[name]) return window.__ret[name](...a); return name === 'saveFile' ? (window.__failSave ? 'ERRO: disco cheio' : 'Downloads/MotoGestao/' + a[0]) : undefined; };
     window.AndroidBridge = {};
-    ['saveFile', 'shareFile', 'shareText', 'printHtml', 'keepScreenOn', 'vibrate', 'openUrl', 'setTheme', 'getVersion', 'scheduleReminders', 'requestNotificationPermission', 'getLocation', 'openLocationSettings', 'openAppSettings', 'tripStart', 'tripStatus', 'tripPoints', 'tripStop', 'tripDiscard', 'batteryOptimized', 'openBatterySettings'].forEach(n => window.AndroidBridge[n] = rec(n));
+    ['saveFile', 'shareFile', 'shareText', 'printHtml', 'keepScreenOn', 'vibrate', 'openUrl', 'setTheme', 'getVersion', 'scheduleReminders', 'requestNotificationPermission', 'getLocation', 'openLocationSettings', 'openAppSettings', 'locWatch', 'tripStart', 'tripStatus', 'tripPoints', 'tripStop', 'tripDiscard', 'batteryOptimized', 'openBatterySettings'].forEach(n => window.AndroidBridge[n] = rec(n));
   });
   await p.goto('http://127.0.0.1:8765/index.html');
   await p.evaluate(() => localStorage.clear()); await p.reload();
@@ -118,7 +118,16 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
     };
     APP.settings.currentKm = 1600; navigateTo('rides');
   });
-  await p.waitForTimeout(100); await calls();
+  await p.waitForTimeout(100); c = await calls();
+  assert(c.some(x => x[0] === 'locWatch' && x[1] === true), 'mapa liga o GPS nativo ao abrir a tela de Viagens');
+  await p.evaluate(() => window.__nativeLocWatch(JSON.stringify({ lat: -23.551, lng: -46.631, acc: 9 })));
+  assert(await p.evaluate(() => tm.me && Math.abs(tm.me.getLatLng().lat + 23.551) < 1e-9 && $('tmStatus').classList.contains('hidden')), 'posição do GPS nativo no mapa antes de iniciar a viagem');
+  await p.evaluate(() => window.__nativeLocWatch('{"error":"off"}')); await p.waitForTimeout(150);
+  c = await calls();
+  assert((await p.textContent('#tmStatus')).includes('desligada') && c.some(x => x[0] === 'openLocationSettings'), 'GPS desligado: aviso no mapa e atalho para ligar');
+  await p.evaluate(() => window.__nativeLocWatch(JSON.stringify({ lat: -23.551, lng: -46.631, acc: 9 })));
+  assert(await p.evaluate(() => $('tmStatus').classList.contains('hidden')), 'aviso some quando o GPS volta');
+  await calls();
   assert(await p.isVisible('#rideBattery'), 'pede para liberar da economia de bateria');
   await p.click('#rideBattery button'); c = await calls();
   assert(c.some(x => x[0] === 'openBatterySettings'), 'abre a configuração de bateria');
@@ -129,16 +138,15 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
   await p.waitForTimeout(50);
   const liveN = await p.textContent('#rideLive');
   assert(liveN.includes('1,23') && liveN.includes('0:01:05') && liveN.includes('40 km/h') && liveN.includes('60 km/h') && liveN.includes('GPS ok (±7 m)'), 'tela ao vivo com dados do serviço');
-  // mini mapa: busca só os pontos novos no serviço nativo
-  assert(await p.evaluate(() => $('rlMap').textContent.includes('Aguardando o GPS')), 'mini mapa aguarda o primeiro ponto');
+  // percurso no mapa: busca só os pontos novos no serviço nativo
   await p.evaluate(() => { const t = Date.now(); window.__tripPts = Array.from({ length: 12 }, (_, i) => [t + i * 3000, -23.55 + i * 0.0004, -46.63, 6, 11]); });
   await p.clock.runFor(2100);
   await p.evaluate(() => { const t = Date.now(); for (let i = 12; i < 15; i++) window.__tripPts.push([t + i * 3000, -23.55 + i * 0.0004, -46.63, 6, 11]); });
   await p.clock.runFor(2100);
   c = await calls();
   const froms = c.filter(x => x[0] === 'tripPoints').map(x => x[1]);
-  const mmN = await p.evaluate(() => $('rlMap').querySelectorAll('polyline')[1].getAttribute('points').split(' ').length);
-  assert(froms.includes(0) && froms[froms.length - 1] === 12 && mmN === 15, `mini mapa com os pontos do serviço (pedidos a partir de ${[...new Set(froms)].join(', ')})`);
+  const mmN = await p.evaluate(() => tm.track ? tm.track.getLatLngs().length : 0);
+  assert(froms.includes(0) && froms[froms.length - 1] === 12 && mmN === 15, `percurso no mapa com os pontos do serviço (pedidos a partir de ${[...new Set(froms)].join(', ')})`);
   // encerrada pelo botão da notificação: o app salva sozinho
   await p.evaluate(() => { window.__trip.active = false; window.__trip.pending = true; });
   await p.clock.runFor(2100);
@@ -155,6 +163,8 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
   await p.evaluate(() => { window.__trip = { active: true, start: Date.now(), dist: 0, count: 0, maxSpd: 0, lastFix: 0, acc: 0 }; ensureRideTimer(); });
   await p.click('#rideLive .btn-secondary'); c = await calls();
   assert(c.some(x => x[0] === 'tripDiscard'), 'descartar pelo serviço nativo');
+  await p.evaluate(() => navigateTo('dashboard')); c = await calls();
+  assert(c.some(x => x[0] === 'locWatch' && x[1] === false), 'GPS do mapa desliga ao sair da tela de Viagens');
   // atalho do Android (motogestao://page/fuel) chama navigateTo via APP global
   assert(await p.evaluate(() => typeof window.APP === 'object' && (navigateTo('maintenance'), currentPage === 'maintenance')), 'APP exposto para o shell nativo');
   assert(errors.length === 0, 'sem erros JS ' + errors.join(' | '));

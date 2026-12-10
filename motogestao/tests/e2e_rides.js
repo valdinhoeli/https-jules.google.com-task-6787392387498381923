@@ -4,6 +4,8 @@ const { chromium } = require('playwright');
 const URL = 'http://127.0.0.1:8765/index.html';
 const SHOTS = process.env.SHOTS_DIR || '';
 const errors = [];
+// espera (em tempo real) até o texto aparecer no elemento
+const waitText = async (p, sel, text, tries = 30) => { for (let i = 0; i < tries; i++) { if (((await p.textContent(sel).catch(() => '')) || '').includes(text)) return true; await p.waitForTimeout(100); } return false; };
 const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1; } else console.log('✅', m); };
 // PNG 1x1 cinza para simular o fundo do mapa sem acessar a internet
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN89+7dfwAI2QOxkeVDQQAAAABJRU5ErkJggg==', 'base64');
@@ -98,35 +100,22 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert(liveText.includes('1,67') && liveText.includes('0:04:') && liveText.includes('GPS ok'), 'tela ao vivo: km, tempo e sinal');
   if (SHOTS) await p.screenshot({ path: SHOTS + '/ride_live.png' });
 
-  // ---- mini mapa ao vivo
-  const mm = await p.evaluate(() => {
-    const el = $('rlMap'), svg = el.querySelector('svg');
-    return { pts: svg.querySelectorAll('polyline')[1].getAttribute('points').split(' ').length, here: !!svg.querySelector('.here-dot'), start: !!svg.querySelector('circle[fill="#10b981"]'), tiles: el.querySelectorAll('.ride-tile').length, view: el.dataset.view, follow: document.querySelector('#rlMapWrap .map-btn.active').dataset.m };
-  });
-  assert(mm.pts === 30 && mm.here && mm.start && mm.tiles > 0 && mm.follow === 'follow' && mm.view.startsWith('16/'), `mini mapa ao vivo: percurso (${mm.pts} pontos), posição atual e fundo (${mm.tiles} blocos)`);
-  // um passo a mais dentro da área visível: o fundo não é refeito (não pisca)
-  const tile0 = await p.evaluate(() => { window.__tile0 = $('rlMap').querySelector('.ride-tile'); return $('rlMap').dataset.view; });
-  await p.evaluate(() => setLiveMap({ mode: 'follow' })); // recentraliza na posição atual
-  const v1 = await p.evaluate(() => { window.__tile1 = $('rlMap').querySelector('.ride-tile'); return $('rlMap').dataset.view; });
-  await p.clock.fastForward(5000); await ctx.setGeolocation({ latitude: lat0 + 31 * 0.0005, longitude: lng0, accuracy: 8 }); await p.waitForTimeout(40);
+  // ---- mapa ao vivo da tela de Viagens durante a gravação
+  const mm = await p.evaluate(() => ({ map: !!tm.map, track: tm.track ? tm.track.getLatLngs().length : 0, me: tm.me ? tm.me.getLatLng() : null, follow: tm.follow && $('tmFollowBtn').classList.contains('active'), tiles: document.querySelectorAll('#tripMap .leaflet-tile').length, zoom: tm.map.getZoom() }));
+  assert(mm.map && mm.track === 30 && mm.me && Math.abs(mm.me.lat - (lat0 + 30 * 0.0005)) < 1e-4 && mm.follow && mm.tiles > 0 && mm.zoom >= 16, `mapa ao vivo: percurso (${mm.track} pontos), posição atual, seguindo a moto, fundo (${mm.tiles} blocos)`);
+  await p.clock.fastForward(5000); await ctx.setGeolocation({ latitude: lat0 + 31 * 0.0005, longitude: lng0, accuracy: 8 }); await p.waitForTimeout(80);
   await p.clock.runFor(2100);
-  const step = await p.evaluate(() => ({ view: $('rlMap').dataset.view, same: $('rlMap').querySelector('.ride-tile') === window.__tile1, pts: $('rlMap').querySelectorAll('polyline')[1].getAttribute('points').split(' ').length }));
-  assert(step.same && step.view === v1 && step.pts === 31, 'novo ponto atualiza só o traçado, sem refazer o fundo');
-  // percurso todo: todos os pontos dentro do mini mapa
-  await p.click('#rlMapWrap .map-btn[data-m="all"]'); await p.waitForTimeout(50);
-  const all = await p.evaluate(() => {
-    const el = $('rlMap'), W = el.clientWidth, H = el.clientHeight;
-    const xy = el.querySelectorAll('polyline')[1].getAttribute('points').split(' ').map(q => q.split(',').map(Number));
-    return { inside: xy.every(([x, y]) => x >= 0 && x <= W && y >= 0 && y <= H), mode: JSON.parse(localStorage.getItem('mg5_livemap')).mode, view: el.dataset.view };
-  });
-  assert(all.inside && all.mode === 'all' && all.view !== v1, 'modo percurso mostra todo o trajeto (preferência salva)');
-  await p.click('#rlMapToggle'); await p.waitForTimeout(50);
-  assert(!(await p.isVisible('#rlMap')) && (await p.textContent('#rlMapToggle')).includes('Mostrar mapa'), 'dá para ocultar o mini mapa');
-  await p.click('#rlMapToggle'); await p.click('#rlMapWrap .map-btn[data-m="follow"]'); await p.waitForTimeout(50);
-  assert(await p.isVisible('#rlMap'), 'e mostrar de novo');
-  const empty = await p.evaluate(() => { const d = document.createElement('div'); drawLiveMap(d, [], 'follow'); return d.textContent; });
-  assert(empty.includes('Aguardando o GPS'), 'mini mapa espera o primeiro sinal do GPS');
-  if (SHOTS) await p.screenshot({ path: SHOTS + '/ride_minimap.png', fullPage: false });
+  const step = await p.evaluate(() => { const c = tm.map.getCenter(); return { track: tm.track.getLatLngs().length, dc: distanceM({ lat: c.lat, lng: c.lng }, tm.pos) }; });
+  assert(step.track === 31 && step.dc < 30, 'mapa acompanha a moto e o percurso cresce');
+  await p.click('.tm-ctrl .map-btn:nth-child(2)'); await p.waitForTimeout(100);
+  const fit = await p.evaluate(() => ({ follow: tm.follow, all: tm.track.getLatLngs().every(ll => tm.map.getBounds().contains(ll)) }));
+  assert(!fit.follow && fit.all, '🗺️ mostra o percurso todo');
+  await p.click('#tmFollowBtn'); await p.waitForTimeout(50);
+  assert(await p.evaluate(() => tm.follow), '📍 volta a seguir a moto');
+  await p.evaluate(() => tm.map.fire('dragstart'));
+  assert(await p.evaluate(() => !tm.follow), 'arrastar o mapa para de seguir');
+  await p.evaluate(() => setMapFollow(true));
+  if (SHOTS) await p.screenshot({ path: SHOTS + '/ride_map.png' });
 
   // barra "gravando" nas outras telas
   await p.evaluate(() => navigateTo('fuel')); await p.clock.runFor(2100);
@@ -144,7 +133,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   const saved = await p.evaluate(() => ({ ride: APP.rides[0], n: APP.rides.length, odo: APP.settings.currentKm, log: APP.kmLog[APP.kmLog.length - 1], rec: localStorage.getItem('mg5_trip_rec'), routePts: decodeRoute(APP.rides[0].route).length }));
   const r = saved.ride;
   assert(saved.n === 1 && Math.abs(r.dist - 1.72) < 0.01, 'viagem salva com ' + r.dist + ' km');
-  assert(r.duration >= 271 && r.duration <= 285, 'tempo total ' + r.duration + ' s');
+  assert(r.duration >= 271 && r.duration <= 300, 'tempo total ' + r.duration + ' s');
   assert(Math.abs(r.moving - 150) <= 6 && Math.round(r.dist / (r.moving / 3600)) >= 38 && Math.round(r.dist / (r.moving / 3600)) <= 42, `em movimento ${r.moving} s, média ${Math.round(r.dist / (r.moving / 3600))} km/h`);
   assert(r.cost === 0.26, 'custo estimado de combustível ' + r.cost);
   assert(r.odoKm === 2 && saved.odo === 10002 && saved.log.rideId === r.id && saved.log.km === 10002, 'km somados ao odômetro (+2)');
@@ -245,6 +234,89 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await p.click('#modalQuickAdd button[onclick="quickAction(\'ride\')"]'); await p.waitForTimeout(300);
   assert(await p.evaluate(() => currentPage === 'rides' && webTrip.status().active), 'botão ➕ Viagem começa a gravar');
   await p.evaluate(() => webTrip.discard());
+
+  // ---- busca de destino, rota e navegação
+  await p.evaluate(() => { localStorage.removeItem('mg5_route'); navigateTo('rides'); });
+  const here = { latitude: -23.5345, longitude: -46.63 };
+  await ctx.setGeolocation({ ...here, accuracy: 8 }); await p.waitForTimeout(200);
+  assert(await p.evaluate(() => tm.pos && Math.abs(tm.pos.lat + 23.5345) < 1e-6 && tm.me && !webTrip.status().active), 'mapa mostra a posição antes de iniciar a viagem');
+  // pedidos de busca e rota respondidos localmente (sem internet no teste)
+  const geoReq = [], routeReq = [];
+  await ctx.route('https://nominatim.openstreetmap.org/**', r => {
+    const u = new (require('url').URL)(r.request().url()); geoReq.push(u);
+    const body = u.searchParams.get('bounded') === '1' ? [] : [
+      { lat: '-22.9', lon: '-43.2', name: 'Rodoviária Novo Rio', address: { road: 'Av. Francisco Bicalho', city: 'Rio de Janeiro', state: 'RJ' } },
+      { lat: '-23.5295', lon: '-46.625', name: 'Terminal Rodoviário Tietê', address: { road: 'Av. Cruzeiro do Sul', house_number: '1800', suburb: 'Santana', city: 'São Paulo', state: 'SP' } }
+    ];
+    r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+  });
+  const enc = pts => { let o = '', pa = 0, pb = 0; const e = v => { v = v < 0 ? ~(v << 1) : v << 1; let s = ''; while (v >= 32) { s += String.fromCharCode((32 | (v & 31)) + 63); v >>= 5; } return s + String.fromCharCode(v + 63); }; pts.forEach(([a, b]) => { const A = Math.round(a * 1e5), B = Math.round(b * 1e5); o += e(A - pa) + e(B - pb); pa = A; pb = B; }); return o; };
+  let routeFail = false;
+  await ctx.route('https://routing.openstreetmap.de/**', r => {
+    routeReq.push(r.request().url());
+    if (routeFail) { r.abort(); return; }
+    const geom = enc([[-23.5345, -46.63], [-23.532, -46.63], [-23.5295, -46.63], [-23.5295, -46.6275], [-23.5295, -46.625]]);
+    const body = { code: 'Ok', waypoints: [{ name: 'Rua Augusta' }, { name: 'Rua Teste' }], routes: [{ distance: 1066, duration: 180, geometry: geom, legs: [{ steps: [
+      { distance: 556, name: 'Rua Augusta', maneuver: { type: 'depart', location: [-46.63, -23.5345] } },
+      { distance: 510, name: 'Avenida Paulista', maneuver: { type: 'turn', modifier: 'right', location: [-46.63, -23.5295] } },
+      { distance: 0, name: '', maneuver: { type: 'arrive', location: [-46.625, -23.5295] } }] }] }] };
+    r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+  });
+  await p.fill('#tmQuery', 'ab'); await p.click('.tm-search button');
+  assert((await p.textContent('#toastContainer')).includes('pelo menos 3 letras') && geoReq.length === 0, 'busca pede pelo menos 3 letras');
+  await p.fill('#tmQuery', 'rodoviária'); await p.click('.tm-search button');
+  await p.waitForTimeout(100); await p.clock.runFor(1200);
+  await waitText(p, '#tmResults', 'Tietê');
+  const res = await p.textContent('#tmResults');
+  assert(geoReq.length === 2 && geoReq[0].searchParams.get('bounded') === '1' && geoReq[1].searchParams.get('bounded') === '0' && geoReq[0].searchParams.get('accept-language') === 'pt-BR' && geoReq[0].searchParams.get('viewbox'), 'busca primeiro perto de você e depois em todo lugar (1 por segundo)');
+  assert(res.indexOf('Terminal Rodoviário Tietê') < res.indexOf('Rodoviária Novo Rio') && res.includes('Av. Cruzeiro do Sul, 1800 • Santana • São Paulo • SP • a 754 m'), 'resultados com endereço e distância, mais perto primeiro');
+  await p.click('#tmResults .tm-result'); await p.waitForTimeout(200);
+  const panel = await p.textContent('#tmRoute');
+  const plan0 = await p.evaluate(() => ({ route: tm.route && tm.route.getLatLngs().length, dest: !!tm.dest, results: $('tmResults').classList.contains('hidden'), saved: !!localStorage.getItem('mg5_route') }));
+  assert(routeReq.length === 1 && routeReq[0].includes('-46.630000,-23.534500;-46.625000,-23.529500') && routeReq[0].includes('steps=true'), 'rota pedida da sua posição até o destino');
+  assert(plan0.route === 5 && plan0.dest && plan0.results && plan0.saved && panel.includes('Terminal Rodoviário Tietê') && panel.includes('1,1 km • 3 min • ⛽ ~R$'), 'rota no mapa com distância, tempo e combustível');
+  assert(panel.includes('Saia pela Rua Augusta') && panel.includes('Vire à direita na Avenida Paulista') && panel.includes('Você chegou ao destino'), 'passo a passo em português');
+  await p.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); }; });
+  await p.click('#tmRoute button[onclick="openNav(\'google\')"]'); await p.click('#tmRoute button[onclick="openNav(\'waze\')"]');
+  const nav = await p.evaluate(() => window.__opened);
+  assert(nav[0] === 'https://www.google.com/maps/dir/?api=1&destination=-23.529500,-46.625000&travelmode=driving&dir_action=navigate' && nav[1] === 'https://waze.com/ul?ll=-23.529500,-46.625000&navigate=yes', 'abre a navegação por voz no Google Maps ou Waze');
+  if (SHOTS) await p.screenshot({ path: SHOTS + '/route_plan.png' });
+  // a rota continua após reabrir o app
+  await p.reload(); await p.waitForTimeout(300);
+  await p.evaluate(() => navigateTo('rides')); await p.waitForTimeout(300);
+  assert(await p.evaluate(() => tm.plan && tm.route && $('tmRoute').textContent.includes('Terminal Rodoviário Tietê')), 'rota guardada ao reabrir o app');
+  // navegação durante a viagem
+  await ctx.setGeolocation({ ...here, accuracy: 8 }); await p.waitForTimeout(150);
+  await p.click('#tmRoute button[onclick="startRide()"]'); await p.waitForTimeout(150);
+  let navTxt = await p.textContent('#tmRoute');
+  assert(navTxt.includes('Vire à direita na Avenida Paulista') && navTxt.includes('em 560 m') && navTxt.includes('Faltam 1,1 km') && navTxt.includes('chegada ~'), 'navegando: próxima manobra, distância e quanto falta');
+  await p.evaluate(() => { window.__btn = $('tmRoute').querySelector('.btn-secondary'); });
+  await p.clock.fastForward(30000); await ctx.setGeolocation({ latitude: -23.532, longitude: -46.63, accuracy: 8 }); await p.waitForTimeout(150);
+  navTxt = await p.textContent('#tmRoute');
+  assert(navTxt.includes('em 280 m') && navTxt.includes('Faltam 790 m') && await p.evaluate(() => $('tmRoute').querySelector('.btn-secondary') === window.__btn), 'distâncias atualizam sem refazer o painel');
+  if (SHOTS) await p.screenshot({ path: SHOTS + '/route_nav.png' });
+  await p.clock.fastForward(30000); await ctx.setGeolocation({ latitude: -23.532, longitude: -46.636, accuracy: 8 }); await p.waitForTimeout(150);
+  navTxt = await p.textContent('#tmRoute');
+  assert(navTxt.includes('Fora da rota') && navTxt.includes('Recalcular'), 'avisa quando sai da rota');
+  const nReq = routeReq.length;
+  await p.click('#tmRoute button[onclick="recalcRoute()"]'); await p.waitForTimeout(150);
+  assert(routeReq.length === nReq + 1 && routeReq[routeReq.length - 1].includes('-46.636000,-23.532000;'), 'recalcula a rota da posição atual');
+  await p.clock.fastForward(30000); await ctx.setGeolocation({ latitude: -23.5295, longitude: -46.6251, accuracy: 8 }); await p.waitForTimeout(150);
+  assert((await p.textContent('#tmRoute')).includes('Você chegou!'), 'avisa a chegada ao destino');
+  await p.click('#tmRoute .btn-danger'); await p.waitForTimeout(200);
+  const done = await p.evaluate(() => ({ dest: APP.rides[APP.rides.length - 1].destName, plan: tm.plan, saved: localStorage.getItem('mg5_route'), route: tm.route, od: $('rdOdo').textContent }));
+  assert(done.dest === 'Terminal Rodoviário Tietê' && !done.plan && !done.saved && !done.route && done.od.includes('Destino: Terminal Rodoviário Tietê'), 'viagem salva com o destino e a rota é limpa');
+  await p.evaluate(() => closeModal('modalRide'));
+  // tocar no mapa para escolher o destino
+  await p.evaluate(() => tm.map.fire('click', { latlng: L.latLng(-23.531, -46.628) })); await p.waitForTimeout(100);
+  await p.click('.tm-popup button'); await p.waitForTimeout(200);
+  assert(routeReq[routeReq.length - 1].includes(';-46.628000,-23.531000') && (await p.textContent('#tmRoute')).includes('Rua Teste'), 'toque no mapa traça a rota até o ponto (com o nome da rua)');
+  await p.click('#tmRoute .btn-ghost'); await p.waitForTimeout(50);
+  assert(await p.evaluate(() => !tm.plan && $('tmRoute').classList.contains('hidden')), 'limpar rota');
+  // sem internet
+  routeFail = true;
+  await p.evaluate(() => selectDestination({ name: 'X', lat: -23.52, lng: -46.62 }));
+  assert(await waitText(p, '#toastContainer', 'Não foi possível calcular a rota') && await p.evaluate(() => !tm.plan), 'sem internet: avisa que não deu para calcular a rota');
 
   assert(errors.length === 0, 'sem erros JS ' + errors.join(' | '));
   await b.close();

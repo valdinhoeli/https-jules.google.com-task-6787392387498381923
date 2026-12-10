@@ -1,18 +1,41 @@
-# 🏍️ MotoGestão PRO v7.4
+# 🏍️ MotoGestão PRO v7.5
 
 App para controlar a **manutenção e os gastos da sua moto**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
-Funciona offline e os dados ficam somente no aparelho. A internet só é usada para o fundo do mapa das viagens.
+Funciona offline e os dados ficam somente no aparelho. A internet só é usada no mapa das viagens (fundo do mapa, pesquisa de endereço e cálculo de rota).
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v7.4.apk`](dist/MotoGestaoPRO-v7.4.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v7.5.apk`](dist/MotoGestaoPRO-v7.5.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v7.4
+## 🆕 O que mudou na v7.5
+
+**🧭 Mapa em tempo real e rotas na tela de Viagens**
+- O mapa aparece **assim que você abre Viagens**, antes de iniciar a viagem, com um ponto azul na sua posição
+  (e o círculo de precisão do GPS). **📍** volta a seguir a moto e **🗺️** enquadra tudo.
+- **Pesquisa "Para onde?"**: digite um endereço, lugar ou cidade. Os resultados aparecem do mais perto
+  para o mais longe, com a distância de cada um.
+- **Toque no mapa** e escolha "🧭 Traçar rota até aqui" para ir até um ponto qualquer.
+- **Rota calculada**: distância, tempo estimado e custo de combustível (pelo consumo médio da moto), mais o
+  **passo a passo** em português ("Vire à direita na Avenida Paulista…").
+- Ao **iniciar a viagem** com uma rota, o painel vira navegação: próxima manobra e distância até ela,
+  quanto falta e horário previsto de chegada. Se você sair da rota, o app avisa e **recalcula sozinho**
+  (ou toque em "Recalcular"). Ao chegar, mostra "Você chegou ao destino" e o destino fica salvo na viagem.
+- Botões **Google Maps** e **Waze** abrem a mesma rota com navegação por voz.
+- O GPS do mapa só fica ligado enquanto a tela de Viagens está aberta (a gravação da viagem continua em
+  segundo plano como antes).
+- O mini mapa da v7.4 foi substituído por este mapa único, que também mostra o trajeto gravado.
+
+Serviços usados: fundo do mapa © [OpenStreetMap](https://www.openstreetmap.org/copyright), pesquisa pelo
+[Nominatim](https://nominatim.org/) e rotas pelo [OSRM](https://project-osrm.org/) da FOSSGIS. O mapa usa o
+[Leaflet](https://leafletjs.com/) 1.9.4, embutido no app (licença em `src/vendor/LEAFLET-LICENSE.txt`).
+Os tempos são estimados para carro.
+
+## O que mudou na v7.4
 
 **🗺️ Mini mapa durante a gravação da viagem**, logo abaixo dos números ao vivo:
 - **📍 Seguir** (padrão): zoom de rua centrado na moto, com um ponto azul onde você está e o caminho já percorrido.
@@ -145,7 +168,7 @@ Os dados dessas funções **não foram apagados**: ficam guardados à parte no a
 ## 🛠️ Estrutura
 
 ```
-src/            Código-fonte do app web (styles.css, body.html, app.js, crypto.js)
+src/            Código-fonte do app web (styles.css, body.html, app.js, crypto.js, vendor/leaflet)
 www/            App montado (index.html único) + manifest/service worker para PWA
 android/        Projeto Android (WebView + ponte nativa e lembretes)
 dist/           APK pronto para instalar

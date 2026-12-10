@@ -252,7 +252,24 @@
     <section class="page" id="page-rides">
       <div class="page-header">
         <h1 class="page-title">🛰️ Viagens</h1>
-        <p class="page-subtitle">Grave o percurso pelo GPS: km, tempo, velocidade e custo</p>
+        <p class="page-subtitle">Mapa ao vivo, rota até o destino e gravação do percurso</p>
+      </div>
+      <div class="card tm-card">
+        <form class="tm-search" onsubmit="searchPlace(event)" autocomplete="off">
+          <input type="search" class="form-control" id="tmQuery" placeholder="Para onde?" enterkeyhint="search" maxlength="120" aria-label="Buscar destino">
+          <button type="submit" class="btn btn-primary" aria-label="Buscar">🔍</button>
+        </form>
+        <div class="tm-results hidden" id="tmResults"></div>
+        <p class="hint hidden" id="tmStatus" style="margin:var(--sp-2) 0 0"></p>
+        <div class="tm-wrap">
+          <div class="tm-map" id="tripMap"></div>
+          <div class="tm-ctrl">
+            <button type="button" class="map-btn" id="tmFollowBtn" onclick="setMapFollow(true)" aria-label="Seguir minha posição">📍</button>
+            <button type="button" class="map-btn" onclick="fitTripMap()" aria-label="Ver tudo">🗺️</button>
+          </div>
+        </div>
+        <p class="hint" style="margin:var(--sp-2) 0 0">Toque no mapa para traçar a rota até um ponto.</p>
+        <div class="tm-route hidden" id="tmRoute"></div>
       </div>
       <div class="card ride-live" id="rideLive"></div>
       <div class="card ride-battery hidden" id="rideBattery">
@@ -607,7 +624,7 @@
   <div class="drawer-header">
     <div class="drawer-brand">
       <span class="drawer-brand-icon">🏍️</span>
-      <div><h2>MotoGestão PRO</h2><small>v7.4 • Manutenção e gastos</small></div>
+      <div><h2>MotoGestão PRO</h2><small>v7.5 • Manutenção e gastos</small></div>
     </div>
     <div class="drawer-user">
       <div class="drawer-user-greeting" id="drawerMoto">Olá!</div>

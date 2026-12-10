@@ -99,6 +99,12 @@ public class MainActivity extends AppCompatActivity {
     private long geoMaxAge;
     private boolean geoWaitingPermission;
     private String tripPendingId;
+
+    // Localização contínua para o mapa da tela de Viagens (só com o app aberto nessa tela)
+    private boolean watchWanted;
+    private boolean watchWaitingPermission;
+    private LocationListener watchListener;
+    private long watchLastGoodFix;
     private boolean geoActive;
     private Location geoBest;
     private Location geoLast;
@@ -259,6 +265,11 @@ public class MainActivity extends AppCompatActivity {
                 if (granted) beginLocation();
                 else deliverGeoError(deniedCode());
             }
+            if (watchWaitingPermission) {
+                watchWaitingPermission = false;
+                if (granted) startLocationWatch();
+                else sendWatch("{\"error\":\"" + deniedCode() + "\"}");
+            }
             if (tripPendingId != null) {
                 String id = tripPendingId;
                 tripPendingId = null;
@@ -308,8 +319,15 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (watchWanted) startLocationWatch();
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
+        stopLocationWatch(); // sem GPS contínuo com o app em segundo plano (economiza bateria)
         // garante que os dados sejam gravados ao sair do app
         webView.evaluateJavascript("try{if(typeof APP!=='undefined'&&APP.user)persist();}catch(e){}", null);
     }
@@ -317,6 +335,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         stopLocationUpdates();
+        stopLocationWatch();
         if (webView != null) {
             webView.removeJavascriptInterface("AndroidBridge");
             webView.destroy();
@@ -487,6 +506,96 @@ public class MainActivity extends AppCompatActivity {
         boolean permanent = !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
                 && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_COARSE_LOCATION);
         return permanent ? "denied_forever" : "denied";
+    }
+
+    /* ---------- Localização contínua (mapa ao vivo) ---------- */
+
+    @SuppressLint("MissingPermission")
+    private void startLocationWatch() {
+        if (watchListener != null) return;
+        if (!hasLocationPermission()) {
+            if (!watchWaitingPermission) {
+                watchWaitingPermission = true;
+                locationPermission.launch(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION});
+            }
+            return;
+        }
+        LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+        if (lm == null) { sendWatch("{\"error\":\"unavailable\"}"); return; }
+        if (!LocationManagerCompat.isLocationEnabled(lm)) { sendWatch("{\"error\":\"off\"}"); return; }
+        // começa com a última posição conhecida (até 2 min), para o mapa abrir já no lugar certo
+        Location last = null;
+        for (String p : lm.getAllProviders()) {
+            try {
+                Location l = lm.getLastKnownLocation(p);
+                if (l != null && (last == null || l.getTime() > last.getTime())) last = l;
+            } catch (Exception ignored) {
+            }
+        }
+        if (last != null && ageMs(last) <= 120000) sendWatchFix(last);
+        watchListener = new LocationListener() {
+            @Override public void onLocationChanged(Location l) { onWatchFix(l); }
+            @Override public void onProviderEnabled(String provider) { }
+            @Override public void onProviderDisabled(String provider) { }
+            @Override public void onStatusChanged(String provider, int status, Bundle extras) { }
+        };
+        int started = 0;
+        try {
+            if (hasFineLocation() && lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, watchListener, Looper.getMainLooper());
+                started++;
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 3000, 0, watchListener, Looper.getMainLooper());
+                started++;
+            }
+        } catch (Exception ignored) {
+        }
+        if (started == 0) {
+            watchListener = null;
+            sendWatch("{\"error\":\"off\"}");
+        }
+    }
+
+    private void onWatchFix(Location l) {
+        boolean gps = LocationManager.GPS_PROVIDER.equals(l.getProvider());
+        // com GPS bom recente, ignora a posição pela rede (menos precisa)
+        if (!gps && System.currentTimeMillis() - watchLastGoodFix < 10000) return;
+        if (gps && l.hasAccuracy() && l.getAccuracy() <= 50) watchLastGoodFix = System.currentTimeMillis();
+        sendWatchFix(l);
+    }
+
+    private void sendWatchFix(Location l) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("lat", l.getLatitude());
+            o.put("lng", l.getLongitude());
+            o.put("acc", l.hasAccuracy() ? l.getAccuracy() : 0);
+            if (l.hasSpeed()) o.put("spd", l.getSpeed());
+            if (l.hasBearing()) o.put("brg", l.getBearing());
+            o.put("age", ageMs(l));
+            o.put("approx", !hasFineLocation());
+            sendWatch(o.toString());
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void sendWatch(String json) {
+        webView.evaluateJavascript("window.__nativeLocWatch&&window.__nativeLocWatch(" + JSONObject.quote(json) + ")", null);
+    }
+
+    private void stopLocationWatch() {
+        if (watchListener != null) {
+            LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+            try {
+                if (lm != null) lm.removeUpdates(watchListener);
+            } catch (Exception ignored) {
+            }
+            watchListener = null;
+        }
     }
 
     /* ---------- Gravação de viagem ---------- */
@@ -748,6 +857,16 @@ public class MainActivity extends AppCompatActivity {
         public void openAppSettings() {
             runOnUiThread(() -> openSettingsScreen(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     Uri.fromParts("package", getPackageName(), null))));
+        }
+
+        /** Liga/desliga a localização contínua do mapa. As posições chegam em window.__nativeLocWatch(json). */
+        @JavascriptInterface
+        public void locWatch(boolean on) {
+            runOnUiThread(() -> {
+                watchWanted = on;
+                if (on) startLocationWatch();
+                else stopLocationWatch();
+            });
         }
 
         /** Começa a gravar a viagem. A resposta chega em window.__nativeGeoResult(id, json). */
