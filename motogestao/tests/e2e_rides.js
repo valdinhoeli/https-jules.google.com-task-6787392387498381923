@@ -71,7 +71,12 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert((await p.textContent('#rideOdoHint')).includes('somados ao odômetro (10.000 km)'), 'explica a soma ao odômetro');
   const lat0 = -23.55, lng0 = -46.63;
   await ctx.setGeolocation({ latitude: lat0, longitude: lng0, accuracy: 8 });
-  await p.click('#rideStartBtn');
+  // celular pequeno: o botão de iniciar fica em cima do mapa, visível sem rolar a tela
+  await p.setViewportSize({ width: 360, height: 640 }); await p.waitForTimeout(100);
+  const goBox = await p.evaluate(() => { const r = $('tmStartBtn').getBoundingClientRect(), nav = document.querySelector('.tabbar'); return { top: r.top, bottom: r.bottom, h: innerHeight, navTop: nav ? nav.getBoundingClientRect().top : innerHeight, fab: getComputedStyle($('fab')).display }; });
+  assert(goBox.top > 0 && goBox.bottom <= Math.min(goBox.h, goBox.navTop), 'botão Iniciar viagem visível sem rolar (celular 360x640)');
+  assert(goBox.fab === 'none', 'botão ➕ escondido na tela de Viagens');
+  await p.click('#tmStartBtn');
   await p.waitForTimeout(300);
   assert(await p.evaluate(() => webTrip.status().active && $('rideLive').dataset.mode === 'live'), 'viagem começou a gravar');
   if (SHOTS) await p.screenshot({ path: SHOTS + '/ride_live0.png' });
@@ -127,9 +132,14 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await p.reload(); await p.waitForTimeout(300);
   assert(await p.evaluate(() => webTrip.status().active && webTrip.status().count === 31 && webTrip.watch != null), 'viagem continua após recarregar a página');
   await p.evaluate(() => navigateTo('rides')); await p.waitForTimeout(100);
+  await p.clock.runFor(1100);
+  const bar = await p.evaluate(() => { const r = $('tmStopBtn').getBoundingClientRect(); return { txt: $('tmRideBar').textContent, bottom: r.bottom, h: innerHeight, start: !!$('tmStartBtn') }; });
+  assert(bar.txt.includes('1,72 km') && /0:0\d:\d\d/.test(bar.txt) && bar.bottom < bar.h && !bar.start, 'em cima do mapa: km, tempo e botão Encerrar (' + bar.txt.replace(/\s+/g, ' ').trim() + ')');
 
-  // encerra
-  await p.click('#rideLive .btn-danger'); await p.waitForTimeout(200);
+  // encerra pelo botão do mapa
+  await p.click('#tmStopBtn'); await p.waitForTimeout(200);
+  assert(await p.evaluate(() => !!$('tmStartBtn') && !$('tmStopBtn')), 'depois de encerrar volta o botão Iniciar viagem');
+  await p.setViewportSize({ width: 390, height: 844 });
   const saved = await p.evaluate(() => ({ ride: APP.rides[0], n: APP.rides.length, odo: APP.settings.currentKm, log: APP.kmLog[APP.kmLog.length - 1], rec: localStorage.getItem('mg5_trip_rec'), routePts: decodeRoute(APP.rides[0].route).length }));
   const r = saved.ride;
   assert(saved.n === 1 && Math.abs(r.dist - 1.72) < 0.01, 'viagem salva com ' + r.dist + ' km');

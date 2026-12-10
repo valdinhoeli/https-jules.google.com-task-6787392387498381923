@@ -1,4 +1,4 @@
-# 🏍️ MotoGestão PRO v7.5
+# 🏍️ MotoGestão PRO v7.6
 
 App para controlar a **manutenção e os gastos da sua moto**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
@@ -6,13 +6,21 @@ Funciona offline e os dados ficam somente no aparelho. A internet só é usada n
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v7.5.apk`](dist/MotoGestaoPRO-v7.5.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v7.6.apk`](dist/MotoGestaoPRO-v7.6.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v7.5
+## 🆕 O que mudou na v7.6
+
+- **▶️ Iniciar viagem** agora fica **em cima do mapa**. Na v7.5, em celulares menores, o mapa ocupava a tela
+  e o botão ficava escondido atrás do menu de baixo.
+- Durante a gravação, a mesma faixa mostra **km e tempo** e o botão **⏹️ Encerrar**.
+- O mapa se ajusta à altura da tela, e o botão ➕ (registro rápido) fica oculto na tela de Viagens para não
+  cobrir os controles.
+
+## O que mudou na v7.5
 
 **🧭 Mapa em tempo real e rotas na tela de Viagens**
 - O mapa aparece **assim que você abre Viagens**, antes de iniciar a viagem, com um ponto azul na sua posição

@@ -1,7 +1,7 @@
 /* =====================================================
-   MotoGestão PRO v7.5 — manutenção e gastos da moto
+   MotoGestão PRO v7.6 — manutenção e gastos da moto
    ===================================================== */
-const APP_VERSION = '7.5';
+const APP_VERSION = '7.6';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -748,6 +748,7 @@ function navigateTo(page, tabEl) {
   $('headerTitle').textContent = info.title;
   $('headerSub').textContent = info.sub;
   $('mainEl').scrollTop = 0;
+  $('fab').classList.toggle('fab-off', page === 'rides'); // não cobre o botão Encerrar do mapa
   const renderer = PAGE_RENDERERS[page];
   if (renderer) setTimeout(renderer, 50);
   if ($('rideBar') && page === 'rides') $('rideBar').classList.add('hidden');
@@ -3467,25 +3468,43 @@ function updateRideLive(st) {
   $('rlCur').textContent = Math.round(cur) + ' km/h';
   $('rlMax').textContent = Math.round((st.maxSpd || 0) * 3.6) + ' km/h';
   $('rlSignal').textContent = gpsSignalText(st);
-  updateTripMapTrack(syncLivePoints(st)); // percurso no mapa da tela
-  renderRoutePanel();
+  renderMapRideBar(st);
+  try { updateTripMapTrack(syncLivePoints(st)); renderRoutePanel(); } catch (e) { console.warn('mapa', e); } // percurso no mapa da tela
+}
+
+/* Botão de iniciar/encerrar em cima do mapa: o mapa ocupa quase toda a tela do celular */
+function renderMapRideBar(st) {
+  const el = $('tmRideBar');
+  if (!el) return;
+  const mode = st.active ? 'live' : 'idle';
+  if (el.dataset.mode !== mode) {
+    el.dataset.mode = mode;
+    el.innerHTML = st.active
+      ? `<div class="tm-rec"><span class="rec-dot"></span><b id="tmRecDist"></b><span id="tmRecTime"></span></div>
+         <button type="button" class="tm-stop" id="tmStopBtn" onclick="stopRide()">⏹️ Encerrar</button>`
+      : `<button type="button" class="tm-go" id="tmStartBtn" onclick="startRide()">▶️ Iniciar viagem</button>`;
+  }
+  if (st.active) {
+    $('tmRecDist').textContent = fmtNum(st.dist / 1000, 2) + ' km';
+    $('tmRecTime').textContent = fmtClock((Date.now() - st.start) / 1000);
+  }
 }
 
 function renderRideLiveIdle() {
   const el = $('rideLive');
   el.dataset.mode = 'idle';
-  updateTripMapTrack([]);
-  renderRoutePanel();
+  renderMapRideBar({ active: false });
   el.innerHTML = `
     <button class="btn btn-primary btn-block btn-lg" id="rideStartBtn" onclick="startRide()">▶️ Iniciar viagem</button>
     <p class="hint" style="margin:var(--sp-3) 0 0">${IS_ANDROID
       ? 'O app grava o percurso pelo GPS mesmo com a tela desligada. Uma notificação fica aberta enquanto grava; dá para encerrar por ela.'
       : 'No navegador a gravação para se a tela apagar ou você sair da página. Use o app Android para gravar com a tela desligada.'}</p>`;
+  try { updateTripMapTrack([]); renderRoutePanel(); } catch (e) { console.warn('mapa', e); }
 }
 
 function renderRides() {
   if (!$('page-rides')) return;
-  if (currentPage === 'rides') ensureTripMap();
+  if (currentPage === 'rides') { try { ensureTripMap(); } catch (e) { console.warn('mapa', e); } }
   renderMapStatus();
   const st = tripRecorder().status();
   $('rideLive').dataset.mode = '';
