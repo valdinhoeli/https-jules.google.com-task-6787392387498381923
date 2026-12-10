@@ -1,4 +1,4 @@
-# 🏍️ MotoGestão PRO v7.6
+# 🏍️ MotoGestão PRO v7.7
 
 App para controlar a **manutenção e os gastos da sua moto**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
@@ -6,13 +6,34 @@ Funciona offline e os dados ficam somente no aparelho. A internet só é usada n
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v7.6.apk`](dist/MotoGestaoPRO-v7.6.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v7.7.apk`](dist/MotoGestaoPRO-v7.7.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v7.6
+## 🆕 O que mudou na v7.7
+
+**🗺️ Tela de Viagens no estilo dos apps de mapa**
+- **Mapa em tela cheia**, com visual novo: ruas, nomes, prédios e pontos de interesse mais nítidos
+  (mapa vetorial), e zoom sem ficar borrado.
+- **Barra "Pesquise aqui"** flutuando no topo, com resultados em lista (📍 nome, endereço e distância).
+- **Botões redondos**: tipo de mapa, ver tudo e minha localização.
+- **Tipo de mapa**: **Padrão**, **Escuro** ou **Satélite** (com nomes de ruas). A escolha fica salva.
+- **Painel inferior deslizante**: arraste para cima (ou toque na alça) para ver o passo a passo, os números
+  da viagem e o histórico; arraste para baixo para voltar ao mapa.
+- **Toque no mapa** marca o ponto com um alfinete vermelho e mostra "🧭 Traçar rota até aqui".
+- Rota em azul, destino com alfinete e tempo em destaque ("**5 min** (3,0 km) • ⛽ ~R$ 0,51").
+- **Navegando**: faixa verde no topo com a próxima manobra ("em 370 m — Continue pela Av. Nove de Julho");
+  embaixo, tempo restante, km e horário de chegada. O ponto azul mostra para onde a moto está indo.
+- O mapa centraliza a moto na parte visível (entre a busca e o painel).
+
+Mapas: [OpenFreeMap](https://openfreemap.org) (© OpenMapTiles, dados © OpenStreetMap), desenhado com
+[MapLibre](https://maplibre.org) 5.24.1 (embutido no app, licenças em `src/vendor/maplibre/`), e Esri
+(satélite, e mapa de ruas de reserva quando o celular não suporta mapa vetorial ou o servidor está fora).
+O MapLibre só é carregado ao abrir Viagens, então o resto do app continua abrindo rápido.
+
+## O que mudou na v7.6
 
 - **▶️ Iniciar viagem** agora fica **em cima do mapa**. Na v7.5, em celulares menores, o mapa ocupava a tela
   e o botão ficava escondido atrás do menu de baixo.

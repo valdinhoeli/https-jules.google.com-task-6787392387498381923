@@ -6,6 +6,8 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'America/Sao_Paulo' });
   await ctx.route('https://tile.openstreetmap.org/**', r => r.abort()); // mapa sem internet
+  await ctx.route('https://tiles.openfreemap.org/**', r => r.abort());
+  await ctx.route('https://server.arcgisonline.com/**', r => r.abort());
   const p = await ctx.newPage();
   await p.clock.install({ time: new Date('2026-12-02T10:00:00-03:00') });
   const errors = [];
@@ -129,6 +131,7 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
   assert(await p.evaluate(() => $('tmStatus').classList.contains('hidden')), 'aviso some quando o GPS volta');
   await calls();
   assert(await p.isVisible('#rideBattery'), 'pede para liberar da economia de bateria');
+  await p.evaluate(() => setSheet('full')); await p.waitForTimeout(350);
   await p.click('#rideBattery button'); c = await calls();
   assert(c.some(x => x[0] === 'openBatterySettings'), 'abre a configuração de bateria');
   await p.click('#rideStartBtn'); await p.waitForTimeout(50);

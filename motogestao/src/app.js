@@ -1,7 +1,7 @@
 /* =====================================================
-   MotoGestão PRO v7.6 — manutenção e gastos da moto
+   MotoGestão PRO v7.7 — manutenção e gastos da moto
    ===================================================== */
-const APP_VERSION = '7.6';
+const APP_VERSION = '7.7';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -697,7 +697,7 @@ const PAGE_INFO = {
   maintenance: { title: 'Manutenção', sub: 'Revisões e trocas' },
   reminders: { title: 'Lembretes', sub: 'Quanto falta' },
   stations: { title: 'Postos', sub: 'Preço e rendimento' },
-  rides: { title: 'Viagens', sub: 'Mapa, rota e GPS' },
+  rides: { title: 'Viagens', sub: 'Mapa, rotas e GPS' },
   expenses: { title: 'Despesas', sub: 'Outros gastos' },
   docs: { title: 'Documentos', sub: 'IPVA e multas' },
   calculator: { title: 'Calculadoras', sub: 'Viagem e combustível' },
@@ -748,7 +748,8 @@ function navigateTo(page, tabEl) {
   $('headerTitle').textContent = info.title;
   $('headerSub').textContent = info.sub;
   $('mainEl').scrollTop = 0;
-  $('fab').classList.toggle('fab-off', page === 'rides'); // não cobre o botão Encerrar do mapa
+  $('fab').classList.toggle('fab-off', page === 'rides'); // não cobre os botões do mapa
+  document.body.classList.toggle('on-map', page === 'rides'); // Viagens: mapa em tela cheia
   const renderer = PAGE_RENDERERS[page];
   if (renderer) setTimeout(renderer, 50);
   if ($('rideBar') && page === 'rides') $('rideBar').classList.add('hidden');
@@ -838,6 +839,11 @@ function handleAndroidBack() {
   if (openModals.length) { openModals[openModals.length - 1].classList.remove('active'); return true; }
   if ($('drawer').classList.contains('active')) { toggleDrawer(); return true; }
   if ($('tmResults') && !$('tmResults').classList.contains('hidden')) { closeResults(); return true; }
+  if (currentPage === 'rides') {
+    if ($('gmLayers') && !$('gmLayers').classList.contains('hidden')) { closeLayerMenu(); return true; }
+    if ($('gmSheet') && $('gmSheet').dataset.state === 'full') { setSheet('peek'); return true; }
+    if (tm.tap) { clearTap(); return true; }
+  }
   if (!APP.user) return false;
   if (currentPage !== 'dashboard') { navigateTo('dashboard'); return true; }
   return false;
@@ -3480,13 +3486,16 @@ function renderMapRideBar(st) {
   if (el.dataset.mode !== mode) {
     el.dataset.mode = mode;
     el.innerHTML = st.active
-      ? `<div class="tm-rec"><span class="rec-dot"></span><b id="tmRecDist"></b><span id="tmRecTime"></span></div>
+      ? `<div class="tm-rec"><span class="rec-dot"></span><b id="tmRecDist"></b><span id="tmRecTime"></span><span id="tmRecSpd"></span></div>
          <button type="button" class="tm-stop" id="tmStopBtn" onclick="stopRide()">⏹️ Encerrar</button>`
       : `<button type="button" class="tm-go" id="tmStartBtn" onclick="startRide()">▶️ Iniciar viagem</button>`;
+    layoutSheet();
   }
   if (st.active) {
+    const cur = st.curSpd != null && Date.now() - st.lastFix < 10000 ? st.curSpd * 3.6 : 0;
     $('tmRecDist').textContent = fmtNum(st.dist / 1000, 2) + ' km';
     $('tmRecTime').textContent = fmtClock((Date.now() - st.start) / 1000);
+    $('tmRecSpd').textContent = Math.round(cur) + ' km/h';
   }
 }
 
@@ -3676,14 +3685,29 @@ function drawRideMap(el, pts) {
 
 /* =====================================================
    MAPA DA VIAGEM (ao vivo, busca de destino e rota)
-   Mapa: Leaflet + OpenStreetMap. Busca: Nominatim (OSM). Rota: OSRM do FOSSGIS (perfil carro).
+   Tela no estilo de app de mapas: mapa em tela cheia, busca flutuante, botões redondos e painel
+   inferior que se arrasta para cima. Mapa: Leaflet; fundo vetorial do OpenFreeMap (padrão e escuro,
+   desenhado pelo MapLibre, carregado só ao abrir Viagens) ou Esri (satélite e reserva sem WebGL).
+   Busca: Nominatim (OSM). Rota: OSRM do FOSSGIS (perfil carro).
    Precisa de internet para o fundo do mapa, a busca e a rota; o GPS funciona sem.
    ===================================================== */
-const MAP_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+const ESRI_TILE = '/MapServer/tile/{z}/{y}/{x}';
+const OFM_ATTR = '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © OpenMapTiles © OpenStreetMap';
+const ESRI_ATTR = 'Mapa © Esri';
+const MAP_LAYERS = {
+  padrao: { style: 'https://tiles.openfreemap.org/styles/liberty', attr: OFM_ATTR,
+    raster: { url: ESRI + 'World_Street_Map' + ESRI_TILE, attr: ESRI_ATTR, max: 19 } },
+  escuro: { style: 'https://tiles.openfreemap.org/styles/dark', attr: OFM_ATTR,
+    raster: { url: ESRI + 'Canvas/World_Dark_Gray_Base' + ESRI_TILE, labels: ESRI + 'Canvas/World_Dark_Gray_Reference' + ESRI_TILE, attr: ESRI_ATTR, max: 16 } },
+  satelite: { raster: { url: ESRI + 'World_Imagery' + ESRI_TILE, labels: [ESRI + 'Reference/World_Transportation' + ESRI_TILE, ESRI + 'Reference/World_Boundaries_and_Places' + ESRI_TILE], attr: 'Imagens © Esri, Maxar, Earthstar Geographics', max: 19 } }
+};
+const LAYER_KEY = 'mg5_maplayer';
+const PIN_SVG = '<svg class="gm-pin" width="30" height="42" viewBox="0 0 30 42"><path d="M15 0C6.7 0 0 6.7 0 15c0 11.2 15 27 15 27s15-15.8 15-27C30 6.7 23.3 0 15 0z" fill="#ea4335"/><circle cx="15" cy="15" r="5.5" fill="#a50e0e"/></svg>';
 const GEOCODE_URL = 'https://nominatim.openstreetmap.org/search';
 const ROUTE_URL = 'https://routing.openstreetmap.de/routed-car/route/v1/driving/';
 const ROUTE_KEY = 'mg5_route';
-const tm = { map: null, me: null, meAcc: null, track: null, route: null, dest: null, startMark: null, tapPopup: null, follow: true, pos: null, centered: false, plan: null, lastSearch: 0, results: [], offSince: 0, lastCalc: 0, geoErr: null, busy: false };
+const tm = { map: null, me: null, meAcc: null, track: null, route: null, routeCase: null, dest: null, startMark: null, tap: null, tapMark: null, base: null, labels: [], layer: 'padrao', layerSeq: 0, webgl: null, follow: true, pos: null, centered: false, plan: null, lastSearch: 0, results: [], offSince: 0, lastCalc: 0, geoErr: null, busy: false };
 
 /* ---------- localização contínua (só com a tela de Viagens aberta) ---------- */
 const locWatch = {
@@ -3729,14 +3753,21 @@ function onMapFix(f, fromTrack) {
   if (tm.map) {
     const ll = [f.lat, f.lng];
     if (!tm.me) {
-      tm.meAcc = L.circle(ll, { radius: 1, stroke: false, fillColor: '#3b82f6', fillOpacity: 0.12, interactive: false }).addTo(tm.map);
-      tm.me = L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#3b82f6', fillOpacity: 1, className: 'tm-me', interactive: false }).addTo(tm.map);
+      tm.meAcc = L.circle(ll, { radius: 1, stroke: false, fillColor: '#1a73e8', fillOpacity: 0.13, interactive: false }).addTo(tm.map);
+      tm.me = L.marker(ll, { icon: L.divIcon({ className: 'gm-icon', html: '<div class="gm-me"><div class="gm-me-cone"></div><div class="gm-me-dot"></div></div>', iconSize: [22, 22], iconAnchor: [11, 11] }), interactive: false, keyboard: false, zIndexOffset: 1000 }).addTo(tm.map);
     }
     tm.me.setLatLng(ll);
     tm.meAcc.setLatLng(ll).setRadius(Math.min(f.acc || 0, 500));
+    const meEl = tm.me.getElement && tm.me.getElement();
+    if (meEl) { // cone na direção do movimento (só andando, quando o GPS informa)
+      const dir = f.brg != null && isFinite(f.brg) && (f.spd == null || f.spd > 1);
+      const box = meEl.querySelector('.gm-me');
+      if (box) box.classList.toggle('has-dir', dir);
+      if (dir) meEl.querySelector('.gm-me-cone').style.transform = `rotate(${Math.round(f.brg)}deg)`;
+    }
     if (tm.follow) {
-      if (!tm.centered) { tm.map.setView(ll, Math.max(tm.map.getZoom(), 16), { animate: false }); tm.centered = true; }
-      else tm.map.panTo(ll, { animate: true, duration: 0.5 });
+      if (!tm.centered) { centerMapOn(ll, Math.max(tm.map.getZoom(), 16), { animate: false }); tm.centered = true; }
+      else centerMapOn(ll, null, { animate: true, duration: 0.5 });
     }
   }
   if (tm.pendingDest) { const d = tm.pendingDest; tm.pendingDest = null; selectDestination(d); }
@@ -3767,16 +3798,19 @@ function renderMapStatus() {
 
 /* ---------- mapa ---------- */
 function ensureTripMap() {
-  if (tm.map) { setTimeout(() => tm.map && tm.map.invalidateSize(), 60); return tm.map; }
+  if (tm.map) { setTimeout(() => tm.map && tm.map.invalidateSize(), 60); layoutSheet(); return tm.map; }
   const el = $('tripMap');
   if (!el || typeof L === 'undefined') return null;
   const lastRide = APP.rides.length ? decodeRoute(APP.rides[APP.rides.length - 1].route).pop() : null;
   const c = lastPosition ? [lastPosition.lat, lastPosition.lng] : lastRide || [-15.79, -47.88];
-  tm.map = L.map(el, { center: c, zoom: lastPosition || lastRide ? 15 : 4, zoomControl: true, attributionControl: true, tap: true });
+  tm.map = L.map(el, { center: c, zoom: lastPosition || lastRide ? 15 : 4, zoomControl: false, attributionControl: true, tap: true });
   tm.map.attributionControl.setPrefix(false);
-  L.tileLayer(MAP_TILES, { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(tm.map);
-  tm.map.on('dragstart', () => setMapFollow(false));
+  let saved = null;
+  try { saved = localStorage.getItem(LAYER_KEY); } catch (e) {}
+  setMapLayer(MAP_LAYERS[saved] ? saved : 'padrao', true);
+  tm.map.on('dragstart', () => { setMapFollow(false); closeLayerMenu(); });
   tm.map.on('click', e => onMapTap(e.latlng));
+  setupSheet();
   setMapFollow(true);
   const plan = loadPlan();
   if (plan) showPlan(plan, false);
@@ -3785,12 +3819,94 @@ function ensureTripMap() {
   return tm.map;
 }
 
+/* Tipo de mapa: padrão, escuro ou satélite (fica salvo no aparelho) */
+function setMapLayer(name, quiet) {
+  tm.layer = MAP_LAYERS[name] ? name : 'padrao';
+  const cfg = MAP_LAYERS[tm.layer], seq = tm.layerSeq = (tm.layerSeq || 0) + 1;
+  document.querySelectorAll('#gmLayers [data-layer]').forEach(b => b.classList.toggle('active', b.dataset.layer === tm.layer));
+  if (!quiet) {
+    try { localStorage.setItem(LAYER_KEY, tm.layer); } catch (e) {}
+    closeLayerMenu();
+  }
+  if (!tm.map) return;
+  removeBaseLayers();
+  resetAttribution();
+  if (cfg.style && webglOk()) {
+    loadMapLibre().then(ok => {
+      if (seq !== tm.layerSeq || !tm.map) return;
+      if (!ok) { addRasterBase(cfg.raster); return; }
+      resetAttribution();
+      try {
+        tm.base = L.maplibreGL({ style: cfg.style, attribution: cfg.attr }).addTo(tm.map);
+        const gl = tm.base.getMaplibreMap();
+        let styleOk = false;
+        gl.once('styledata', () => { styleOk = true; });
+        // estilo não carregou (sem internet, servidor fora): usa o mapa de ruas da Esri
+        gl.on('error', () => { if (!styleOk && seq === tm.layerSeq && tm.base && tm.base.getMaplibreMap) { removeBaseLayers(); resetAttribution(); addRasterBase(cfg.raster); } });
+      } catch (e) { removeBaseLayers(); resetAttribution(); addRasterBase(cfg.raster); }
+    });
+  } else addRasterBase(cfg.raster);
+}
+function addRasterBase(r) {
+  if (!tm.map) return;
+  tm.base = L.tileLayer(r.url, { maxZoom: 20, maxNativeZoom: r.max, attribution: r.attr }).addTo(tm.map);
+  if (!tm.map.getPane('gmLabels')) { tm.map.createPane('gmLabels'); tm.map.getPane('gmLabels').style.zIndex = 350; tm.map.getPane('gmLabels').style.pointerEvents = 'none'; }
+  tm.labels = [].concat(r.labels || []).map(u => L.tileLayer(u, { maxZoom: 20, maxNativeZoom: r.max, pane: 'gmLabels' }).addTo(tm.map));
+}
+function resetAttribution() {
+  if (tm.map.attributionControl) tm.map.attributionControl.remove();
+  tm.map.attributionControl = L.control.attribution({ prefix: false }).addTo(tm.map);
+}
+function removeBaseLayers() {
+  if (tm.base) { tm.base.remove(); tm.base = null; }
+  (tm.labels || []).forEach(l => l.remove());
+  tm.labels = [];
+}
+function webglOk() {
+  if (tm.webgl == null) {
+    try { const c = document.createElement('canvas'); tm.webgl = !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { tm.webgl = false; }
+  }
+  return tm.webgl;
+}
+/* MapLibre (~1 MB) só é baixado/lido quando o mapa é aberto */
+let mapLibreLoad = null;
+function loadMapLibre() {
+  if (window.maplibregl && L.maplibreGL) return Promise.resolve(true);
+  if (mapLibreLoad) return mapLibreLoad;
+  mapLibreLoad = new Promise(res => {
+    const css = document.createElement('link');
+    css.rel = 'stylesheet'; css.href = 'vendor/maplibre-gl.css';
+    document.head.appendChild(css);
+    const add = (src, next) => { const sc = document.createElement('script'); sc.src = src; sc.onload = next; sc.onerror = () => res(false); document.head.appendChild(sc); };
+    add('vendor/maplibre-gl.js', () => add('vendor/leaflet-maplibre-gl.js', () => res(!!(window.maplibregl && L.maplibreGL))));
+  });
+  mapLibreLoad.then(ok => { if (!ok) mapLibreLoad = null; });
+  return mapLibreLoad;
+}
+function toggleLayerMenu() { const m = $('gmLayers'); if (m) m.classList.toggle('hidden'); }
+function closeLayerMenu() { const m = $('gmLayers'); if (m) m.classList.add('hidden'); }
+
 function setMapFollow(on) {
   tm.follow = on;
   const b = $('tmFollowBtn');
   if (b) b.classList.toggle('active', on);
-  if (on && tm.map && tm.pos) { tm.map.setView([tm.pos.lat, tm.pos.lng], Math.max(tm.map.getZoom(), 16)); tm.centered = true; }
+  if (on && tm.map && tm.pos) { centerMapOn([tm.pos.lat, tm.pos.lng], Math.max(tm.map.getZoom(), 16)); tm.centered = true; }
   if (on && !tm.pos) showToast('📍 Aguardando sua localização...', 'info');
+}
+
+/* Partes do mapa cobertas pela busca (topo) e pelo painel inferior */
+function mapInsets() {
+  const root = $('gmRoot'), top = $(tm.plan && tripRecorder().status().active ? 'gmNav' : 'gmTop'), grab = $('gmGrab');
+  const t = top && top.offsetHeight ? Math.min(top.offsetTop + top.offsetHeight, 140) : 0;
+  const b = grab && grab.offsetHeight ? Math.min(grab.offsetHeight, root ? root.clientHeight * 0.6 : 300) : 0;
+  return { top: t, bottom: b };
+}
+/* Centraliza o ponto na parte visível do mapa (entre a busca e o painel) */
+function centerMapOn(ll, zoom, opt) {
+  const z = zoom == null ? tm.map.getZoom() : zoom, ins = mapInsets();
+  const dy = (ins.bottom - ins.top) / 2;
+  const c = dy ? tm.map.unproject(tm.map.project(L.latLng(ll), z).add([0, dy]), z) : L.latLng(ll);
+  if (zoom == null) tm.map.panTo(c, opt); else tm.map.setView(c, z, opt);
 }
 
 /* Mostra tudo: rota planejada, percurso gravado e posição atual */
@@ -3802,8 +3918,9 @@ function fitTripMap() {
   if (tm.pos) pts.push(L.latLng(tm.pos.lat, tm.pos.lng));
   if (!pts.length) return;
   setMapFollow(false);
-  if (pts.length === 1) tm.map.setView(pts[0], 16);
-  else tm.map.fitBounds(L.latLngBounds(pts), { padding: [30, 30], maxZoom: 17 });
+  const ins = mapInsets();
+  if (pts.length === 1) centerMapOn(pts[0], 16);
+  else tm.map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [40, ins.top + 20], paddingBottomRight: [70, ins.bottom + 20], maxZoom: 17 });
 }
 
 /* Percurso da viagem em gravação (pontos [t, lat, lng, ...]) */
@@ -3824,18 +3941,28 @@ function updateTripMapTrack(pts) {
   }
 }
 
+/* Toque no mapa: marca o ponto (alfinete) e mostra no painel o botão de traçar a rota */
 function onMapTap(latlng) {
   if (!tm.map) return;
+  closeLayerMenu();
+  if (!$('tmResults').classList.contains('hidden')) { closeResults(); return; }
+  if (tm.plan && tripRecorder().status().active) return; // navegando: toque não troca o destino
   tm.tap = { lat: latlng.lat, lng: latlng.lng };
-  tm.tapPopup = L.popup({ closeButton: true, autoPan: true, className: 'tm-popup' })
-    .setLatLng(latlng)
-    .setContent('<button type="button" class="btn btn-primary btn-sm" onclick="routeToTap()">🧭 Traçar rota até aqui</button>')
-    .openOn(tm.map);
+  if (!tm.tapMark) tm.tapMark = L.marker(latlng, { icon: L.divIcon({ className: 'gm-icon', html: PIN_SVG, iconSize: [30, 42], iconAnchor: [15, 42] }), interactive: false, keyboard: false }).addTo(tm.map);
+  else tm.tapMark.setLatLng(latlng);
+  setSheet('peek');
+  renderRoutePanel();
+}
+function clearTap() {
+  tm.tap = null;
+  if (tm.tapMark) { tm.tapMark.remove(); tm.tapMark = null; }
+  renderRoutePanel();
 }
 function routeToTap() {
   if (!tm.tap) return;
-  tm.map.closePopup();
-  selectDestination({ name: 'Ponto escolhido no mapa', lat: tm.tap.lat, lng: tm.tap.lng, fromTap: true });
+  const t = tm.tap;
+  clearTap();
+  selectDestination({ name: 'Ponto escolhido no mapa', lat: t.lat, lng: t.lng, fromTap: true });
 }
 
 /* ---------- internet ---------- */
@@ -3881,6 +4008,8 @@ async function searchPlace(e) {
   const q = $('tmQuery').value.trim();
   if (q.length < 3) { showToast('Digite pelo menos 3 letras do destino', 'warning'); return; }
   $('tmQuery').blur();
+  closeLayerMenu();
+  setSheet('peek');
   const box = $('tmResults');
   box.innerHTML = '<div class="tm-result muted">🔍 Buscando...</div>';
   box.classList.remove('hidden');
@@ -3892,8 +4021,9 @@ async function searchPlace(e) {
     if (tm.pos) tm.results.sort((a, b) => a.d - b.d);
     box.innerHTML = tm.results.length ? tm.results.map((r, i) => `
       <button type="button" class="tm-result" onclick="pickResult(${i})">
-        <span class="tm-r-main">${escapeHtml(r.main)}</span>
-        <span class="tm-r-sub">${escapeHtml(r.sub)}${r.d != null ? ` • a ${fmtDist(r.d)}` : ''}</span>
+        <span class="tm-r-ico">📍</span>
+        <span class="tm-r-txt"><span class="tm-r-main">${escapeHtml(r.main)}</span>
+        <span class="tm-r-sub">${escapeHtml(r.sub)}${r.d != null ? ` • a ${fmtDist(r.d)}` : ''}</span></span>
       </button>`).join('') + '<div class="tm-result-foot">Busca: © OpenStreetMap (Nominatim)</div>'
       : '<div class="tm-result muted">Nada encontrado. Tente com o nome da cidade, ex.: "Rua XV de Novembro, Curitiba"</div>';
   } catch (err) {
@@ -3907,6 +4037,8 @@ function pickResult(i) {
   selectDestination({ name: r.main, label: r.sub, lat: r.lat, lng: r.lng });
 }
 function closeResults() { const b = $('tmResults'); if (b) { b.classList.add('hidden'); b.innerHTML = ''; } }
+function onSearchInput() { const c = $('tmClear'); if (c) c.classList.toggle('hidden', !$('tmQuery').value); }
+function clearSearch() { $('tmQuery').value = ''; onSearchInput(); closeResults(); }
 
 /* ---------- rota ---------- */
 const TURN = { uturn: 'faça o retorno', 'sharp right': 'acentuadamente à direita', right: 'à direita', 'slight right': 'levemente à direita', straight: 'em frente', 'slight left': 'levemente à esquerda', left: 'à esquerda', 'sharp left': 'acentuadamente à esquerda' };
@@ -3973,7 +4105,7 @@ async function calcRoute(d, from, fit) {
   tm.busy = true;
   tm.lastCalc = Date.now();
   const panel = $('tmRoute');
-  if (panel && !tm.plan) { panel.classList.remove('hidden'); panel.innerHTML = '<p class="hint" style="margin:0">🧭 Calculando a rota...</p>'; }
+  if (panel && !tm.plan) { panel.classList.remove('hidden'); panel.dataset.key = 'calc'; panel.innerHTML = '<div class="gm-sub">🧭 Calculando a rota...</div>'; layoutSheet(); }
   try {
     const url = `${ROUTE_URL}${from.lng.toFixed(6)},${from.lat.toFixed(6)};${d.lng.toFixed(6)},${d.lat.toFixed(6)}?overview=full&geometries=polyline&steps=true&alternatives=false`;
     const r = await fetchJson(url);
@@ -3989,7 +4121,7 @@ async function calcRoute(d, from, fit) {
     showPlan(plan, fit);
     if (fit) vibrate(30);
   } catch (err) {
-    if (!tm.plan && panel) panel.classList.add('hidden');
+    if (!tm.plan && panel) { panel.dataset.key = ''; renderRoutePanel(); }
     showToast(err && err.noRoute ? '🧭 Não há rota de carro/moto até esse lugar' : netErrorMsg('calcular a rota'), 'error');
   } finally { tm.busy = false; }
 }
@@ -4000,11 +4132,11 @@ function showPlan(plan, fit) {
   const panel = $('tmRoute');
   if (panel) panel.dataset.key = '';
   if (tm.map) {
-    if (tm.route) tm.route.remove();
-    if (tm.dest) tm.dest.remove();
-    tm.route = L.polyline(plan.coords, { color: '#3b82f6', weight: 7, opacity: 0.55, interactive: false }).addTo(tm.map);
+    removeRouteLayers();
+    tm.routeCase = L.polyline(plan.coords, { color: '#1558b0', weight: 10, opacity: 1, interactive: false, lineJoin: 'round' }).addTo(tm.map);
+    tm.route = L.polyline(plan.coords, { color: '#4b8ff5', weight: 6, opacity: 1, interactive: false, lineJoin: 'round' }).addTo(tm.map);
     if (tm.track) tm.track.bringToFront();
-    tm.dest = L.circleMarker([plan.dest.lat, plan.dest.lng], { radius: 9, color: '#fff', weight: 3, fillColor: '#ef4444', fillOpacity: 1, interactive: false }).addTo(tm.map);
+    tm.dest = L.marker([plan.dest.lat, plan.dest.lng], { icon: L.divIcon({ className: 'gm-icon', html: PIN_SVG, iconSize: [30, 42], iconAnchor: [15, 42] }), interactive: false, keyboard: false }).addTo(tm.map);
     if (fit) fitTripMap();
   }
   renderRoutePanel();
@@ -4013,10 +4145,14 @@ function showPlan(plan, fit) {
 function clearRoute(silent) {
   tm.plan = null;
   try { localStorage.removeItem(ROUTE_KEY); } catch (e) {}
-  if (tm.route) { tm.route.remove(); tm.route = null; }
-  if (tm.dest) { tm.dest.remove(); tm.dest = null; }
+  removeRouteLayers();
   renderRoutePanel();
   if (!silent) setMapFollow(true);
+}
+function removeRouteLayers() {
+  if (tm.routeCase) { tm.routeCase.remove(); tm.routeCase = null; }
+  if (tm.route) { tm.route.remove(); tm.route = null; }
+  if (tm.dest) { tm.dest.remove(); tm.dest = null; }
 }
 function savePlan(p) {
   const { coords, cum, ...keep } = p;
@@ -4055,13 +4191,37 @@ function routeCost(m) {
 
 /* Painel da rota. A estrutura só é refeita quando muda o estado (rota nova, navegando, fora da rota,
    chegou); a cada posição só os textos mudam, para não fechar o "passo a passo" nem perder toques. */
+/* Painel inferior (parte sempre visível) + passo a passo + faixa de navegação no topo.
+   Cada estado é montado uma vez (data-key); a cada posição do GPS só os textos mudam. */
 function renderRoutePanel() {
   const el = $('tmRoute');
   if (!el) return;
   const p = tm.plan;
-  if (!p) { el.classList.add('hidden'); el.innerHTML = ''; el.dataset.key = ''; return; }
+  const navigating = !!p && !!tripRecorder().status().active;
+  const root = $('gmRoot'), navEl = $('gmNav');
+  if (!navigating) { if (navEl) { navEl.classList.add('hidden'); navEl.innerHTML = ''; navEl.dataset.key = ''; } if (root) root.classList.remove('navigating'); }
+  if (!p) {
+    renderSteps(null);
+    if (tm.tap) {
+      if (el.dataset.key !== 'tap:' + tm.tap.lat + ',' + tm.tap.lng) {
+        el.dataset.key = 'tap:' + tm.tap.lat + ',' + tm.tap.lng;
+        el.classList.remove('hidden');
+        el.innerHTML = `
+          <div class="gm-title">📍 Local marcado</div>
+          <div class="gm-sub">${tm.tap.lat.toFixed(5)}, ${tm.tap.lng.toFixed(5)}${tm.pos ? ' • a ' + fmtDist(distanceM(tm.pos, tm.tap)) : ''}</div>
+          <div class="gm-actions">
+            <button type="button" class="btn btn-primary" onclick="routeToTap()">🧭 Traçar rota até aqui</button>
+            <button type="button" class="btn btn-ghost" onclick="clearTap()" aria-label="Fechar">✕</button>
+          </div>`;
+        layoutSheet();
+      }
+      return;
+    }
+    if (el.dataset.key === 'calc') return;
+    if (el.dataset.key !== '') { el.classList.add('hidden'); el.innerHTML = ''; el.dataset.key = ''; layoutSheet(); }
+    return;
+  }
   el.classList.remove('hidden');
-  const navigating = !!tripRecorder().status().active;
   const dest = escapeHtml(p.dest.name);
   if (!navigating) {
     const key = 'plan:' + p.at;
@@ -4069,23 +4229,23 @@ function renderRoutePanel() {
     el.dataset.key = key;
     const cost = routeCost(p.dist);
     el.innerHTML = `
-      <div class="tm-dest">🏁 <b>${dest}</b>${p.dest.label ? `<small>${escapeHtml(p.dest.label)}</small>` : ''}</div>
-      <div class="tm-sum"><b>${fmtRouteDist(p.dist)}</b> • ${fmtDur(p.dur)}${cost ? ` • ⛽ ~${fmt(cost)}` : ''}</div>
-      <div class="tm-actions">
-        <button type="button" class="btn btn-primary" onclick="startRide()">▶️ Iniciar viagem</button>
+      <div class="gm-title">${dest}</div>
+      ${p.dest.label ? `<div class="gm-sub">${escapeHtml(p.dest.label)}</div>` : ''}
+      <div class="gm-eta"><b>${fmtDur(p.dur)}</b> (${fmtRouteDist(p.dist)})${cost ? ` • ⛽ ~${fmt(cost)}` : ''}</div>
+      <div class="gm-actions">
+        <button type="button" class="btn btn-secondary" onclick="openSteps()">☰ Passo a passo</button>
         <button type="button" class="btn btn-secondary" onclick="openNav('google')">🧭 Google Maps</button>
         <button type="button" class="btn btn-secondary" onclick="openNav('waze')">Waze</button>
         <button type="button" class="btn btn-ghost" onclick="clearRoute()" aria-label="Limpar rota">✕</button>
-      </div>
-      <details class="tm-steps"><summary>Passo a passo (${p.steps.length})</summary>
-        ${p.steps.map(s => `<div class="tm-step"><span>${s.icon}</span><div>${escapeHtml(s.text)}${s.dist ? `<small>${fmtRouteDist(s.dist)}</small>` : ''}</div></div>`).join('')}
-      </details>
-      <p class="hint" style="margin:var(--sp-2) 0 0">Tempo estimado para carro. Rota: OSRM / © OpenStreetMap.</p>`;
+      </div>`;
+    renderSteps(p);
+    layoutSheet();
     return;
   }
+  if (root) root.classList.add('navigating');
   const prog = tm.pos ? routeProgress(p, tm.pos) : null;
   if (!prog) {
-    if (el.dataset.key !== 'wait:' + p.at) { el.dataset.key = 'wait:' + p.at; el.innerHTML = `<div class="tm-dest">🏁 <b>${dest}</b></div><p class="hint" style="margin:0">📍 Aguardando sua localização...</p>`; }
+    if (el.dataset.key !== 'wait:' + p.at) { el.dataset.key = 'wait:' + p.at; el.innerHTML = `<div class="gm-title">${dest}</div><div class="gm-sub">📍 Aguardando sua localização...</div>`; layoutSheet(); }
     return;
   }
   const arrived = prog.remain < 40 || distanceM(tm.pos, p.dest) < 40;
@@ -4096,27 +4256,100 @@ function renderRoutePanel() {
   const key = `nav:${p.at}:${arrived ? 'a' : off ? 'o' : 'n'}`;
   if (el.dataset.key !== key) {
     el.dataset.key = key;
+    navEl.dataset.key = key;
+    navEl.classList.remove('hidden');
+    navEl.innerHTML = arrived
+      ? `<div class="tm-next"><span class="tm-next-icon">🏁</span><div><small>Você chegou!</small><b>${dest}</b></div></div>`
+      : `<div class="tm-next${off ? ' tm-off' : ''}"><span class="tm-next-icon" id="tmNextIcon"></span><div><small id="tmNextSub"></small><b id="tmNextText"></b></div></div>`;
     el.innerHTML = arrived ? `
-      <div class="tm-next"><span class="tm-next-icon">🏁</span><div><b>Você chegou!</b><small>${dest}</small></div></div>
-      <div class="tm-actions"><button type="button" class="btn btn-danger" onclick="stopRide()">⏹️ Encerrar viagem</button><button type="button" class="btn btn-ghost" onclick="clearRoute(true)">Limpar rota</button></div>`
+      <div class="gm-title">Você chegou! 🏁</div>
+      <div class="gm-sub">${dest}</div>
+      <div class="gm-actions"><button type="button" class="btn btn-danger" onclick="stopRide()">⏹️ Encerrar viagem</button><button type="button" class="btn btn-ghost" onclick="clearRoute(true)">Limpar rota</button></div>`
       : `
-      <div class="tm-next${off ? ' tm-off' : ''}"><span class="tm-next-icon" id="tmNextIcon"></span><div><b id="tmNextText"></b><small id="tmNextSub"></small></div></div>
-      <div class="tm-sum">Faltam <b id="tmRemain"></b> • chegada ~<span id="tmEta"></span> • 🏁 ${dest}</div>
-      <div class="tm-actions">
+      <div class="gm-eta"><b id="tmEtaMin"></b> • <span id="tmRemainKm"></span> • chegada <span id="tmEta"></span></div>
+      <div class="gm-sub">Faltam <span id="tmRemain"></span> até 🏁 ${dest}</div>
+      <div class="gm-actions">
         ${off ? '<button type="button" class="btn btn-primary" onclick="recalcRoute()">🔄 Recalcular</button>' : ''}
         <button type="button" class="btn btn-secondary" onclick="openNav('google')">🧭 Google Maps</button>
         <button type="button" class="btn btn-secondary" onclick="openNav('waze')">Waze</button>
         <button type="button" class="btn btn-ghost" onclick="clearRoute(true)" aria-label="Limpar rota">✕</button>
       </div>`;
+    layoutSheet();
   }
   if (arrived) return;
   const next = p.steps.find(s => s.at > prog.along + 8) || p.steps[p.steps.length - 1];
-  const eta = Date.now() + p.dur * (prog.remain / (prog.total || 1)) * 1000;
+  const left = p.dur * (prog.remain / (prog.total || 1));
   $('tmNextIcon').textContent = off ? '⚠️' : next ? next.icon : '⬆️';
   $('tmNextText').textContent = off ? 'Fora da rota' : next ? next.text : 'Siga a rota';
   $('tmNextSub').textContent = off ? `a ${fmtRouteDist(prog.off)} da rota` : next ? 'em ' + fmtRouteDist(Math.max(0, next.at - prog.along)) : '';
   $('tmRemain').textContent = fmtRouteDist(prog.remain);
-  $('tmEta').textContent = fmtHour(eta);
+  $('tmRemainKm').textContent = fmtRouteDist(prog.remain);
+  $('tmEtaMin').textContent = fmtDur(left);
+  $('tmEta').textContent = '~' + fmtHour(Date.now() + left * 1000);
+}
+
+/* Passo a passo (na parte de baixo do painel) */
+function renderSteps(p) {
+  const el = $('tmSteps');
+  if (!el) return;
+  const key = p ? 'steps:' + p.at : '';
+  if (el.dataset.key === key) return;
+  el.dataset.key = key;
+  el.classList.toggle('hidden', !p);
+  el.innerHTML = p ? `<h4>Passo a passo (${p.steps.length})</h4>
+    ${p.steps.map(s => `<div class="tm-step"><span>${s.icon}</span><div>${escapeHtml(s.text)}${s.dist ? `<small>${fmtRouteDist(s.dist)}</small>` : ''}</div></div>`).join('')}
+    <p class="hint" style="margin:var(--sp-2) 0 0">Tempo estimado para carro. Rota: OSRM / © OpenStreetMap.</p>` : '';
+}
+function openSteps() { setSheet('full'); const m = $('gmMore'); if (m) m.scrollTop = 0; }
+
+/* ---------- painel inferior: arrastar para cima/baixo ---------- */
+function setSheet(state) {
+  const sh = $('gmSheet');
+  if (!sh) return;
+  sh.dataset.state = state === 'full' ? 'full' : 'peek';
+  sh.style.transform = '';
+  if (state !== 'full') { const m = $('gmMore'); if (m) m.scrollTop = 0; }
+}
+function toggleSheet() { const sh = $('gmSheet'); if (sh) setSheet(sh.dataset.state === 'full' ? 'peek' : 'full'); }
+/* altura da parte sempre visível: os botões do mapa ficam logo acima dela */
+function layoutSheet() {
+  const root = $('gmRoot'), grab = $('gmGrab');
+  if (!root || !grab || !grab.offsetHeight) return;
+  const h = Math.min(grab.offsetHeight, root.clientHeight * 0.6);
+  root.style.setProperty('--peek', Math.round(h) + 'px');
+}
+function setupSheet() {
+  const sh = $('gmSheet'), grab = $('gmGrab');
+  if (!sh || sh.dataset.ready) return;
+  sh.dataset.ready = '1';
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(layoutSheet).observe(grab);
+  window.addEventListener('resize', layoutSheet);
+  let y0 = null, t0 = 0, base = 0, moved = false, last = 0;
+  const range = () => sh.offsetHeight - grab.offsetHeight;
+  grab.addEventListener('pointerdown', e => {
+    if (e.target.closest('button,a,input,select,textarea,summary')) return;
+    y0 = e.clientY; last = y0; t0 = Date.now(); moved = false;
+    base = sh.dataset.state === 'full' ? 0 : range();
+  });
+  window.addEventListener('pointermove', e => {
+    if (y0 == null) return;
+    const dy = e.clientY - y0;
+    if (!moved && Math.abs(dy) < 6) return;
+    if (!moved) { moved = true; sh.classList.add('dragging'); }
+    last = e.clientY;
+    sh.style.transform = `translateY(${Math.max(0, Math.min(range(), base + dy))}px)`;
+  });
+  const end = () => {
+    if (y0 == null) return;
+    const dy = last - y0, v = dy / Math.max(1, Date.now() - t0);
+    y0 = null;
+    sh.classList.remove('dragging');
+    if (!moved) return;
+    const pos = Math.max(0, Math.min(range(), base + dy));
+    setSheet(v < -0.4 ? 'full' : v > 0.4 ? 'peek' : pos < range() / 2 ? 'full' : 'peek');
+  };
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
 }
 
 function recalcRoute() {

@@ -249,44 +249,71 @@
     </section>
 
     <!-- VIAGENS -->
-    <section class="page" id="page-rides">
-      <div class="page-header">
-        <h1 class="page-title">🛰️ Viagens</h1>
-        <p class="page-subtitle">Mapa ao vivo, rota até o destino e gravação do percurso</p>
-      </div>
-      <div class="card tm-card">
-        <form class="tm-search" onsubmit="searchPlace(event)" autocomplete="off">
-          <input type="search" class="form-control" id="tmQuery" placeholder="Para onde?" enterkeyhint="search" maxlength="120" aria-label="Buscar destino">
-          <button type="submit" class="btn btn-primary" aria-label="Buscar">🔍</button>
-        </form>
-        <div class="tm-results hidden" id="tmResults"></div>
-        <p class="hint hidden" id="tmStatus" style="margin:var(--sp-2) 0 0"></p>
-        <div class="tm-wrap">
-          <div class="tm-map" id="tripMap"></div>
-          <div class="tm-ctrl">
-            <button type="button" class="map-btn" id="tmFollowBtn" onclick="setMapFollow(true)" aria-label="Seguir minha posição">📍</button>
-            <button type="button" class="map-btn" onclick="fitTripMap()" aria-label="Ver tudo">🗺️</button>
-          </div>
-          <div class="tm-ridebar" id="tmRideBar"></div>
+    <section class="page page-map" id="page-rides">
+      <div class="gm" id="gmRoot">
+        <div class="gm-map" id="tripMap"></div>
+
+        <!-- busca flutuante -->
+        <div class="gm-top" id="gmTop">
+          <form class="gm-search tm-search" onsubmit="searchPlace(event)" autocomplete="off">
+            <button type="submit" class="gm-search-btn" aria-label="Buscar"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
+            <input type="search" id="tmQuery" placeholder="Pesquise aqui" enterkeyhint="search" maxlength="120" aria-label="Buscar destino" oninput="onSearchInput()">
+            <button type="button" class="gm-search-btn gm-clear hidden" id="tmClear" onclick="clearSearch()" aria-label="Limpar busca"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+          </form>
+          <div class="gm-results tm-results hidden" id="tmResults"></div>
+          <div class="gm-chip hidden" id="tmStatus"></div>
         </div>
-        <p class="hint" style="margin:var(--sp-2) 0 0">Toque no mapa para traçar a rota até um ponto.</p>
-        <div class="tm-route hidden" id="tmRoute"></div>
+        <!-- próxima manobra (navegando) -->
+        <div class="gm-nav hidden" id="gmNav"></div>
+
+        <!-- camadas -->
+        <div class="gm-side">
+          <button type="button" class="gm-fab" id="gmLayerBtn" onclick="toggleLayerMenu()" aria-label="Tipo de mapa"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m11.99 18.54-7.37-5.73L3 14.07l9 7 9-7-1.63-1.27-7.38 5.74zM12 16l7.36-5.73L21 9l-9-7-9 7 1.63 1.27L12 16z"/></svg></button>
+          <div class="gm-layers hidden" id="gmLayers">
+            <div class="gm-layers-title">Tipo de mapa</div>
+            <div class="gm-layers-grid">
+              <button type="button" data-layer="padrao" onclick="setMapLayer('padrao')"><span class="gm-thumb gm-thumb-padrao"></span>Padrão</button>
+              <button type="button" data-layer="escuro" onclick="setMapLayer('escuro')"><span class="gm-thumb gm-thumb-escuro"></span>Escuro</button>
+              <button type="button" data-layer="satelite" onclick="setMapLayer('satelite')"><span class="gm-thumb gm-thumb-satelite"></span>Satélite</button>
+            </div>
+          </div>
+        </div>
+        <!-- ver tudo / minha localização -->
+        <div class="gm-fabs tm-ctrl">
+          <button type="button" class="gm-fab map-btn" onclick="fitTripMap()" aria-label="Ver tudo"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 5v4h2V5h4V3H5c-1.1 0-2 .9-2 2zm2 10H3v4c0 1.1.9 2 2 2h4v-2H5v-4zm14 4h-4v2h4c1.1 0 2-.9 2-2v-4h-2v4zm0-16h-4v2h4v4h2V5c0-1.1-.9-2-2-2z"/></svg></button>
+          <button type="button" class="gm-fab map-btn gm-locate" id="tmFollowBtn" onclick="setMapFollow(true)" aria-label="Minha localização"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
+        </div>
+
+        <!-- painel inferior (arraste para cima) -->
+        <div class="gm-sheet" id="gmSheet" data-state="peek">
+          <div class="gm-grab" id="gmGrab">
+            <div class="gm-handle" onclick="toggleSheet()" role="button" aria-label="Abrir ou fechar o painel"><span></span></div>
+            <div class="gm-peek" id="gmPeek">
+              <div class="tm-route hidden" id="tmRoute"></div>
+              <div class="gm-ride" id="tmRideBar"></div>
+            </div>
+          </div>
+          <div class="gm-more" id="gmMore">
+            <div class="card tm-steps-card hidden" id="tmSteps"></div>
+            <div class="card ride-live" id="rideLive"></div>
+            <div class="card ride-battery hidden" id="rideBattery">
+              <p style="margin:0 0 var(--sp-3)">🔋 <b>Libere o app da economia de bateria</b> para o Android não parar a gravação com a tela desligada.</p>
+              <button class="btn btn-secondary btn-block" onclick="openBatterySettings()">Liberar nas configurações</button>
+              <p class="hint" style="margin:var(--sp-2) 0 0">Em alguns celulares (Xiaomi, Samsung, Motorola) também é preciso deixar o app "sem restrições" em Bateria.</p>
+            </div>
+            <div class="card hidden" id="rideSummary"></div>
+            <div class="chip-row" id="rideTabs">
+              <button type="button" class="btn btn-sm btn-primary" data-f="all" onclick="setRideFilter('all')">Todas</button>
+              <button type="button" class="btn btn-sm btn-secondary" data-f="pessoal" onclick="setRideFilter('pessoal')">🏠 Pessoal</button>
+              <button type="button" class="btn btn-sm btn-secondary" data-f="trabalho" onclick="setRideFilter('trabalho')">💼 Trabalho</button>
+              <button type="button" class="btn btn-sm btn-secondary" data-f="passeio" onclick="setRideFilter('passeio')">🏞️ Passeio</button>
+            </div>
+            <div class="list" id="ridesList"></div>
+            <p class="hint" id="rideOdoHint"></p>
+            <p class="hint">Toque no mapa para marcar um ponto e traçar a rota até ele.</p>
+          </div>
+        </div>
       </div>
-      <div class="card ride-live" id="rideLive"></div>
-      <div class="card ride-battery hidden" id="rideBattery">
-        <p style="margin:0 0 var(--sp-3)">🔋 <b>Libere o app da economia de bateria</b> para o Android não parar a gravação com a tela desligada.</p>
-        <button class="btn btn-secondary btn-block" onclick="openBatterySettings()">Liberar nas configurações</button>
-        <p class="hint" style="margin:var(--sp-2) 0 0">Em alguns celulares (Xiaomi, Samsung, Motorola) também é preciso deixar o app "sem restrições" em Bateria.</p>
-      </div>
-      <div class="card hidden" id="rideSummary"></div>
-      <div class="chip-row" id="rideTabs">
-        <button type="button" class="btn btn-sm btn-primary" data-f="all" onclick="setRideFilter('all')">Todas</button>
-        <button type="button" class="btn btn-sm btn-secondary" data-f="pessoal" onclick="setRideFilter('pessoal')">🏠 Pessoal</button>
-        <button type="button" class="btn btn-sm btn-secondary" data-f="trabalho" onclick="setRideFilter('trabalho')">💼 Trabalho</button>
-        <button type="button" class="btn btn-sm btn-secondary" data-f="passeio" onclick="setRideFilter('passeio')">🏞️ Passeio</button>
-      </div>
-      <div class="list" id="ridesList"></div>
-      <p class="hint" id="rideOdoHint"></p>
     </section>
 
     <!-- DESPESAS -->
@@ -625,7 +652,7 @@
   <div class="drawer-header">
     <div class="drawer-brand">
       <span class="drawer-brand-icon">🏍️</span>
-      <div><h2>MotoGestão PRO</h2><small>v7.6 • Manutenção e gastos</small></div>
+      <div><h2>MotoGestão PRO</h2><small>v7.7 • Manutenção e gastos</small></div>
     </div>
     <div class="drawer-user">
       <div class="drawer-user-greeting" id="drawerMoto">Olá!</div>

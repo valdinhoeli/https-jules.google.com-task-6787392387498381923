@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Monta www/index.html (arquivo único) a partir de src/styles.css, src/body.html, src/crypto.js e src/app.js.
-Inclui a biblioteca de mapas Leaflet (src/vendor, licença BSD-2) para funcionar sem depender de CDN."""
+Inclui a biblioteca de mapas Leaflet (src/vendor, licença BSD-2) para funcionar sem depender de CDN.
+O MapLibre (mapa vetorial, ~1 MB, BSD-3) é copiado para www/vendor/ e só é carregado ao abrir Viagens."""
+import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -39,6 +41,10 @@ def main() -> None:
         + "\n\n<script>\n" + read("vendor/leaflet.js") + "\n</script>"
         + "\n<script>\n" + js + "\n</script>\n</body>\n</html>\n"
     )
+    vendor = ROOT / "www" / "vendor"
+    vendor.mkdir(exist_ok=True)
+    for f in ("maplibre-gl.js", "maplibre-gl.css", "leaflet-maplibre-gl.js"):
+        shutil.copyfile(SRC / "vendor" / "maplibre" / f, vendor / f)
     out = ROOT / "www" / "index.html"
     out.write_text(html, encoding="utf-8")
     print(f"{out.relative_to(ROOT)}: {len(html.encode('utf-8')) // 1024} KB")
