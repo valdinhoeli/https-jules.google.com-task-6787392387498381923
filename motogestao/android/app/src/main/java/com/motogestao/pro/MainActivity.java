@@ -99,6 +99,8 @@ public class MainActivity extends AppCompatActivity {
     private long geoMaxAge;
     private boolean geoWaitingPermission;
     private String tripPendingId;
+    private boolean tripPendingWork;
+    private float tripPendingMinSpd;
 
     // Localização contínua para o mapa da tela de Viagens (só com o app aberto nessa tela)
     private boolean watchWanted;
@@ -273,7 +275,7 @@ public class MainActivity extends AppCompatActivity {
             if (tripPendingId != null) {
                 String id = tripPendingId;
                 tripPendingId = null;
-                if (granted) beginTrip(id);
+                if (granted) beginTrip(id, tripPendingWork, tripPendingMinSpd);
                 else sendJsResult(id, "{\"error\":\"" + deniedCode() + "\"}");
             }
         });
@@ -600,24 +602,26 @@ public class MainActivity extends AppCompatActivity {
 
     /* ---------- Gravação de viagem ---------- */
 
-    private void requestTripStart(String id) {
+    private void requestTripStart(String id, boolean work, float minSpd) {
         if (TripStore.isActive(this)) {
             sendJsResult(id, "{\"ok\":true}");
             return;
         }
         if (!hasLocationPermission()) {
             tripPendingId = id;
+            tripPendingWork = work;
+            tripPendingMinSpd = minSpd;
             locationPermission.launch(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION});
             return;
         }
-        beginTrip(id);
+        beginTrip(id, work, minSpd);
     }
 
-    private void beginTrip(String id) {
+    private void beginTrip(String id, boolean work, float minSpd) {
         LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
         if (lm == null) { sendJsResult(id, "{\"error\":\"unavailable\"}"); return; }
         if (!LocationManagerCompat.isLocationEnabled(lm)) { sendJsResult(id, "{\"error\":\"off\"}"); return; }
-        TripStore.begin(this);
+        TripStore.begin(this, work, minSpd);
         try {
             TripService.start(this);
         } catch (Exception e) {
@@ -873,7 +877,15 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void tripStart(String id) {
             if (id == null || !id.matches("[A-Za-z0-9_]{1,32}")) return;
-            runOnUiThread(() -> requestTripStart(id));
+            runOnUiThread(() -> requestTripStart(id, false, 0f));
+        }
+
+        /** Modo trabalho: grava o dia todo, marcando o percurso só acima de minKmh (km/h). */
+        @JavascriptInterface
+        public void tripStartWork(String id, double minKmh) {
+            if (id == null || !id.matches("[A-Za-z0-9_]{1,32}")) return;
+            float min = (float) (Math.max(1, Math.min(60, minKmh)) / 3.6);
+            runOnUiThread(() -> requestTripStart(id, true, min));
         }
 
         /** Situação da gravação: ativa, km, velocidade, sinal do GPS... */

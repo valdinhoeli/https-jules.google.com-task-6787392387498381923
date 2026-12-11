@@ -1,7 +1,7 @@
 /* =====================================================
-   MotoGestão PRO v7.7 — manutenção e gastos da moto
+   MotoGestão PRO v8.0 — manutenção e gastos da moto
    ===================================================== */
-const APP_VERSION = '7.7';
+const APP_VERSION = '8.0';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -9,8 +9,11 @@ const DEFAULT_SETTINGS = {
   fuelPrice: 6.00, consumption: 35, currentKm: 0,
   monthlyBudget: 0, tank: 0,
   model: '', plate: '', year: '',
+  cc: 0, bikeType: '',
   reminders: true,
-  tripOdometer: true
+  tripOdometer: true,
+  workMinSpeed: 10,   // modo trabalho: marca o percurso acima desta velocidade (km/h)
+  radarAlert: true
 };
 
 const APP = {
@@ -285,7 +288,8 @@ function normalizeState() {
   const s = Object.assign({}, DEFAULT_SETTINGS, APP.settings || {});
   APP.settings = {};
   Object.keys(DEFAULT_SETTINGS).forEach(k => { APP.settings[k] = s[k]; });
-  ['fuelPrice', 'consumption', 'currentKm', 'monthlyBudget', 'tank'].forEach(k => { APP.settings[k] = +APP.settings[k] || 0; });
+  ['fuelPrice', 'consumption', 'currentKm', 'monthlyBudget', 'tank', 'cc'].forEach(k => { APP.settings[k] = +APP.settings[k] || 0; });
+  APP.settings.workMinSpeed = Math.max(3, Math.min(60, +APP.settings.workMinSpeed || DEFAULT_SETTINGS.workMinSpeed));
   if (!APP.settings.consumption) APP.settings.consumption = DEFAULT_SETTINGS.consumption;
   if (!['month', '3months', 'year', 'all'].includes(APP.dashPeriod)) APP.dashPeriod = 'month';
 
@@ -696,6 +700,7 @@ const PAGE_INFO = {
   fuel: { title: 'Combustível', sub: 'Abastecimentos' },
   maintenance: { title: 'Manutenção', sub: 'Revisões e trocas' },
   reminders: { title: 'Lembretes', sub: 'Quanto falta' },
+  expert: { title: 'Especialista', sub: 'Cuidados da moto' },
   stations: { title: 'Postos', sub: 'Preço e rendimento' },
   rides: { title: 'Viagens', sub: 'Mapa, rotas e GPS' },
   expenses: { title: 'Despesas', sub: 'Outros gastos' },
@@ -718,6 +723,7 @@ const PAGE_RENDERERS = {
   fuel: renderFuel,
   maintenance: () => { renderMaintenanceItems(); renderMaintenanceHistory(); },
   reminders: renderReminders,
+  expert: renderExpert,
   stations: renderStations,
   rides: renderRides,
   expenses: renderExpenses,
@@ -920,6 +926,7 @@ function setDashPeriod(p) {
 function updateDashboard() {
   if (!$('dTotal')) return;
   updateMotoInfo();
+  renderExpertMini();
   const p = APP.dashPeriod || 'month';
   document.querySelectorAll('#dashPeriodTabs .tab').forEach(t => t.classList.toggle('active', t.dataset.p === p));
   const range = periodRange(p);
@@ -3066,6 +3073,10 @@ function saveSettings(e) {
     model: $('setModel').value.trim(),
     plate: $('setPlate').value.trim().toUpperCase(),
     year: $('setYear').value,
+    cc: num('setCc'),
+    bikeType: $('setBikeType').value,
+    workMinSpeed: Math.max(3, Math.min(60, num('setWorkSpeed') || DEFAULT_SETTINGS.workMinSpeed)),
+    radarAlert: $('setRadarAlert').checked,
     tank: num('setTank'),
     fuelPrice: num('setFuel'),
     consumption: num('setCons') || DEFAULT_SETTINGS.consumption,
@@ -3092,6 +3103,11 @@ function loadSettingsForm() {
   set('setYear', s.year);
   set('setKm', s.currentKm || '');
   set('setTank', s.tank || '');
+  set('setCc', s.cc || '');
+  set('setBikeType', s.bikeType || '');
+  set('setWorkSpeed', s.workMinSpeed);
+  if ($('setRadarAlert')) $('setRadarAlert').checked = s.radarAlert !== false;
+  if ($('setProfileHint')) { const pr = motoProfile(); $('setProfileHint').textContent = `Reconhecida como ${pr.cc} cc (${pr.ccFrom}) • ${MOTO_TYPES[pr.type]}. Usado na velocidade ideal e nas dicas do Especialista.`; }
   set('setFuel', s.fuelPrice);
   set('setCons', s.consumption);
   set('setBudget', s.monthlyBudget || '');
@@ -3152,6 +3168,13 @@ let editingRideId = null;
 function tripAcceptFix(st, f) {
   st.lastFix = f.t; st.acc = f.acc;
   st.curSpd = f.spd != null && f.spd >= 0 ? f.spd : null;
+  if (st.work) { // modo trabalho: só marca o percurso andando acima da velocidade mínima
+    const r = st.raw;
+    let moving = st.curSpd;
+    if (moving == null && r && f.t > r.t) moving = distanceM(r, f) / ((f.t - r.t) / 1000);
+    st.raw = { t: f.t, lat: f.lat, lng: f.lng };
+    if (moving == null || moving < (st.minSpd || 0)) return false;
+  }
   if (!(f.acc <= TRIP_MAX_ACC)) return false;
   const last = st.pts[st.pts.length - 1];
   let d = 0;
@@ -3187,11 +3210,12 @@ const webTrip = {
     }, { enableHighAccuracy: true, maximumAge: 0 });
   },
   watchOff() { if (this.watch != null && navigator.geolocation) navigator.geolocation.clearWatch(this.watch); this.watch = null; },
-  start() {
+  start(opts = {}) {
     if (!navigator.geolocation) return Promise.reject({ code: 0 });
     this.st = { active: true, start: Date.now(), dist: 0, count: 0, maxSpd: 0, curSpd: null, lastFix: 0, acc: 0, pts: [] };
+    if (opts.work) { this.st.work = true; this.st.minSpd = opts.minKmh / 3.6; }
     // começa do ponto em que o mapa já está (o navegador pode demorar a mandar a 1ª posição a um 2º leitor)
-    if (typeof tm !== 'undefined' && tm.pos && Date.now() - tm.pos.t < 15000) tripAcceptFix(this.st, { t: Date.now(), lat: tm.pos.lat, lng: tm.pos.lng, acc: tm.pos.acc, spd: null });
+    if (!opts.work && typeof tm !== 'undefined' && tm.pos && Date.now() - tm.pos.t < 15000) tripAcceptFix(this.st, { t: Date.now(), lat: tm.pos.lat, lng: tm.pos.lng, acc: tm.pos.acc, spd: null });
     this.save(); this.watchOn();
     return Promise.resolve({ ok: true });
   },
@@ -3205,7 +3229,7 @@ const webTrip = {
   stop() {
     const st = this.load();
     this.watchOff(); this.clear();
-    return st && st.active ? { start: st.start, end: Date.now(), points: st.pts } : { empty: true };
+    return st && st.active ? { start: st.start, end: Date.now(), points: st.pts, work: !!st.work, byUser: true } : { empty: true };
   },
   points(from) { const st = this.load(); return st && st.pts ? st.pts.slice(from) : []; },
   discard() { this.watchOff(); this.clear(); },
@@ -3214,11 +3238,12 @@ const webTrip = {
 
 /* Gravação pelo app Android (TripService) */
 const nativeTrip = {
-  start() {
+  start(opts = {}) {
     return new Promise((resolve, reject) => {
       const id = 't' + (++nativeGeoSeq);
       nativeGeo[id] = { resolve, reject, timer: setTimeout(() => { if (nativeGeo[id]) { delete nativeGeo[id]; reject({ code: 3, reason: 'timeout' }); } }, 120000) };
-      window.AndroidBridge.tripStart(id);
+      if (opts.work && window.AndroidBridge.tripStartWork) window.AndroidBridge.tripStartWork(id, opts.minKmh);
+      else window.AndroidBridge.tripStart(id);
     });
   },
   resume() {},
@@ -3331,17 +3356,25 @@ function applyRideOdometer(ride) {
 }
 
 /* ---------- ações ---------- */
-async function startRide() {
+const WORK_KEY = 'mg5_work'; // modo trabalho ligado pelo usuário (religa se o Android parar o serviço)
+const workWanted = () => { try { return localStorage.getItem(WORK_KEY) === '1'; } catch (e) { return false; } };
+function setWorkWanted(on) { try { if (on) localStorage.setItem(WORK_KEY, '1'); else localStorage.removeItem(WORK_KEY); } catch (e) {} }
+
+function startWork() { return startRide({ work: true }); }
+
+async function startRide(opts = {}) {
   const rec = tripRecorder();
   const st = rec.status();
   if (st.pending) { finishRide(); return; } // encerrada pela notificação: salva antes de começar outra
   if (st.active) { navigateTo('rides'); return; }
-  const btn = $('rideStartBtn');
+  const work = !!opts.work, minKmh = APP.settings.workMinSpeed || DEFAULT_SETTINGS.workMinSpeed;
+  const btn = $(work ? 'tmWorkBtn' : 'tmStartBtn');
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Iniciando...'; }
   try {
-    const r = await rec.start();
+    const r = await rec.start(work ? { work: true, minKmh } : {});
+    setWorkWanted(work);
     vibrate([60, 40, 60]);
-    showToast('🛰️ Gravando a viagem. Boa viagem!', 'success');
+    if (!opts.silent) showToast(work ? `💼 Modo trabalho ligado: o percurso é marcado quando você passa de ${minKmh} km/h` : '🛰️ Gravando a viagem. Boa viagem!', 'success');
     if (tm.map && tm.pos) setMapFollow(true);
     if (r && r.approx) showToast('⚠️ Só a localização aproximada foi permitida: permita "Localização precisa" para gravar o percurso', 'warning');
     ensureRideTimer();
@@ -3352,12 +3385,15 @@ async function startRide() {
 }
 
 function stopRide() {
-  if (!confirm('Encerrar e salvar a viagem?')) return;
+  const work = !!tripRecorder().status().work;
+  if (!confirm(work ? 'Desligar o modo trabalho e salvar o percurso?' : 'Encerrar e salvar a viagem?')) return;
+  setWorkWanted(false);
   finishRide();
 }
 
 function discardRide() {
   if (!confirm('Descartar esta viagem? O percurso gravado será apagado.')) return;
+  setWorkWanted(false);
   tripRecorder().discard();
   stopRideTimer();
   renderRides();
@@ -3367,20 +3403,24 @@ function discardRide() {
 function finishRide() {
   const data = tripRecorder().stop();
   stopRideTimer();
+  // modo trabalho parado pelo Android (não pelo usuário): salva o que foi gravado e religa
+  const resumeWork = !!(data && data.work && data.byUser === false && workWanted());
+  if (resumeWork) setTimeout(() => startRide({ work: true, silent: true }).then(() => showToast('💼 Modo trabalho continua ligado', 'info')), 300);
   const ride = buildRide(data);
   if (!ride) {
     renderRides();
-    if (!data || !data.empty) showToast('Viagem muito curta (menos de 100 m): não foi salva', 'warning');
+    if (!resumeWork && (!data || !data.empty)) showToast(data && data.work ? 'Modo trabalho desligado: nenhum trecho acima da velocidade mínima' : 'Viagem muito curta (menos de 100 m): não foi salva', 'warning');
     return;
   }
+  if (data.work) { ride.purpose = 'trabalho'; ride.work = true; ride.name = 'Trabalho ' + fmtDate(ride.date).slice(0, 5); }
   if (tm.plan) { ride.destName = tm.plan.dest.name; clearRoute(true); } // viagem terminou: rota cumprida
   applyRideOdometer(ride);
   APP.rides.push(ride);
   persist();
   afterDataChange();
   vibrate([50, 50, 50]);
-  showToast(`🏁 Viagem salva: ${fmtNum(ride.dist)} km${ride.odoKm ? ` • odômetro ${fmtKm(APP.settings.currentKm)} km` : ''}`, 'success');
-  openRide(ride.id);
+  showToast(`🏁 ${ride.work ? 'Percurso de trabalho salvo' : 'Viagem salva'}: ${fmtNum(ride.dist)} km${ride.odoKm ? ` • odômetro ${fmtKm(APP.settings.currentKm)} km` : ''}`, 'success');
+  if (!resumeWork) openRide(ride.id);
 }
 
 /* Atualiza a tela a cada 2 s enquanto grava; salva a viagem encerrada pela notificação */
@@ -3389,7 +3429,7 @@ function rideTick() {
   const st = tripRecorder().status();
   if (st.pending) { finishRide(); return; }
   updateRideLive(st);
-  if (!st.active) stopRideTimer();
+  if (!st.active) { stopRideTimer(); try { updateSpeedHud(); } catch (e) {} }
 }
 function ensureRideTimer() {
   if (!rideTimer) rideTimer = setInterval(rideTick, 2000);
@@ -3401,6 +3441,8 @@ function initRides() {
   rec.resume();
   const st = rec.status();
   if (st.active || st.pending) ensureRideTimer();
+  // modo trabalho que ficou desligado sem o usuário encerrar (ex.: celular reiniciou): religa
+  else if (workWanted()) setTimeout(() => startRide({ work: true, silent: true }).then(() => { if (tripRecorder().status().active) showToast('💼 Modo trabalho religado', 'info'); }), 800);
 }
 
 /* ---------- tela ---------- */
@@ -3453,19 +3495,32 @@ function updateRideLive(st) {
   if (el.dataset.mode !== 'live') {
     el.dataset.mode = 'live';
     el.innerHTML = `
-      <div class="ride-rec"><span class="rec-dot"></span> <span id="rlSince"></span></div>
+      <div class="ride-rec">${st.work ? '💼 <b>Modo trabalho</b> •' : '<span class="rec-dot"></span>'} <span id="rlSince"></span></div>
       <div class="ride-big"><span id="rlDist">0,00</span> <small>km</small></div>
       <div class="st-grid ride-grid">
         <div><span>Tempo</span><b id="rlTime">0:00:00</b></div>
         <div><span>Agora</span><b id="rlCur">0 km/h</b></div>
         <div><span>Máxima</span><b id="rlMax">0 km/h</b></div>
+        <div><span>Média</span><b id="rlAvg">—</b></div>
+        <div><span>Combustível</span><b id="rlFuel">—</b></div>
+        <div><span>Autonomia</span><b id="rlRange">—</b></div>
       </div>
-      <p class="hint" style="margin:var(--sp-3) 0" id="rlSignal"></p>
+      <p class="hint" style="margin:var(--sp-2) 0 0" id="rlIdeal"></p>
+      <p class="hint" style="margin:var(--sp-2) 0 var(--sp-3)" id="rlSignal"></p>
       <div class="form-row">
         <button class="btn btn-secondary" onclick="discardRide()">🗑️ Descartar</button>
-        <button class="btn btn-danger" onclick="stopRide()">⏹️ Encerrar</button>
+        <button class="btn btn-danger" onclick="stopRide()">⏹️ ${st.work ? 'Desligar' : 'Encerrar'}</button>
       </div>`;
   }
+  const km = st.dist / 1000, pts = syncLivePoints(st);
+  const mov = liveMovingSec(pts);
+  $('rlAvg').textContent = mov > 30 && km > 0.2 ? Math.round(km / (mov / 3600)) + ' km/h' : '—';
+  const kml = currentConsumption(), liters = kml > 0 ? km / kml : 0;
+  $('rlFuel').textContent = liters > 0 ? fmtNum(liters, 2) + ' L' + (APP.settings.fuelPrice ? ' • ' + fmt(liters * APP.settings.fuelPrice) : '') : '—';
+  const fr = fuelRange(APP.settings.tripOdometer === false ? 0 : km);
+  $('rlRange').textContent = fr && fr.remain != null ? '~' + Math.round(fr.remain) + ' km' : fr ? 'até ' + Math.round(fr.total) + ' km' : '—';
+  const ideal = idealSpeed();
+  $('rlIdeal').textContent = `🎯 Velocidade ideal para ${motoProfile().cc} cc: ${ideal.min}–${ideal.max} km/h (economia e menos desgaste)` + (st.work ? ` • marca só acima de ${Math.round((st.minSpd || 0) * 3.6) || APP.settings.workMinSpeed} km/h` : '');
   const elapsed = (Date.now() - st.start) / 1000;
   const cur = st.curSpd != null && Date.now() - st.lastFix < 10000 ? st.curSpd * 3.6 : 0;
   $('rlSince').textContent = 'Gravando desde ' + fmtHour(st.start);
@@ -3475,20 +3530,33 @@ function updateRideLive(st) {
   $('rlMax').textContent = Math.round((st.maxSpd || 0) * 3.6) + ' km/h';
   $('rlSignal').textContent = gpsSignalText(st);
   renderMapRideBar(st);
-  try { updateTripMapTrack(syncLivePoints(st)); renderRoutePanel(); } catch (e) { console.warn('mapa', e); } // percurso no mapa da tela
+  try { updateTripMapTrack(pts); renderRoutePanel(); updateSpeedHud(); } catch (e) { console.warn('mapa', e); } // percurso no mapa da tela
+}
+
+/* Tempo em movimento da viagem em gravação (calculado só sobre os pontos novos) */
+let liveMov = { start: 0, n: 0, sec: 0 };
+function liveMovingSec(pts) {
+  if (liveMov.start !== liveRoute.start) liveMov = { start: liveRoute.start, n: 0, sec: 0 };
+  for (let i = Math.max(1, liveMov.n); i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], dt = (b[0] - a[0]) / 1000;
+    if (dt > 0 && dt < 300 && distanceM({ lat: a[1], lng: a[2] }, { lat: b[1], lng: b[2] }) / dt >= 1) liveMov.sec += dt;
+  }
+  liveMov.n = pts.length;
+  return liveMov.sec;
 }
 
 /* Botão de iniciar/encerrar em cima do mapa: o mapa ocupa quase toda a tela do celular */
 function renderMapRideBar(st) {
   const el = $('tmRideBar');
   if (!el) return;
-  const mode = st.active ? 'live' : 'idle';
+  const mode = st.active ? (st.work ? 'work' : 'live') : 'idle';
   if (el.dataset.mode !== mode) {
     el.dataset.mode = mode;
     el.innerHTML = st.active
-      ? `<div class="tm-rec"><span class="rec-dot"></span><b id="tmRecDist"></b><span id="tmRecTime"></span><span id="tmRecSpd"></span></div>
-         <button type="button" class="tm-stop" id="tmStopBtn" onclick="stopRide()">⏹️ Encerrar</button>`
-      : `<button type="button" class="tm-go" id="tmStartBtn" onclick="startRide()">▶️ Iniciar viagem</button>`;
+      ? `<div class="tm-rec${st.work ? ' is-work' : ''}">${st.work ? '<span class="tm-work-tag">💼</span>' : '<span class="rec-dot"></span>'}<b id="tmRecDist"></b><span id="tmRecTime"></span><span id="tmRecSpd"></span></div>
+         <button type="button" class="tm-stop" id="tmStopBtn" onclick="stopRide()">⏹️ ${st.work ? 'Desligar' : 'Encerrar'}</button>`
+      : `<button type="button" class="tm-go" id="tmStartBtn" onclick="startRide()">▶️ Iniciar viagem</button>
+         <button type="button" class="tm-work" id="tmWorkBtn" onclick="startWork()" title="Modo trabalho: fica ligado o dia todo">💼 Trabalho</button>`;
     layoutSheet();
   }
   if (st.active) {
@@ -3504,8 +3572,9 @@ function renderRideLiveIdle() {
   el.dataset.mode = 'idle';
   renderMapRideBar({ active: false });
   el.innerHTML = `
-    <button class="btn btn-primary btn-block btn-lg" id="rideStartBtn" onclick="startRide()">▶️ Iniciar viagem</button>
-    <p class="hint" style="margin:var(--sp-3) 0 0">${IS_ANDROID
+    <p class="hint" style="margin:0"><b>▶️ Iniciar viagem</b> grava do ponto A ao ponto B. Escolha o destino em "Pesquise aqui" para ver paradas, postos e radares no caminho.</p>
+    <p class="hint" style="margin:var(--sp-2) 0 0"><b>💼 Trabalho</b> fica ligado o dia todo: só marca o percurso acima de ${APP.settings.workMinSpeed || 10} km/h (parado ou andando a pé não conta) e não desliga sozinho.</p>
+    <p class="hint" style="margin:var(--sp-2) 0 0">${IS_ANDROID
       ? 'O app grava o percurso pelo GPS mesmo com a tela desligada. Uma notificação fica aberta enquanto grava; dá para encerrar por ela.'
       : 'No navegador a gravação para se a tela apagar ou você sair da página. Use o app Android para gravar com a tela desligada.'}</p>`;
   try { updateTripMapTrack([]); renderRoutePanel(); } catch (e) { console.warn('mapa', e); }
@@ -3747,7 +3816,7 @@ function onMapFix(f, fromTrack) {
     tripAcceptFix(webTrip.st, { t: Date.now(), lat: f.lat, lng: f.lng, acc: f.acc || 0, spd: f.spd });
     webTrip.save();
   }
-  tm.pos = { lat: f.lat, lng: f.lng, acc: f.acc || 0, approx: !!f.approx, t: Date.now() };
+  tm.pos = { lat: f.lat, lng: f.lng, acc: f.acc || 0, approx: !!f.approx, t: Date.now(), spd: f.spd != null && isFinite(f.spd) ? f.spd : null, brg: f.brg != null && isFinite(f.brg) ? f.brg : null };
   lastPosition = { lat: f.lat, lng: f.lng, acc: f.acc || 0 };
   if (tm.geoErr) { tm.geoErr = null; renderMapStatus(); }
   if (tm.map) {
@@ -3773,6 +3842,7 @@ function onMapFix(f, fromTrack) {
   if (tm.pendingDest) { const d = tm.pendingDest; tm.pendingDest = null; selectDestination(d); }
   renderMapStatus();
   renderRoutePanel();
+  try { navOnFix(f); } catch (e) { console.warn('nav', e); }
 }
 
 function onMapFixError(e) {
@@ -4117,6 +4187,13 @@ async function calcRoute(d, from, fit) {
       dest, geometry: route.geometry, dist: route.distance, dur: route.duration, at: Date.now(),
       steps: leg.steps.map(s => ({ text: stepText(s), icon: stepIcon(s), lat: s.maneuver.location[1], lng: s.maneuver.location[0], dist: s.distance }))
     });
+    const old = tm.plan;
+    if (old && old.pois && !old.pois.err && Math.abs(old.dest.lat - dest.lat) < 1e-5 && Math.abs(old.dest.lng - dest.lng) < 1e-5) {
+      // recálculo para o mesmo destino: reaproveita os postos/radares já buscados (posição na rota nova)
+      const list = old.pois.list.map(o => { const pr = routeProgress(plan, o); return { ...o, along: Math.round(pr.along), off: Math.round(pr.off) }; })
+        .filter(o => o.off <= (o.kind === 'radar' ? 90 : o.kind === 'fuel' ? 400 : 600)).sort((a, b) => a.along - b.along);
+      plan.pois = { ...old.pois, list };
+    }
     savePlan(plan);
     showPlan(plan, fit);
     if (fit) vibrate(30);
@@ -4139,14 +4216,19 @@ function showPlan(plan, fit) {
     tm.dest = L.marker([plan.dest.lat, plan.dest.lng], { icon: L.divIcon({ className: 'gm-icon', html: PIN_SVG, iconSize: [30, 42], iconAnchor: [15, 42] }), interactive: false, keyboard: false }).addTo(tm.map);
     if (fit) fitTripMap();
   }
+  if (plan.pois) addRadars(plan.pois.list.filter(o => o.kind === 'radar'));
+  drawPois();
   renderRoutePanel();
+  renderTripCard();
 }
 
 function clearRoute(silent) {
   tm.plan = null;
   try { localStorage.removeItem(ROUTE_KEY); } catch (e) {}
   removeRouteLayers();
+  drawPois();
   renderRoutePanel();
+  renderTripCard();
   if (!silent) setMapFollow(true);
 }
 function removeRouteLayers() {
@@ -4161,6 +4243,7 @@ function savePlan(p) {
 function loadPlan() {
   try {
     const p = JSON.parse(localStorage.getItem(ROUTE_KEY));
+    if (p && p.pois && (p.pois.loading || p.pois.err)) delete p.pois; // busca interrompida: busca de novo
     return p && p.geometry && p.dest ? preparePlan(p) : null;
   } catch (e) { return null; }
 }
@@ -4233,6 +4316,7 @@ function renderRoutePanel() {
       ${p.dest.label ? `<div class="gm-sub">${escapeHtml(p.dest.label)}</div>` : ''}
       <div class="gm-eta"><b>${fmtDur(p.dur)}</b> (${fmtRouteDist(p.dist)})${cost ? ` • ⛽ ~${fmt(cost)}` : ''}</div>
       <div class="gm-actions">
+        <button type="button" class="btn btn-primary" id="tmTripBtn" onclick="openTripPlan()">🛣️ Paradas e radares${p.pois && !p.pois.err ? ` (${p.pois.list.length})` : tm.poiBusy === p.at ? ' …' : ''}</button>
         <button type="button" class="btn btn-secondary" onclick="openSteps()">☰ Passo a passo</button>
         <button type="button" class="btn btn-secondary" onclick="openNav('google')">🧭 Google Maps</button>
         <button type="button" class="btn btn-secondary" onclick="openNav('waze')">Waze</button>
@@ -4270,6 +4354,7 @@ function renderRoutePanel() {
       <div class="gm-sub">Faltam <span id="tmRemain"></span> até 🏁 ${dest}</div>
       <div class="gm-actions">
         ${off ? '<button type="button" class="btn btn-primary" onclick="recalcRoute()">🔄 Recalcular</button>' : ''}
+        <button type="button" class="btn btn-secondary" onclick="openTripPlan()">🛣️ Paradas</button>
         <button type="button" class="btn btn-secondary" onclick="openNav('google')">🧭 Google Maps</button>
         <button type="button" class="btn btn-secondary" onclick="openNav('waze')">Waze</button>
         <button type="button" class="btn btn-ghost" onclick="clearRoute(true)" aria-label="Limpar rota">✕</button>
@@ -4300,7 +4385,7 @@ function renderSteps(p) {
     ${p.steps.map(s => `<div class="tm-step"><span>${s.icon}</span><div>${escapeHtml(s.text)}${s.dist ? `<small>${fmtRouteDist(s.dist)}</small>` : ''}</div></div>`).join('')}
     <p class="hint" style="margin:var(--sp-2) 0 0">Tempo estimado para carro. Rota: OSRM / © OpenStreetMap.</p>` : '';
 }
-function openSteps() { setSheet('full'); const m = $('gmMore'); if (m) m.scrollTop = 0; }
+function openSteps() { setSheet('full'); const m = $('gmMore'), st = $('tmSteps'); if (m && st) m.scrollTop = Math.max(0, st.offsetTop - m.offsetTop - 8); }
 
 /* ---------- painel inferior: arrastar para cima/baixo ---------- */
 function setSheet(state) {
@@ -4365,6 +4450,295 @@ function openNav(app) {
     ? `https://waze.com/ul?ll=${lat.toFixed(6)},${lng.toFixed(6)}&navigate=yes`
     : `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}&travelmode=driving&dir_action=navigate`);
 }
+
+/* =====================================================
+   NAVEGAÇÃO: velocímetro, radares e paradas no caminho
+   (dados do OpenStreetMap pela API Overpass)
+   ===================================================== */
+const OVERPASS_URLS = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+let overpassFirst = 0;
+async function overpass(q, ms = 20000) {
+  let lastErr = new Error('overpass');
+  for (let k = 0; k < OVERPASS_URLS.length; k++) {
+    const i = (overpassFirst + k) % OVERPASS_URLS.length;
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = setTimeout(() => ctrl && ctrl.abort(), ms);
+    try {
+      const r = await fetch(OVERPASS_URLS[i], { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, signal: ctrl ? ctrl.signal : undefined });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      if (!j || !Array.isArray(j.elements)) throw new Error('overpass');
+      if (!j.elements.length && j.remark && /error|timed? ?out/i.test(j.remark)) throw new Error(j.remark);
+      overpassFirst = i; // o servidor que respondeu é tentado primeiro na próxima vez
+      return j.elements;
+    } catch (e) { lastErr = e; } finally { clearTimeout(timer); }
+  }
+  throw lastErr;
+}
+/* "60", "60 km/h", "40 mph" → km/h (limites por categoria como "BR:urban" ficam sem número) */
+function parseMaxspeed(v) {
+  const m = String(v || '').match(/^\s*(\d{2,3})\s*(mph)?/i);
+  if (!m) return 0;
+  return m[2] ? Math.round(+m[1] * 1.609) : +m[1];
+}
+function bearingTo(a, b) {
+  const y = Math.sin((b.lng - a.lng) * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180);
+  const x = Math.cos(a.lat * Math.PI / 180) * Math.sin(b.lat * Math.PI / 180) - Math.sin(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) * Math.cos((b.lng - a.lng) * Math.PI / 180);
+  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+}
+const angDiff = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+
+/* ---------- radares ("lombadas eletrônicas") ---------- */
+tm.radars = new Map();
+function addRadars(list) {
+  list.forEach(r => { if (r && isFinite(r.lat) && isFinite(r.lng)) tm.radars.set(r.id, r); });
+}
+function radarFromEl(e) {
+  const lat = e.lat != null ? e.lat : e.center && e.center.lat, lng = e.lon != null ? e.lon : e.center && e.center.lon;
+  const t = e.tags || {};
+  return { id: e.type + e.id, lat, lng, max: parseMaxspeed(t.maxspeed), name: t.name || '' };
+}
+/* Busca os radares em volta enquanto grava (a cada 2 km andados, no máximo 1 vez por minuto) */
+async function roamRadars(pos) {
+  if (APP.settings.radarAlert === false || tm.radarBusy || !pos) return;
+  const last = tm.radarAt;
+  if (last && (Date.now() - last.t < 60000 || distanceM(last, pos) < 2000)) return;
+  tm.radarBusy = true;
+  tm.radarAt = { lat: pos.lat, lng: pos.lng, t: Date.now() };
+  try {
+    const els = await overpass(`[out:json][timeout:15];node(around:4000,${pos.lat.toFixed(5)},${pos.lng.toFixed(5)})["highway"="speed_camera"];out;`, 15000);
+    addRadars(els.map(radarFromEl));
+  } catch (e) { tm.radarAt.t = Date.now() - 30000; } finally { tm.radarBusy = false; } // falhou: tenta de novo em 30 s
+}
+/* Radar à frente: até 600 m e na direção em que a moto anda */
+function radarAhead(pos, brg) {
+  let best = null;
+  tm.radars.forEach(r => {
+    const d = distanceM(pos, r);
+    if (d > 600 || (best && d >= best.d)) return;
+    if (brg != null ? angDiff(bearingTo(pos, r), brg) > 60 && d > 40 : d > 250) return;
+    best = { r, d };
+  });
+  return best;
+}
+function curSpeedKmh() {
+  const p = tm.pos;
+  if (p && p.spd != null && p.spd >= 0 && Date.now() - p.t < 10000) return p.spd * 3.6;
+  const st = tripRecorder().status();
+  return st.active && st.curSpd != null && Date.now() - st.lastFix < 10000 ? st.curSpd * 3.6 : 0;
+}
+function curHeading() {
+  const p = tm.pos;
+  if (!p || Date.now() - p.t > 10000) return null;
+  if (p.brg != null && isFinite(p.brg) && (p.spd == null || p.spd > 1.5)) return p.brg;
+  return p.calcBrg != null ? p.calcBrg : null;
+}
+
+/* Velocímetro no mapa: verde até a velocidade ideal da moto, amarelo acima, vermelho acima do limite */
+function updateSpeedHud() {
+  const box = $('gmSpeed');
+  if (!box) return;
+  const st = tripRecorder().status(), spd = curSpeedKmh();
+  const show = currentPage === 'rides' && (st.active || spd > 8); // só gravando ou andando
+  const near = show && tm.pos && APP.settings.radarAlert !== false ? radarAhead(tm.pos, curHeading()) : null;
+  box.classList.toggle('hidden', !show);
+  updateRadarAlert(near, spd);
+  if (!show) return;
+  const ideal = idealSpeed(), v = Math.round(spd), limit = near && near.r.max;
+  $('gmSpdVal').textContent = v;
+  const cls = limit && v > limit + 2 ? 'over' : v > ideal.top ? 'fast' : v > ideal.max ? 'warn' : 'ok';
+  const el = $('gmSpd');
+  el.className = 'gm-spd ' + cls;
+  el.title = `Ideal para ${motoProfile().cc} cc: ${ideal.min}–${ideal.max} km/h`;
+  const lim = $('gmLimit');
+  lim.classList.toggle('hidden', !limit);
+  if (limit) lim.textContent = limit;
+}
+function updateRadarAlert(near, spd) {
+  const el = $('gmAlert');
+  if (!el) return;
+  if (!near || currentPage !== 'rides') { el.classList.add('hidden'); tm.radarShown = null; return; }
+  const r = near.r, over = r.max && spd > r.max + 2;
+  const key = r.id + (over ? ':o' : '');
+  const nav = $('gmNav');
+  el.style.top = nav && !nav.classList.contains('hidden') && nav.offsetHeight ? (nav.offsetTop + nav.offsetHeight + 8) + 'px' : '';
+  el.classList.remove('hidden');
+  el.classList.toggle('over', !!over);
+  el.innerHTML = `<span class="gm-alert-icon">📸</span><div><b>${over ? 'Reduza! ' : ''}Radar em ${fmtRouteDist(near.d)}</b><small>${r.max ? `Limite ${r.max} km/h` : 'Lombada eletrônica / fiscalização'}${r.name ? ' • ' + escapeHtml(r.name) : ''}</small></div>${r.max ? `<span class="gm-limit-sign">${r.max}</span>` : ''}`;
+  if (tm.radarShown !== key) {
+    if (!tm.radarShown || !tm.radarShown.startsWith(r.id)) vibrate(over ? [300, 120, 300] : [120, 80, 120]);
+    else if (over) vibrate([300, 120, 300]);
+    tm.radarShown = key;
+  }
+}
+/* Chamado a cada posição do GPS */
+function navOnFix(f) {
+  const prev = tm.navPrev; // direção calculada pelas posições, para quando o GPS não informa
+  if (!prev || distanceM(prev, f) > 15) tm.navPrev = { lat: f.lat, lng: f.lng, brg: prev ? bearingTo(prev, f) : null };
+  tm.pos.calcBrg = tm.navPrev.brg;
+  if (tripRecorder().status().active) roamRadars(tm.pos);
+  updateSpeedHud();
+}
+
+/* ---------- viagem do ponto A ao ponto B: postos, paradas e radares no caminho ---------- */
+const POI_KIND = { radar: ['📸', 'Radar'], fuel: ['⛽', 'Posto'], rest: ['☕', 'Parada'] };
+async function fetchRoutePois(plan) {
+  if (!plan || !plan.coords || plan.coords.length < 2) return;
+  const total = plan.cum[plan.cum.length - 1] || plan.dist;
+  // linha simplificada sem cortar as curvas (no máximo ~15-60 m da pista), com até 300 pontos
+  let pts = plan.coords, tol = 15;
+  do { pts = simplifyRoute(plan.coords, tol); tol *= 1.6; } while (pts.length > 300 && tol < 200);
+  const camR = Math.round(55 + tol / 1.6); // raio da busca de radares cresce com a simplificação
+  const line = pts.map(c => c[0].toFixed(5) + ',' + c[1].toFixed(5)).join(',');
+  const fr = fuelRange();
+  const long = total >= 30000 || (fr && fr.remain != null && fr.remain < total + 30000);
+  // primeiro os radares (consulta rápida, aparecem logo); depois os postos e paradas (mais pesada).
+  // Uma de cada vez: os servidores públicos recusam pedidos simultâneos do mesmo aparelho.
+  const qCam = `[out:json][timeout:25];node(around:${camR},${line})["highway"="speed_camera"];out;`;
+  const qStop = `[out:json][timeout:40];(nwr(around:250,${line})["amenity"="fuel"];nwr(around:400,${line})["highway"~"^(rest_area|services)$"];);out center;`;
+  const at = plan.at, current = () => tm.plan && tm.plan.at === at;
+  const conv = els => els.map(e => {
+    const t = e.tags || {}, lat = e.lat != null ? e.lat : e.center && e.center.lat, lng = e.lon != null ? e.lon : e.center && e.center.lon;
+    if (!isFinite(lat) || !isFinite(lng)) return null;
+    const kind = t.highway === 'speed_camera' ? 'radar' : t.amenity === 'fuel' ? 'fuel' : 'rest';
+    const pr = routeProgress(plan, { lat, lng });
+    if (pr.off > (kind === 'radar' ? camR + 30 : kind === 'fuel' ? 400 : 600)) return null;
+    return { id: e.type + e.id, kind, lat: +lat.toFixed(6), lng: +lng.toFixed(6), along: Math.round(pr.along), off: Math.round(pr.off),
+      name: (t.name || t.brand || '').slice(0, 60), max: kind === 'radar' ? parseMaxspeed(t.maxspeed) : 0, open24: t.opening_hours === '24/7' };
+  }).filter(Boolean);
+  const publish = (list, extra) => {
+    if (!current()) return;
+    list.sort((a, b) => a.along - b.along);
+    // um posto por trecho de 300 m (os dois lados da pista contam como um)
+    const pois = list.filter((p, i) => p.kind !== 'fuel' || !list.slice(0, i).some(o => o.kind === 'fuel' && Math.abs(o.along - p.along) < 300 && distanceM(o, p) < 400));
+    tm.plan.pois = { at: Date.now(), long, list: pois, ...extra };
+    savePlan(tm.plan);
+    addRadars(pois.filter(p => p.kind === 'radar'));
+    drawPois();
+    renderTripCard();
+    const el = $('tmRoute');
+    if (el && el.dataset.key && el.dataset.key.startsWith('plan:')) { el.dataset.key = ''; renderRoutePanel(); }
+  };
+  tm.poiBusy = at;
+  renderTripCard();
+  let list = [], fails = 0;
+  try { list = conv(await overpass(qCam, 30000)); } catch (e) { fails++; }
+  if (long && current()) {
+    if (!fails) publish(list.slice(), { loading: true });
+    try { list = list.concat(conv(await overpass(qStop, 45000))); } catch (e) { fails++; }
+  }
+  if (tm.poiBusy === at) tm.poiBusy = null;
+  if (!current()) return;
+  if (fails === (long ? 2 : 1)) { tm.plan.pois = { at: Date.now(), long, list: [], err: true }; drawPois(); renderTripCard(); return; }
+  publish(list, fails ? { partial: true } : {});
+}
+function drawPois() {
+  if (tm.poiLayer) { tm.poiLayer.remove(); tm.poiLayer = null; }
+  const p = tm.plan;
+  if (!tm.map || !p || !p.pois || !p.pois.list.length) return;
+  tm.poiLayer = L.layerGroup(p.pois.list.slice(0, 300).map(o => L.marker([o.lat, o.lng], {
+    icon: L.divIcon({ className: 'gm-icon', html: `<div class="gm-poi gm-poi-${o.kind}">${o.kind === 'radar' && o.max ? o.max : POI_KIND[o.kind][0]}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }),
+    keyboard: false, title: `${POI_KIND[o.kind][1]}${o.name ? ': ' + o.name : ''} • km ${fmtNum(o.along / 1000)}`
+  }))).addTo(tm.map);
+}
+function poiCounts(p) {
+  const l = p && p.pois ? p.pois.list : [];
+  return { radar: l.filter(o => o.kind === 'radar').length, fuel: l.filter(o => o.kind === 'fuel').length, rest: l.filter(o => o.kind === 'rest').length };
+}
+const kmMark = m => 'km ' + fmtNum(m / 1000, m < 10000 ? 1 : 0);
+
+/* Plano de abastecimento: até onde a autonomia leva e o último posto antes disso (com 15% de reserva) */
+function fuelPlan(p) {
+  const fr = fuelRange();
+  if (!fr) return { unknown: true };
+  const total = p.cum[p.cum.length - 1] || p.dist, tankKm = fr.total * 1000;
+  let range = (fr.remain != null ? fr.remain : fr.total) * 1000;
+  const reserve = Math.max(20000, tankKm * 0.15), fuels = p.pois ? p.pois.list.filter(o => o.kind === 'fuel') : [];
+  const stops = [];
+  let pos = 0;
+  for (let k = 0; k < 12 && pos + range - reserve < total; k++) {
+    const lim = pos + range - reserve;
+    const cand = fuels.filter(o => o.along > pos + 5000 && o.along <= lim).pop();
+    if (!cand) { stops.push({ gap: true, from: pos, to: Math.max(pos, lim) }); break; }
+    stops.push(cand);
+    pos = cand.along;
+    range = tankKm;
+  }
+  return { fr, total, assumedFull: fr.remain == null, stops, spare: Math.max(0, (fr.remain != null ? fr.remain : fr.total) * 1000 - total) };
+}
+/* Paradas de descanso: a cada ~2 h ou ~120 km (até 175 cc) / ~180 km (motos maiores) */
+function restPlan(p) {
+  const total = p.cum[p.cum.length - 1] || p.dist, prof = motoProfile(), ideal = idealSpeed(prof);
+  const motoH = total / 1000 / Math.max(35, Math.min(ideal.max, p.dist / Math.max(1, p.dur) * 3.6)) * 3600; // moto: tempo pela velocidade média da rota, limitada à ideal
+  const every = Math.min(prof.cls <= 1 ? 120000 : 180000, total / (motoH / 7200));
+  const out = [];
+  if (total < 90000 && motoH < 7200) return { stops: out, motoH, every };
+  const cands = p.pois ? p.pois.list.filter(o => o.kind !== 'radar') : [];
+  for (let m = every; m < total - 25000; m += every) {
+    const near = cands.filter(o => Math.abs(o.along - m) < 25000).sort((a, b) => (a.kind === 'rest' ? -5000 : 0) + Math.abs(a.along - m) - ((b.kind === 'rest' ? -5000 : 0) + Math.abs(b.along - m)))[0];
+    out.push({ at: m, poi: near || null });
+  }
+  return { stops: out, motoH, every };
+}
+function renderTripCard() {
+  const el = $('tmTrip');
+  if (!el) return;
+  const p = tm.plan;
+  if (!p) { el.classList.add('hidden'); el.innerHTML = ''; el.dataset.key = ''; return; }
+  const key = p.at + ':' + (p.pois ? p.pois.at : tm.poiBusy === p.at ? 'busy' : 'none') + ':' + APP.fuel.length;
+  if (el.dataset.key === key) return;
+  el.dataset.key = key;
+  el.classList.remove('hidden');
+  const prof = motoProfile(), ideal = idealSpeed(prof), total = p.cum[p.cum.length - 1] || p.dist;
+  const kml = currentConsumption(), liters = kml > 0 ? total / 1000 / kml : 0, price = APP.settings.fuelPrice || 0;
+  const rp = restPlan(p), fp = fuelPlan(p), c = poiCounts(p);
+  const poiName = o => escapeHtml(o.name || POI_KIND[o.kind][1] + (o.kind === 'fuel' ? ' sem nome' : ''));
+  const loading = tm.poiBusy === p.at && !p.pois;
+  let fuelHtml;
+  if (fp.unknown) fuelHtml = '<p class="hint">Cadastre o consumo (ou abasteça com tanque cheio 2 vezes) e o tanque em Configurações para o app calcular a autonomia.</p>';
+  else if (p.pois && p.pois.loading && fp.stops.length) fuelHtml = '<p class="hint">🔎 Calculando com os postos do caminho...</p>';
+  else if (!fp.stops.length) fuelHtml = `<p>✅ A autonomia de ~${fmtKm((fp.fr.remain != null ? fp.fr.remain : fp.fr.total))} km cobre a viagem${fp.spare > 0 ? `, sobrando ~${fmtKm(fp.spare / 1000)} km` : ''}.${fp.assumedFull ? ' <small>(considerando tanque cheio na saída)</small>' : ''}</p>`;
+  else fuelHtml = fp.stops.map(s => s.gap
+    ? `<div class="tm-trip-row warn"><span>⚠️</span><div><b>Sem posto conhecido entre ${kmMark(s.from)} e ${kmMark(s.to)}</b><small>Abasteça antes desse trecho ou leve reserva.</small></div></div>`
+    : `<div class="tm-trip-row"><span>⛽</span><div><b>${kmMark(s.along)} • ${poiName(s)}</b><small>Abasteça aqui${s.open24 ? ' • 24 h' : ''}${s.off > 60 ? ` • a ${fmtRouteDist(s.off)} da pista` : ''}</small></div></div>`).join('')
+    + (fp.assumedFull ? '<p class="hint">Considerando tanque cheio na saída.</p>' : '');
+  const radars = p.pois ? p.pois.list.filter(o => o.kind === 'radar') : [];
+  const due = expertNext(6).filter(r => r.st.status === 'danger' || (r.st.status === 'warning') || (r.st.kmLeft !== Infinity && r.st.kmLeft < total / 1000 * 1.2));
+  const specs = expertSpecs(prof);
+  el.innerHTML = `
+    <h4>🛣️ Viagem até ${escapeHtml(p.dest.name)}</h4>
+    <div class="st-grid">
+      <div><span>Distância</span><b>${fmtRouteDist(total)}</b></div>
+      <div><span>Tempo de moto</span><b>~${fmtDur(rp.motoH)}</b></div>
+      <div><span>Combustível</span><b>${liters ? fmtNum(liters, 1) + ' L' : '—'}</b></div>
+      <div><span>Custo</span><b>${liters && price ? fmt(liters * price) : '—'}</b></div>
+    </div>
+    <p class="hint">🎯 Cruzeiro ideal para ${prof.cc} cc: ${ideal.min}–${ideal.max} km/h. Acima de ${ideal.top} km/h o consumo e o desgaste sobem.</p>
+    ${loading || (p.pois && p.pois.loading) ? `<p class="hint">🔎 Procurando ${p.pois ? 'postos e paradas' : 'postos, paradas e radares'} no caminho...</p>` : ''}
+    ${p.pois && p.pois.partial ? '<p class="hint">📶 Parte dos dados não carregou. <button type="button" class="btn btn-sm btn-ghost" onclick="retryPois()">Tentar de novo</button></p>' : ''}
+    ${p.pois && p.pois.err ? '<p class="hint">📶 Não foi possível buscar postos e radares agora. <button type="button" class="btn btn-sm btn-ghost" onclick="retryPois()">Tentar de novo</button></p>' : ''}
+    <h5>⛽ Abastecimento</h5>${fuelHtml}
+    ${p.pois && !p.pois.long ? '<p class="hint">Trajeto curto: postos não listados.</p>' : ''}
+    <h5>☕ Paradas para descanso</h5>
+    ${rp.stops.length ? rp.stops.map((s, i) => `<div class="tm-trip-row"><span>☕</span><div><b>Parada ${i + 1} • ${kmMark(s.at)}</b><small>${s.poi ? `${POI_KIND[s.poi.kind][0]} ${poiName(s.poi)} (${kmMark(s.poi.along)})` : 'Escolha um posto ou local seguro perto daqui'} • ~${fmtDur(rp.motoH * s.at / total)} de viagem</small></div></div>`).join('')
+      : `<p>Viagem de ~${fmtDur(rp.motoH)}: sem parada obrigatória. Pare se sentir cansaço ou dor.</p>`}
+    <p class="hint">Pare 15 min a cada ~2 h (ou ~${fmtKm(rp.every / 1000)} km): beba água, alongue, confira pneus e corrente.</p>
+    <h5>📸 Radares e lombadas eletrônicas (${radars.length})</h5>
+    ${radars.length ? radars.slice(0, 30).map(o => `<div class="tm-trip-row"><span class="tm-trip-lim">${o.max || '📸'}</span><div><b>${kmMark(o.along)}${o.name ? ' • ' + escapeHtml(o.name) : ''}</b><small>${o.max ? `Limite ${o.max} km/h` : 'Limite não informado'}</small></div></div>`).join('') + (radars.length > 30 ? `<p class="hint">+${radars.length - 30} radares</p>` : '')
+      : `<p class="hint">${p.pois ? 'Nenhum radar cadastrado no OpenStreetMap neste caminho. Respeite as placas.' : loading ? '...' : '—'}</p>`}
+    <h5>🧑‍🔧 Antes de sair</h5>
+    <ul class="ex-tips">
+      ${due.map(r => `<li><b>${escapeHtml(r.item.icon)} ${escapeHtml(r.item.name)}</b>: ${r.st.status === 'danger' ? 'vencido' : escapeHtml(r.st.detail)}. Resolva antes da viagem.</li>`).join('')}
+      <li>${escapeHtml(specs[1][2])}</li>
+      ${prof.type !== 'scooter' ? '<li>Corrente limpa, lubrificada e na folga certa.</li>' : ''}
+      <li>Confira o nível do óleo, luzes, freios e o desgaste dos pneus.</li>
+      ${total > 150000 ? '<li>Leve capa de chuva, documento, câmara/kit de reparo e carregador.</li>' : ''}
+    </ul>
+    <p class="hint">Postos, paradas e radares: © colaboradores do OpenStreetMap (podem estar incompletos).</p>`;
+  if (c.radar + c.fuel + c.rest === 0 && !p.pois && !loading && navigator.onLine !== false) fetchRoutePois(p);
+}
+function retryPois() { if (tm.plan) { tm.plan.pois = null; fetchRoutePois(tm.plan); } }
+function openTripPlan() { setSheet('full'); const m = $('gmMore'); if (m) m.scrollTop = 0; }
 
 /* =====================================================
    REGISTRO RÁPIDO (botão ➕)

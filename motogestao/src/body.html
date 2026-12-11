@@ -70,6 +70,7 @@
         <small id="dBudgetText"></small>
       </div>
       <div class="card hidden" id="dashAlerts"></div>
+      <div class="card hidden" id="dExpert"></div>
       <div class="tabs" id="dashPeriodTabs">
         <button class="tab" data-p="month" onclick="setDashPeriod('month')">Mês</button>
         <button class="tab" data-p="3months" onclick="setDashPeriod('3months')">3 meses</button>
@@ -187,6 +188,14 @@
     </section>
 
     <!-- LEMBRETES -->
+    <section class="page" id="page-expert">
+      <div class="page-header">
+        <h1 class="page-title">🧑‍🔧 Especialista</h1>
+        <p class="page-subtitle">Cuidados e dicas para a sua moto</p>
+      </div>
+      <div id="expertBody"></div>
+    </section>
+
     <section class="page" id="page-reminders">
       <div class="page-header">
         <h1 class="page-title">🔔 Lembretes</h1>
@@ -265,6 +274,13 @@
         </div>
         <!-- próxima manobra (navegando) -->
         <div class="gm-nav hidden" id="gmNav"></div>
+        <!-- aviso de radar -->
+        <div class="gm-alert hidden" id="gmAlert"></div>
+        <!-- velocidade atual, ideal para a moto e limite do radar -->
+        <div class="gm-speed hidden" id="gmSpeed">
+          <div class="gm-spd" id="gmSpd"><b id="gmSpdVal">0</b><small>km/h</small></div>
+          <div class="gm-limit hidden" id="gmLimit"></div>
+        </div>
 
         <!-- camadas -->
         <div class="gm-side">
@@ -294,6 +310,7 @@
             </div>
           </div>
           <div class="gm-more" id="gmMore">
+            <div class="card tm-trip-card hidden" id="tmTrip"></div>
             <div class="card tm-steps-card hidden" id="tmSteps"></div>
             <div class="card ride-live" id="rideLive"></div>
             <div class="card ride-battery hidden" id="rideBattery">
@@ -590,6 +607,13 @@
             <div class="form-group"><label class="form-label">Ano</label><input type="number" class="form-control" id="setYear" min="1950" max="2100"></div>
           </div>
           <div class="form-row">
+            <div class="form-group"><label class="form-label">Cilindrada (cc)</label><input type="number" inputmode="numeric" class="form-control" id="setCc" min="0" max="2500" placeholder="Pelo modelo"></div>
+            <div class="form-group"><label class="form-label">Tipo</label><select class="form-control" id="setBikeType">
+              <option value="">Pelo modelo</option><option value="street">Street</option><option value="cub">Motoneta (cub)</option><option value="scooter">Scooter (CVT)</option><option value="trail">Trail</option><option value="sport">Esportiva / naked</option>
+            </select></div>
+          </div>
+          <p class="hint" id="setProfileHint" style="margin-top:0"></p>
+          <div class="form-row">
             <div class="form-group"><label class="form-label">📏 Km atual (odômetro)</label><input type="number" inputmode="numeric" class="form-control" id="setKm" min="0"></div>
             <div class="form-group"><label class="form-label">🛢️ Tanque (litros)</label><input type="number" inputmode="decimal" class="form-control" id="setTank" step="0.1" min="0"></div>
           </div>
@@ -611,6 +635,8 @@
           <label class="checkbox"><input type="checkbox" id="setReminders"> 🔔 Lembretes de manutenção e vencimentos</label>
           <p class="hint" id="remindersHint">No app Android, avisa 7 dias antes e no dia (às 9h).</p>
           <label class="checkbox"><input type="checkbox" id="setTripOdo"> 🛰️ Somar os km das viagens gravadas ao odômetro</label>
+          <div class="form-group"><label class="form-label">💼 Modo trabalho: marcar o percurso acima de (km/h)</label><input type="number" inputmode="numeric" class="form-control" id="setWorkSpeed" min="3" max="60" step="1"></div>
+          <label class="checkbox"><input type="checkbox" id="setRadarAlert"> 📷 Avisar radares e lombadas eletrônicas no caminho</label>
           <label class="checkbox" style="margin:0"><input type="checkbox" id="setAutoNight"> 🌙 Tema escuro automático à noite (18h–6h)</label>
         </div>
         <button type="submit" class="btn btn-primary btn-block btn-lg mb-4">💾 Salvar Configurações</button>
@@ -652,7 +678,7 @@
   <div class="drawer-header">
     <div class="drawer-brand">
       <span class="drawer-brand-icon">🏍️</span>
-      <div><h2>MotoGestão PRO</h2><small>v7.7 • Manutenção e gastos</small></div>
+      <div><h2>MotoGestão PRO</h2><small>v8.0 • Manutenção e gastos</small></div>
     </div>
     <div class="drawer-user">
       <div class="drawer-user-greeting" id="drawerMoto">Olá!</div>
@@ -665,6 +691,7 @@
     <button class="drawer-nav-item" data-page="fuel" onclick="navigateTo('fuel');toggleDrawer()"><span class="drawer-nav-icon">⛽</span> Combustível</button>
     <button class="drawer-nav-item" data-page="maintenance" onclick="navigateTo('maintenance');toggleDrawer()"><span class="drawer-nav-icon">🔧</span> Manutenção</button>
     <button class="drawer-nav-item" data-page="reminders" onclick="navigateTo('reminders');toggleDrawer()"><span class="drawer-nav-icon">🔔</span> Lembretes</button>
+    <button class="drawer-nav-item" data-page="expert" onclick="navigateTo('expert');toggleDrawer()"><span class="drawer-nav-icon">🧑‍🔧</span> Especialista</button>
     <button class="drawer-nav-item" data-page="stations" onclick="navigateTo('stations');toggleDrawer()"><span class="drawer-nav-icon">🏪</span> Postos</button>
     <button class="drawer-nav-item" data-page="rides" onclick="navigateTo('rides');toggleDrawer()"><span class="drawer-nav-icon">🛰️</span> Viagens</button>
     <button class="drawer-nav-item" data-page="expenses" onclick="navigateTo('expenses');toggleDrawer()"><span class="drawer-nav-icon">🧾</span> Outras despesas</button>

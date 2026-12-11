@@ -71,12 +71,12 @@ public class TripService extends Service {
             ServiceCompat.startForeground(this, NOTIF_ID, buildNotification(), type);
         } catch (Exception e) {
             // sem permissão ou reiniciado em segundo plano: guarda o que já foi gravado
-            TripStore.finish(this);
+            TripStore.finish(this, false);
             stopSelf();
             return START_NOT_STICKY;
         }
         if (!TripStore.isActive(this) || !startUpdates()) {
-            TripStore.finish(this);
+            TripStore.finish(this, false);
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -132,7 +132,9 @@ public class TripService extends Service {
         double km = TripStore.distance(this) / 1000.0;
         long min = Math.max(0, (System.currentTimeMillis() - TripStore.start(this)) / 60000);
         String time = min >= 60 ? String.format(Locale.US, "%dh%02d", min / 60, min % 60) : min + " min";
+        boolean work = TripStore.isWork(this);
         String text = String.format(new Locale("pt", "BR"), "%.1f km • %s", km, time);
+        if (work) text += String.format(Locale.US, " • marca acima de %d km/h", Math.round(TripStore.minSpd(this) * 3.6f));
 
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
@@ -145,7 +147,7 @@ public class TripService extends Service {
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_route)
-                .setContentTitle("Gravando viagem")
+                .setContentTitle(work ? "Modo trabalho ativo" : "Gravando viagem")
                 .setContentText(text)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
@@ -181,7 +183,7 @@ public class TripService extends Service {
         }
         listener = null;
         // parado pelo sistema: guarda o percurso para o app salvar depois
-        TripStore.finish(this);
+        TripStore.finish(this, false);
         super.onDestroy();
     }
 
@@ -189,7 +191,7 @@ public class TripService extends Service {
     public static class StopReceiver extends BroadcastReceiver {
         @Override
         public void onReceive(Context context, Intent intent) {
-            TripStore.finish(context);
+            TripStore.finish(context, true);
             stop(context);
         }
     }

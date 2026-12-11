@@ -17,7 +17,7 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
     window.__calls = [];
     const rec = name => (...a) => { window.__calls.push([name, ...a]); if (window.__ret && window.__ret[name]) return window.__ret[name](...a); return name === 'saveFile' ? (window.__failSave ? 'ERRO: disco cheio' : 'Downloads/MotoGestao/' + a[0]) : undefined; };
     window.AndroidBridge = {};
-    ['saveFile', 'shareFile', 'shareText', 'printHtml', 'keepScreenOn', 'vibrate', 'openUrl', 'setTheme', 'getVersion', 'scheduleReminders', 'requestNotificationPermission', 'getLocation', 'openLocationSettings', 'openAppSettings', 'locWatch', 'tripStart', 'tripStatus', 'tripPoints', 'tripStop', 'tripDiscard', 'batteryOptimized', 'openBatterySettings'].forEach(n => window.AndroidBridge[n] = rec(n));
+    ['saveFile', 'shareFile', 'shareText', 'printHtml', 'keepScreenOn', 'vibrate', 'openUrl', 'setTheme', 'getVersion', 'scheduleReminders', 'requestNotificationPermission', 'getLocation', 'openLocationSettings', 'openAppSettings', 'locWatch', 'tripStart', 'tripStartWork', 'tripStatus', 'tripPoints', 'tripStop', 'tripDiscard', 'batteryOptimized', 'openBatterySettings'].forEach(n => window.AndroidBridge[n] = rec(n));
   });
   await p.goto('http://127.0.0.1:8765/index.html');
   await p.evaluate(() => localStorage.clear()); await p.reload();
@@ -134,7 +134,7 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
   await p.evaluate(() => setSheet('full')); await p.waitForTimeout(350);
   await p.click('#rideBattery button'); c = await calls();
   assert(c.some(x => x[0] === 'openBatterySettings'), 'abre a configuração de bateria');
-  await p.click('#rideStartBtn'); await p.waitForTimeout(50);
+  await p.click('#tmStartBtn'); await p.waitForTimeout(50);
   g = (await calls()).find(x => x[0] === 'tripStart');
   assert(g && /^t\d+$/.test(g[1]), 'viagem começa pelo serviço nativo');
   await p.evaluate(id => { window.__trip = { active: true, start: Date.now() - 65000, dist: 1234, count: 40, maxSpd: 16.7, curSpd: 11.1, lastFix: Date.now(), acc: 7 }; window.__nativeGeoResult(id, '{"ok":true,"approx":false}'); }, g[1]);
@@ -158,7 +158,7 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
   assert(c.some(x => x[0] === 'tripStop') && rideN && Math.abs(rideN.dist - 4.45) < 0.02 && rideN.maxSpd === 28.8, 'viagem encerrada na notificação é salva (' + (rideN && rideN.dist) + ' km)');
   assert(await p.evaluate(() => APP.settings.currentKm === 1604 && $('modalRide').classList.contains('active')), 'odômetro atualizado e detalhes abertos');
   await p.evaluate(() => closeModal('modalRide'));
-  await p.click('#rideStartBtn'); await p.waitForTimeout(50);
+  await p.click('#tmStartBtn'); await p.waitForTimeout(50);
   g = (await calls()).find(x => x[0] === 'tripStart');
   await p.evaluate(id => window.__nativeGeoResult(id, '{"error":"off"}'), g[1]); await p.waitForTimeout(150);
   c = await calls();
@@ -166,6 +166,23 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
   await p.evaluate(() => { window.__trip = { active: true, start: Date.now(), dist: 0, count: 0, maxSpd: 0, lastFix: 0, acc: 0 }; ensureRideTimer(); });
   await p.click('#rideLive .btn-secondary'); c = await calls();
   assert(c.some(x => x[0] === 'tripDiscard'), 'descartar pelo serviço nativo');
+  // modo trabalho no serviço nativo: velocidade mínima das Configurações e religa se o Android parar o serviço
+  await p.evaluate(() => { APP.settings.workMinSpeed = 15; window.__trip = { active: false }; renderRides(); });
+  await p.click('#tmWorkBtn'); await p.waitForTimeout(50);
+  g = (await calls()).find(x => x[0] === 'tripStartWork');
+  assert(g && /^t\d+$/.test(g[1]) && g[2] === 15, 'modo trabalho começa pelo serviço nativo com a velocidade mínima (' + (g && g[2]) + ' km/h)');
+  await p.evaluate(id => { window.__trip = { active: true, work: true, minSpd: 15 / 3.6, start: Date.now() - 3600e3, dist: 5000, count: 50, maxSpd: 14, curSpd: 0, lastFix: Date.now(), acc: 6 }; window.__nativeGeoResult(id, '{"ok":true,"approx":false}'); }, g[1]);
+  await p.waitForTimeout(50);
+  assert((await p.textContent('#rideLive')).includes('Modo trabalho') && (await p.textContent('#tmRideBar')).includes('Desligar'), 'tela mostra o modo trabalho ligado');
+  const nRides = await p.evaluate(() => APP.rides.length);
+  await p.evaluate(() => { window.__ret.tripStop = () => { const t = window.__trip.start; window.__trip = { active: false }; return JSON.stringify({ start: t, end: t + 600000, work: true, byUser: false, points: Array.from({ length: 21 }, (_, i) => [t + i * 30000, -23.55 + i * 0.002, -46.63, 6, 8]) }); }; window.__trip.active = false; window.__trip.pending = true; });
+  await p.clock.runFor(2100); await p.waitForTimeout(50); await p.clock.runFor(400); await p.waitForTimeout(50);
+  c = await calls();
+  const wr = await p.evaluate(() => ({ r: APP.rides[APP.rides.length - 1], n: APP.rides.length, modal: $('modalRide').classList.contains('active') }));
+  assert(wr.n === nRides + 1 && wr.r.purpose === 'trabalho' && !wr.modal && c.some(x => x[0] === 'tripStartWork'), 'serviço parado pelo Android: salva o trecho e religa o modo trabalho sozinho');
+  await p.evaluate(() => { window.__trip = { active: true, work: true, start: Date.now(), dist: 0, count: 0, maxSpd: 0, lastFix: 0, acc: 0 }; ensureRideTimer(); });
+  await p.evaluate(() => discardRide()); await calls();
+  assert(await p.evaluate(() => !localStorage.getItem('mg5_work')), 'descartar desliga o modo trabalho');
   await p.evaluate(() => navigateTo('dashboard')); c = await calls();
   assert(c.some(x => x[0] === 'locWatch' && x[1] === false), 'GPS do mapa desliga ao sair da tela de Viagens');
   // atalho do Android (motogestao://page/fuel) chama navigateTo via APP global

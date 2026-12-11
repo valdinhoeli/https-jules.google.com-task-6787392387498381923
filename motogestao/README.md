@@ -1,18 +1,66 @@
-# 🏍️ MotoGestão PRO v7.7
+# 🏍️ MotoGestão PRO v8.0
 
 App para controlar a **manutenção e os gastos da sua moto**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
-Funciona offline e os dados ficam somente no aparelho. A internet só é usada no mapa das viagens (fundo do mapa, pesquisa de endereço e cálculo de rota).
+Funciona offline e os dados ficam somente no aparelho. A internet só é usada no mapa das viagens (fundo do mapa, pesquisa de endereço, cálculo de rota, postos e radares) e no botão do manual.
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v7.7.apk`](dist/MotoGestaoPRO-v7.7.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v8.0.apk`](dist/MotoGestaoPRO-v8.0.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v7.7
+## 🆕 O que mudou na v8.0
+
+**🔧 Tela corrigida**
+- A janela de detalhes da viagem (Fechar / Salvar) ficava **atrás** da busca e do painel do mapa.
+  Agora as janelas sempre ficam por cima.
+- Removido o botão "Iniciar viagem" repetido no painel: fica só o da barra sobre o mapa.
+
+**🏍️ Velocímetro e radares**
+- **Velocímetro no mapa** durante a viagem, com cor pela **velocidade ideal da sua moto** (calculada pela
+  cilindrada cadastrada): verde na faixa ideal, amarelo acima, vermelho muito acima ou acima do limite.
+- **Alerta de radar / lombada eletrônica** até 600 m à frente (na direção em que a moto anda), com a placa
+  do limite e vibração. Fica vermelho com "Reduza!" se você estiver acima do limite. Dá para desligar em
+  Configurações.
+- Painel da viagem com mais dados: **média**, **combustível gasto (L e R$)**, **autonomia restante** e
+  velocidade ideal.
+
+**💼 Modo trabalho**
+- Botão **💼 Trabalho** ao lado de "Iniciar viagem". Fica ligado o dia todo e **não desliga sozinho**.
+- Só marca o percurso **acima de uma velocidade mínima** (padrão 10 km/h, ajustável em Configurações):
+  parado, no semáforo ou andando a pé não conta.
+- Se o Android encerrar o serviço (ou o celular reiniciar), o app salva o trecho e **religa sozinho**.
+- O percurso é salvo como "Trabalho dd/mm", tipo 💼 Trabalho.
+
+**🛣️ Viagem do ponto A ao ponto B**
+- Ao traçar uma rota, o botão **"🛣️ Paradas e radares"** abre o plano da viagem:
+  - **Abastecimento**: pela autonomia (tanque × consumo, descontando o que já rodou desde o último tanque
+    cheio), indica em qual posto do caminho abastecer, com 15% de reserva. Avisa trechos sem posto.
+  - **Paradas para descanso** a cada ~2 h (ou ~120 km até 175 cc / ~180 km acima), sugerindo um posto ou
+    área de descanso perto.
+  - **Radares e lombadas eletrônicas** no caminho, com o km e o limite.
+  - **Antes de sair**: manutenções vencidas ou que vencem durante a viagem, calibragem, corrente e óleo.
+- Postos (⛽), paradas (☕) e radares (placa com o limite) aparecem no mapa.
+- Dados do OpenStreetMap pela API Overpass (podem estar incompletos em algumas regiões).
+
+**🧑‍🔧 Especialista (novo menu)**
+- Reconhece a moto cadastrada pelo nome (ex.: "CG 150 Fan" → 150 cc, street, Honda; "PCX 160" → scooter).
+  Também dá para informar a cilindrada e o tipo em Configurações.
+- **Próximos cuidados** com dica de mecânico para cada item (óleo, corrente, pneus, freios, velas...).
+- **Ajustar intervalos** para a moto: scooter sem corrente/embreagem e com correia CVT; motor a líquido com
+  arrefecimento; **uso severo** (muitos km por mês ou muito modo trabalho) encurta óleo e filtro de ar.
+- **Referências técnicas** por categoria: óleo (viscosidade/norma), calibragem, folga da corrente, fluido
+  de freio, vela e velocidade ideal.
+- Botão **📖 Manual do proprietário**: busca o PDF oficial do manual do seu modelo e ano.
+- Cartão **"Dica do especialista"** no Painel com o cuidado mais urgente.
+
+Os valores do Especialista são referências para a categoria da moto; o manual do proprietário tem os
+valores exatos do seu modelo.
+
+## O que mudou na v7.7
 
 **🗺️ Tela de Viagens no estilo dos apps de mapa**
 - **Mapa em tela cheia**, com visual novo: ruas, nomes, prédios e pontos de interesse mais nítidos

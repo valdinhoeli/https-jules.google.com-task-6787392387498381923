@@ -19,6 +19,17 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   let ofmRequests = 0, esriRequests = 0;
   await ctx.route('https://tiles.openfreemap.org/**', r => { ofmRequests++; r.abort(); });
   await ctx.route('https://server.arcgisonline.com/**', r => { esriRequests++; r.fulfill({ status: 200, contentType: 'image/png', body: PNG }); });
+  // radares e postos (API Overpass do OpenStreetMap) respondidos localmente
+  const ovReq = [];
+  const ovHandler = r => {
+    const q = decodeURIComponent((r.request().postData() || '').replace(/^data=/, '').replace(/\+/g, ' '));
+    ovReq.push({ url: r.request().url(), q });
+    const els = [{ type: 'node', id: 77, lat: -23.531, lon: -46.63, tags: { highway: 'speed_camera', maxspeed: '50' } }];
+    r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ elements: els }) });
+  };
+  await ctx.route('https://overpass-api.de/**', ovHandler);
+  await ctx.route('https://maps.mail.ru/**', ovHandler);
+  await ctx.route('https://overpass.private.coffee/**', ovHandler);
   await ctx.grantPermissions(['geolocation'], { origin: 'http://127.0.0.1:8765' });
   const p = await ctx.newPage();
   await p.clock.install({ time: new Date('2026-12-09T08:00:00-03:00') });
@@ -181,14 +192,14 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
   // viagem curta não é salva
   dialogs.length = 0;
-  await p.click('#rideStartBtn'); await p.waitForTimeout(100);
+  await p.click('#tmStartBtn'); await p.waitForTimeout(100);
   await p.clock.fastForward(5000); await ctx.setGeolocation({ latitude: lat0 + 30 * 0.0005 + 0.0003, longitude: lng0, accuracy: 8 }); await p.waitForTimeout(40);
   await p.evaluate(() => setSheet('full')); await p.waitForTimeout(350);
   await p.click('#rideLive .btn-danger'); await p.waitForTimeout(100);
   assert(await p.evaluate(() => APP.rides.length === 1 && !webTrip.status().active) && (await p.textContent('#toastContainer')).includes('muito curta'), 'viagem curta não é salva');
 
   // descartar
-  await p.click('#rideStartBtn'); await p.waitForTimeout(100);
+  await p.click('#tmStartBtn'); await p.waitForTimeout(100);
   await p.click('#rideLive .btn-secondary'); await p.waitForTimeout(100);
   assert(await p.evaluate(() => !webTrip.status().active && APP.rides.length === 1 && $('rideLive').dataset.mode === 'idle'), 'descartar viagem');
 
@@ -240,7 +251,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   // permissão negada
   await ctx.clearPermissions();
   await p.evaluate(() => navigateTo('rides')); await p.waitForTimeout(100);
-  await p.click('#rideStartBtn'); await p.waitForTimeout(300);
+  await p.click('#tmStartBtn'); await p.waitForTimeout(300);
   assert(await p.evaluate(() => !webTrip.status().active) && (await p.textContent('#toastContainer')).includes('Permita'), 'sem permissão: avisa e não grava');
 
   // ➕ Viagem
@@ -315,6 +326,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await p.clock.fastForward(30000); await ctx.setGeolocation({ latitude: -23.532, longitude: -46.63, accuracy: 8 }); await p.waitForTimeout(150);
   navTxt = await navText();
   assert(navTxt.includes('em 280 m') && navTxt.includes('Faltam 790 m') && await p.evaluate(() => $('tmRoute').querySelector('.btn-secondary') === window.__btn), 'distâncias atualizam sem refazer o painel');
+  const ov = ovReq.find(o => /node\(around:\d+,-23/.test(o.q) && o.q.includes('speed_camera'));
+  assert(ov && ov.q.includes('speed_camera') && !ov.q.includes('amenity'), 'busca os radares ao longo da rota (trajeto curto: sem postos)');
+  const hud = await p.evaluate(() => ({ alert: $('gmAlert').classList.contains('hidden') ? '' : $('gmAlert').textContent, spd: !$('gmSpeed').classList.contains('hidden'), poi: document.querySelectorAll('#tripMap .gm-poi-radar').length, card: $('tmTrip').textContent }));
+  assert(hud.alert.includes('Radar em 110 m') && hud.alert.includes('Limite 50 km/h') && hud.spd, 'alerta de radar à frente com o limite e velocímetro no mapa (' + hud.alert + ')');
+  assert(hud.poi === 1 && hud.card.includes('Radares e lombadas eletrônicas (1)') && hud.card.includes('Limite 50 km/h'), 'radar marcado no mapa e listado no plano da viagem');
   if (SHOTS) await p.screenshot({ path: SHOTS + '/route_nav.png' });
   await p.clock.fastForward(30000); await ctx.setGeolocation({ latitude: -23.532, longitude: -46.636, accuracy: 8 }); await p.waitForTimeout(150);
   navTxt = await navText();
@@ -341,6 +357,77 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert(sat.saved === 'satelite' && /World_Imagery/.test(sat.url) && sat.labels === 2 && sat.menu && sat.attr.includes('Esri') && !sat.attr.includes('OpenFreeMap'), 'satélite com nomes das ruas, escolha salva');
   await p.evaluate(() => setMapLayer('padrao')); await p.waitForTimeout(400);
   assert(ofmRequests > 0 && await p.evaluate(() => tm.base && /World_Street_Map/.test(tm.base._url)), 'sem o mapa vetorial: usa o mapa de ruas da Esri (' + ofmRequests + ' tentativas)');
+  // ---- modo trabalho: fica ligado e só marca o percurso acima da velocidade mínima
+  const wf = await p.evaluate(() => {
+    const st = { pts: [], dist: 0, count: 0, maxSpd: 0, work: true, minSpd: 10 / 3.6 }, t0 = 2e12;
+    const r = [
+      tripAcceptFix(st, { t: t0, lat: -23.5, lng: -46.6, acc: 5, spd: 1 }),               // a pé
+      tripAcceptFix(st, { t: t0 + 10000, lat: -23.5001, lng: -46.6, acc: 5, spd: 1.2 }),  // a pé
+      tripAcceptFix(st, { t: t0 + 20000, lat: -23.5011, lng: -46.6, acc: 5, spd: 8 }),    // 29 km/h
+      tripAcceptFix(st, { t: t0 + 30000, lat: -23.5021, lng: -46.6, acc: 5, spd: null }), // sem velocidade: 11 m/s pelas posições
+      tripAcceptFix(st, { t: t0 + 60000, lat: -23.5022, lng: -46.6, acc: 5, spd: null })  // parado no semáforo
+    ];
+    return { r, n: st.pts.length };
+  });
+  assert(wf.r.join() === 'false,false,true,true,false' && wf.n === 2, 'modo trabalho ignora parado/a pé e marca acima de 10 km/h (' + wf.r.join() + ')');
+  await p.evaluate(() => { clearRoute(true); setSheet('peek'); }); await p.waitForTimeout(350);
+  await ctx.setGeolocation({ latitude: -23.55, longitude: -46.64, accuracy: 6 }); await p.waitForTimeout(100);
+  await p.click('#tmWorkBtn'); await p.waitForTimeout(150);
+  const w1 = await p.evaluate(() => ({ st: webTrip.status(), bar: $('tmRideBar').textContent, wanted: localStorage.getItem('mg5_work') }));
+  assert(w1.st.active && w1.st.work && w1.bar.includes('Desligar') && w1.wanted, 'botão 💼 Trabalho liga o modo trabalho');
+  for (let i = 1; i <= 12; i++) { await p.clock.fastForward(5000); await ctx.setGeolocation({ latitude: -23.55 + i * 0.0009, longitude: -46.64, accuracy: 6 }); await p.waitForTimeout(30); }
+  dialogs.length = 0;
+  await p.click('#tmStopBtn'); await p.waitForTimeout(200);
+  const w2 = await p.evaluate(() => { const r = APP.rides[APP.rides.length - 1]; return { purpose: r.purpose, name: r.name, work: r.work, dist: r.dist, wanted: localStorage.getItem('mg5_work'), active: webTrip.status().active }; });
+  assert(dialogs.some(d => d.includes('modo trabalho')) && w2.purpose === 'trabalho' && w2.work && /^Trabalho \d\d\/\d\d$/.test(w2.name) && w2.dist >= 0.9 && !w2.wanted && !w2.active, 'modo trabalho salvo como "Trabalho" (' + w2.name + ', ' + w2.dist + ' km)');
+  await p.evaluate(() => closeModal('modalRide'));
+
+  // ---- plano de viagem longa: abastecimento e paradas
+  const tp = await p.evaluate(() => {
+    APP.settings.tank = 5; APP.settings.consumption = 30; // autonomia de 150 km
+    const coords = Array.from({ length: 301 }, (_, i) => [-23 + i * 0.009, -46]);
+    const cum = coords.map((c, i) => i * 1000);
+    const pois = [100, 180, 250].map(k => ({ id: 'f' + k, kind: 'fuel', lat: coords[k][0], lng: -46, along: k * 1000, off: 20, name: 'Posto ' + k }));
+    const plan = { coords, cum, dist: 300000, dur: 4 * 3600, pois: { list: pois, long: true } };
+    const f = fuelPlan(plan), r = restPlan(plan);
+    return { fuel: f.stops.map(s => s.gap ? 'gap' : s.along / 1000), rest: r.stops.map(s => s.at / 1000), restPoi: r.stops.map(s => s.poi && s.poi.name), h: r.motoH / 3600 };
+  });
+  assert(tp.fuel.join() === '100,180', 'plano de abastecimento pelos postos do caminho (' + tp.fuel.join() + ')');
+  assert(tp.rest.join() === '120,240' && tp.restPoi.join() === 'Posto 100,Posto 250' && tp.h === 4, 'paradas a cada ~120 km (150 cc) sugerindo um posto perto (' + tp.rest.join() + ' / ' + tp.restPoi.join() + ')');
+
+  // ---- especialista: perfil pela moto cadastrada
+  const ex = await p.evaluate(() => {
+    APP.settings.model = 'Hoda 150 Fan'; APP.settings.year = 2011; APP.settings.cc = 0; APP.settings.bikeType = '';
+    const pr = motoProfile(), id = idealSpeed(pr);
+    navigateTo('expert');
+    return { cc: pr.cc, type: pr.type, brand: pr.brand, id: id.min + '-' + id.max };
+  });
+  await p.waitForTimeout(200);
+  ex.body = await p.textContent('#expertBody');
+  assert(ex.cc === 150 && ex.type === 'street' && ex.brand === 'honda' && ex.id === '60-75', 'perfil da moto pelo nome (150 cc, street, Honda)');
+  assert(ex.body.includes('60–75 km/h') && ex.body.includes('10W-30') && ex.body.includes('Manual do proprietário'), 'página Especialista com velocidade ideal, óleo e manual');
+  // scooter: sem corrente/embreagem, com correia CVT
+  const sc = await p.evaluate(() => { APP.settings.model = 'Honda PCX 160'; renderExpert(); const pr = motoProfile(); return { type: pr.type, cc: pr.cc, changes: expertChanges().map(c => c.item ? c.item.name : c.name || '') }; });
+  assert(sc.type === 'scooter' && sc.cc === 160 && sc.changes.length > 0, 'scooter detectado pelo modelo (' + sc.changes.length + ' ajustes)');
+  await p.click('#expertBody button[onclick="applyExpertIntervals()"]'); await p.waitForTimeout(100);
+  const ap = await p.evaluate(() => ({ left: expertChanges().length, chain: APP.maintenanceItems.filter(i => /corrente/i.test(i.name)).map(i => isActive(i)) }));
+  assert(ap.left === 0 && ap.chain.length && ap.chain.every(a => !a), 'ajusta os intervalos para a moto (scooter: corrente desativada)');
+  await p.evaluate(() => { APP.settings.model = 'Hoda 150 Fan'; renderExpert(); });
+  await p.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); }; openOwnerManual(); });
+  const man = await p.evaluate(() => window.__opened[0] || '');
+  assert(man.includes('google.com/search') && decodeURIComponent(man).includes('manual do propriet') && decodeURIComponent(man).includes('site:honda.com.br'), 'botão do manual busca o PDF oficial');
+  if (SHOTS) await p.screenshot({ path: SHOTS + '/expert.png', fullPage: false });
+  await p.evaluate(() => navigateTo('rides')); await p.waitForTimeout(200);
+
+  // ---- a janela da viagem fica por cima do mapa (painel e busca não cobrem os botões)
+  await p.evaluate(() => openRide(APP.rides[APP.rides.length - 1].id)); await p.waitForTimeout(300);
+  const cover = await p.evaluate(() => {
+    const btns = [...document.querySelectorAll('#modalRide .modal-footer button, #modalRide button')].filter(b => b.offsetParent);
+    return btns.filter(b => { const r = b.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) return false; const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!(el && el.closest('#gmRoot')); }).map(b => b.textContent.trim());
+  });
+  assert(cover.length === 0, 'janela da viagem não fica atrás do mapa ' + cover.join(','));
+  await p.evaluate(() => closeModal('modalRide'));
+
   // sem internet
   routeFail = true;
   await p.evaluate(() => selectDestination({ name: 'X', lat: -23.52, lng: -46.62 }));

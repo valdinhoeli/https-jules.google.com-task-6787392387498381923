@@ -44,13 +44,27 @@ final class TripStore {
         return prefs(c).getBoolean("active", false);
     }
 
-    static synchronized void begin(Context c) {
+    /**
+     * Começa a gravar. Modo trabalho ("work"): não encerra sozinho e só marca o percurso
+     * quando a moto está acima de "minSpd" (m/s); parado ou devagar, nada é gravado.
+     */
+    static synchronized void begin(Context c, boolean work, float minSpd) {
         //noinspection ResultOfMethodCallIgnored
         file(c).delete();
         prefs(c).edit().clear()
                 .putBoolean("active", true)
                 .putLong("start", System.currentTimeMillis())
+                .putBoolean("work", work)
+                .putFloat("minSpd", work ? Math.max(0f, minSpd) : 0f)
                 .commit();
+    }
+
+    static synchronized boolean isWork(Context c) {
+        return prefs(c).getBoolean("work", false);
+    }
+
+    static synchronized float minSpd(Context c) {
+        return prefs(c).getFloat("minSpd", 0f);
     }
 
     /** Recebe uma posição do GPS. Retorna true se virou um ponto do percurso. */
@@ -61,8 +75,20 @@ final class TripStore {
         float acc = l.hasAccuracy() ? l.getAccuracy() : 999f;
         float spd = l.hasSpeed() ? l.getSpeed() : -1f;
         SharedPreferences.Editor e = p.edit().putLong("lastFix", t).putFloat("acc", acc).putFloat("curSpd", spd);
+        // velocidade do GPS ou, sem ela, calculada pela posição anterior
+        float moving = spd;
+        long rt = p.getLong("rt", 0);
+        if (moving < 0 && rt > 0 && t > rt) {
+            float[] r = new float[1];
+            Location.distanceBetween(getDouble(p, "rlat"), getDouble(p, "rlng"), l.getLatitude(), l.getLongitude(), r);
+            moving = r[0] / ((t - rt) / 1000f);
+        }
+        e.putLong("rlat", Double.doubleToRawLongBits(l.getLatitude()))
+                .putLong("rlng", Double.doubleToRawLongBits(l.getLongitude()))
+                .putLong("rt", t);
+        boolean slow = p.getBoolean("work", false) && (moving < 0 || moving < p.getFloat("minSpd", 0f));
         boolean recorded = false;
-        if (acc <= MAX_ACC) {
+        if (acc <= MAX_ACC && !slow) {
             int count = p.getInt("count", 0);
             double d = 0;
             boolean accept = true;
@@ -93,11 +119,14 @@ final class TripStore {
         return recorded;
     }
 
-    /** Encerrada fora do app (botão da notificação): fica aguardando o app salvar. */
-    static synchronized void finish(Context c) {
+    /**
+     * Encerrada fora do app: fica aguardando o app salvar. "byUser" = botão Encerrar da notificação;
+     * senão foi o Android que parou o serviço (o modo trabalho é religado pelo app).
+     */
+    static synchronized void finish(Context c, boolean byUser) {
         SharedPreferences p = prefs(c);
         if (!p.getBoolean("active", false)) return;
-        p.edit().putBoolean("active", false).putBoolean("pending", true)
+        p.edit().putBoolean("active", false).putBoolean("pending", true).putBoolean("byUser", byUser)
                 .putLong("end", System.currentTimeMillis()).commit();
     }
 
@@ -124,6 +153,9 @@ final class TripStore {
             if (cur >= 0) o.put("curSpd", cur);
             o.put("lastFix", p.getLong("lastFix", 0));
             o.put("acc", p.getFloat("acc", 0));
+            o.put("work", p.getBoolean("work", false));
+            o.put("minSpd", p.getFloat("minSpd", 0));
+            o.put("byUser", p.getBoolean("byUser", false));
         } catch (Exception ignored) {
         }
         return o;
@@ -160,7 +192,10 @@ final class TripStore {
         long start = p.getLong("start", 0);
         long end = pending ? p.getLong("end", System.currentTimeMillis()) : System.currentTimeMillis();
         StringBuilder sb = new StringBuilder();
-        sb.append("{\"start\":").append(start).append(",\"end\":").append(end).append(",\"points\":[");
+        sb.append("{\"start\":").append(start).append(",\"end\":").append(end)
+                .append(",\"work\":").append(p.getBoolean("work", false))
+                .append(",\"byUser\":").append(p.getBoolean("byUser", true))
+                .append(",\"points\":[");
         boolean first = true;
         File f = file(c);
         if (f.exists()) {
