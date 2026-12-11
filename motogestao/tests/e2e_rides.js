@@ -127,7 +127,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await p.clock.runFor(2100);
   const step = await p.evaluate(() => { const pt = tm.map.latLngToContainerPoint(tm.pos), sz = tm.map.getSize(), ins = mapInsets(); return { track: tm.track.getLatLngs().length, dx: Math.abs(pt.x - sz.x / 2), dy: Math.abs(pt.y - (ins.top + (sz.y - ins.bottom - ins.top) / 2)) }; });
   assert(step.track === 31 && step.dx < 15 && step.dy < 15, 'mapa acompanha a moto (no meio da parte visível) e o percurso cresce');
-  await p.click('.gm-fabs .gm-fab:first-child'); await p.waitForTimeout(100);
+  await p.click('.gm-fabs .gm-fab[aria-label="Ver tudo"]'); await p.waitForTimeout(100);
   const fit = await p.evaluate(() => ({ follow: tm.follow, all: tm.track.getLatLngs().every(ll => tm.map.getBounds().contains(ll)) }));
   assert(!fit.follow && fit.all, '🗺️ mostra o percurso todo');
   await p.click('#tmFollowBtn'); await p.waitForTimeout(50);

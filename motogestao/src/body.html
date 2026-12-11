@@ -70,6 +70,7 @@
         <small id="dBudgetText"></small>
       </div>
       <div class="card hidden" id="dashAlerts"></div>
+      <div class="card refuel-card hidden" id="dRefuel"></div>
       <div class="card hidden" id="dExpert"></div>
       <div class="tabs" id="dashPeriodTabs">
         <button class="tab" data-p="month" onclick="setDashPeriod('month')">Mês</button>
@@ -107,6 +108,7 @@
         <h1 class="page-title">⛽ Combustível</h1>
         <p class="page-subtitle">Registre cada abastecimento</p>
       </div>
+      <div class="card refuel-card hidden" id="fuelNext"></div>
       <div class="card">
         <form id="fuelForm" onsubmit="registerFuel(event)">
           <div class="form-row">
@@ -188,6 +190,14 @@
     </section>
 
     <!-- LEMBRETES -->
+    <section class="page" id="page-sos">
+      <div class="page-header">
+        <h1 class="page-title">🆘 Socorro</h1>
+        <p class="page-subtitle">Para não ficar no prego: motor, elétrica, pneus e mais</p>
+      </div>
+      <div id="sosBody"></div>
+    </section>
+
     <section class="page" id="page-expert">
       <div class="page-header">
         <h1 class="page-title">🧑‍🔧 Especialista</h1>
@@ -296,6 +306,7 @@
         </div>
         <!-- ver tudo / minha localização -->
         <div class="gm-fabs tm-ctrl">
+          <button type="button" class="gm-fab gm-sos" id="gmSosBtn" onclick="openSos('socorro')" aria-label="Socorro">🆘</button>
           <button type="button" class="gm-fab map-btn" onclick="fitTripMap()" aria-label="Ver tudo"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 5v4h2V5h4V3H5c-1.1 0-2 .9-2 2zm2 10H3v4c0 1.1.9 2 2 2h4v-2H5v-4zm14 4h-4v2h4c1.1 0 2-.9 2-2v-4h-2v4zm0-16h-4v2h4v4h2V5c0-1.1-.9-2-2-2z"/></svg></button>
           <button type="button" class="gm-fab map-btn gm-locate" id="tmFollowBtn" onclick="setMapFollow(true)" aria-label="Minha localização"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
         </div>
@@ -612,6 +623,9 @@
               <option value="">Pelo modelo</option><option value="street">Street</option><option value="cub">Motoneta (cub)</option><option value="scooter">Scooter (CVT)</option><option value="trail">Trail</option><option value="sport">Esportiva / naked</option>
             </select></div>
           </div>
+          <div class="form-group"><label class="form-label">Alimentação</label><select class="form-control" id="setFuelSys">
+            <option value="">Não sei / pelo modelo</option><option value="inj">Injeção eletrônica</option><option value="carb">Carburador</option>
+          </select></div>
           <p class="hint" id="setProfileHint" style="margin-top:0"></p>
           <div class="form-row">
             <div class="form-group"><label class="form-label">📏 Km atual (odômetro)</label><input type="number" inputmode="numeric" class="form-control" id="setKm" min="0"></div>
@@ -678,7 +692,7 @@
   <div class="drawer-header">
     <div class="drawer-brand">
       <span class="drawer-brand-icon">🏍️</span>
-      <div><h2>MotoGestão PRO</h2><small>v8.0 • Manutenção e gastos</small></div>
+      <div><h2>MotoGestão PRO</h2><small>v8.1 • Manutenção e gastos</small></div>
     </div>
     <div class="drawer-user">
       <div class="drawer-user-greeting" id="drawerMoto">Olá!</div>
@@ -692,6 +706,7 @@
     <button class="drawer-nav-item" data-page="maintenance" onclick="navigateTo('maintenance');toggleDrawer()"><span class="drawer-nav-icon">🔧</span> Manutenção</button>
     <button class="drawer-nav-item" data-page="reminders" onclick="navigateTo('reminders');toggleDrawer()"><span class="drawer-nav-icon">🔔</span> Lembretes</button>
     <button class="drawer-nav-item" data-page="expert" onclick="navigateTo('expert');toggleDrawer()"><span class="drawer-nav-icon">🧑‍🔧</span> Especialista</button>
+    <button class="drawer-nav-item" data-page="sos" onclick="navigateTo('sos');toggleDrawer()"><span class="drawer-nav-icon">🆘</span> Socorro na estrada</button>
     <button class="drawer-nav-item" data-page="stations" onclick="navigateTo('stations');toggleDrawer()"><span class="drawer-nav-icon">🏪</span> Postos</button>
     <button class="drawer-nav-item" data-page="rides" onclick="navigateTo('rides');toggleDrawer()"><span class="drawer-nav-icon">🛰️</span> Viagens</button>
     <button class="drawer-nav-item" data-page="expenses" onclick="navigateTo('expenses');toggleDrawer()"><span class="drawer-nav-icon">🧾</span> Outras despesas</button>

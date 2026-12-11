@@ -1,7 +1,7 @@
 /* =====================================================
-   MotoGestão PRO v8.0 — manutenção e gastos da moto
+   MotoGestão PRO v8.1 — manutenção e gastos da moto
    ===================================================== */
-const APP_VERSION = '8.0';
+const APP_VERSION = '8.1';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -9,7 +9,7 @@ const DEFAULT_SETTINGS = {
   fuelPrice: 6.00, consumption: 35, currentKm: 0,
   monthlyBudget: 0, tank: 0,
   model: '', plate: '', year: '',
-  cc: 0, bikeType: '',
+  cc: 0, bikeType: '', fuelSys: '',
   reminders: true,
   tripOdometer: true,
   workMinSpeed: 10,   // modo trabalho: marca o percurso acima desta velocidade (km/h)
@@ -701,6 +701,7 @@ const PAGE_INFO = {
   maintenance: { title: 'Manutenção', sub: 'Revisões e trocas' },
   reminders: { title: 'Lembretes', sub: 'Quanto falta' },
   expert: { title: 'Especialista', sub: 'Cuidados da moto' },
+  sos: { title: 'Socorro', sub: 'Tirar do prego' },
   stations: { title: 'Postos', sub: 'Preço e rendimento' },
   rides: { title: 'Viagens', sub: 'Mapa, rotas e GPS' },
   expenses: { title: 'Despesas', sub: 'Outros gastos' },
@@ -724,6 +725,7 @@ const PAGE_RENDERERS = {
   maintenance: () => { renderMaintenanceItems(); renderMaintenanceHistory(); },
   reminders: renderReminders,
   expert: renderExpert,
+  sos: renderSos,
   stations: renderStations,
   rides: renderRides,
   expenses: renderExpenses,
@@ -742,6 +744,7 @@ const PAGE_RENDERERS = {
 let currentPage = 'dashboard';
 function navigateTo(page, tabEl) {
   if (!PAGE_INFO[page]) page = 'dashboard';
+  if (page !== 'sos' && typeof sosRec !== 'undefined' && sosRec.on) stopEngineAudio(); // microfone só na tela de Socorro
   currentPage = page;
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   const pageEl = $('page-' + page);
@@ -927,6 +930,7 @@ function updateDashboard() {
   if (!$('dTotal')) return;
   updateMotoInfo();
   renderExpertMini();
+  renderRefuel();
   const p = APP.dashPeriod || 'month';
   document.querySelectorAll('#dashPeriodTabs .tab').forEach(t => t.classList.toggle('active', t.dataset.p === p));
   const range = periodRange(p);
@@ -1003,6 +1007,9 @@ function getAlerts() {
     const spent = sum(allCosts().filter(c => monthKey(c.date) === monthKey(today)), c => c.value);
     if (spent > budget) alerts.push({ level: 'danger', icon: '💰', text: `Orçamento do mês estourado (${fmt(spent)})`, page: 'history' });
   }
+  const rf = nextRefuel();
+  if (rf.level === 'danger') alerts.push({ level: 'danger', icon: '⛽', text: `Combustível na reserva: ~${fmtKm(rf.remain)} km de autonomia`, page: 'fuel' });
+  else if (rf.level === 'warning') alerts.push({ level: 'warning', icon: '⛽', text: `Abasteça em breve: ~${fmtKm(rf.kmToFill)} km até a reserva`, page: 'fuel' });
   const lastReading = odometerReadings().pop();
   if (APP.fuel.length + APP.maintenance.length > 0 && (!lastReading || daysBetween(lastReading.date, today) > 30)) {
     alerts.push({ level: 'info', icon: '📏', text: 'Atualize o km da moto para melhorar as previsões', action: 'openUpdateKm()' });
@@ -1215,6 +1222,7 @@ function renderFuel() {
   const month = APP.fuel.filter(f => monthKey(f.date) === monthKey(todayStr()));
   const last = sortByDateDesc(APP.fuel)[0];
   $('fuelCons').textContent = cons ? fmtNum(cons) + ' km/L' : '—';
+  renderRefuel();
   const tank = APP.settings.tank;
   $('fuelConsSub').textContent = cons && tank ? `Autonomia ~${fmtKm(cons * tank)} km` : cons ? 'Tanque cheio a tanque cheio' : 'Precisa de 2 abastecimentos com km';
   $('fuelPriceLast').textContent = last && last.liters ? fmt(last.value / last.liters) : '—';
@@ -3075,6 +3083,7 @@ function saveSettings(e) {
     year: $('setYear').value,
     cc: num('setCc'),
     bikeType: $('setBikeType').value,
+    fuelSys: $('setFuelSys') ? $('setFuelSys').value : '',
     workMinSpeed: Math.max(3, Math.min(60, num('setWorkSpeed') || DEFAULT_SETTINGS.workMinSpeed)),
     radarAlert: $('setRadarAlert').checked,
     tank: num('setTank'),
@@ -3105,6 +3114,7 @@ function loadSettingsForm() {
   set('setTank', s.tank || '');
   set('setCc', s.cc || '');
   set('setBikeType', s.bikeType || '');
+  set('setFuelSys', s.fuelSys || '');
   set('setWorkSpeed', s.workMinSpeed);
   if ($('setRadarAlert')) $('setRadarAlert').checked = s.radarAlert !== false;
   if ($('setProfileHint')) { const pr = motoProfile(); $('setProfileHint').textContent = `Reconhecida como ${pr.cc} cc (${pr.ccFrom}) • ${MOTO_TYPES[pr.type]}. Usado na velocidade ideal e nas dicas do Especialista.`; }

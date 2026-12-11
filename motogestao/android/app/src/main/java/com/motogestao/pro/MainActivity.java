@@ -34,6 +34,7 @@ import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.JsPromptResult;
 import android.webkit.JsResult;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -85,6 +86,11 @@ public class MainActivity extends AppCompatActivity {
     private WebView printWebView;
     private ValueCallback<Uri[]> filePathCallback;
     private ActivityResultLauncher<String[]> filePicker;
+    private ActivityResultLauncher<String> imagePicker;
+    private ActivityResultLauncher<Uri> photoTaker;
+    private Uri photoUri;
+    private ActivityResultLauncher<String> micPermission;
+    private PermissionRequest micRequest;
     private ActivityResultLauncher<String> notificationPermission;
     private ActivityResultLauncher<String[]> locationPermission;
     private String geoOrigin;
@@ -184,6 +190,27 @@ public class MainActivity extends AppCompatActivity {
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (filePathCallback != null) filePathCallback.onReceiveValue(null);
                 filePathCallback = callback;
+                // fotos (tela de Socorro): câmera quando a página pede "capture", senão a galeria
+                boolean image = false;
+                for (String t : params.getAcceptTypes()) if (t != null && t.startsWith("image/")) image = true;
+                if (image) {
+                    try {
+                        if (params.isCaptureEnabled()) {
+                            File dir = new File(getCacheDir(), "photos");
+                            if (!dir.exists()) dir.mkdirs();
+                            File f = new File(dir, "foto_" + System.currentTimeMillis() + ".jpg");
+                            photoUri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", f);
+                            photoTaker.launch(photoUri);
+                        } else {
+                            imagePicker.launch("image/*");
+                        }
+                        return true;
+                    } catch (Exception e) {
+                        filePathCallback.onReceiveValue(null);
+                        filePathCallback = null;
+                        return false;
+                    }
+                }
                 try {
                     filePicker.launch(new String[]{"application/json", "text/plain", "application/octet-stream", "*/*"});
                 } catch (ActivityNotFoundException e) {
@@ -192,6 +219,23 @@ public class MainActivity extends AppCompatActivity {
                     return false;
                 }
                 return true;
+            }
+
+            /** Microfone para "Ouvir o motor": pede a permissão do Android se preciso. */
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                boolean audio = false;
+                for (String r : request.getResources()) if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) audio = true;
+                if (!audio) { request.deny(); return; }
+                runOnUiThread(() -> {
+                    if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                        request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                    } else {
+                        if (micRequest != null) micRequest.deny();
+                        micRequest = request;
+                        micPermission.launch(Manifest.permission.RECORD_AUDIO);
+                    }
+                });
             }
 
             /** GPS para marcar o posto de combustível: pede a permissão do Android se preciso. */
@@ -250,6 +294,28 @@ public class MainActivity extends AppCompatActivity {
                 filePathCallback.onReceiveValue(uri == null ? null : new Uri[]{uri});
                 filePathCallback = null;
             }
+        });
+
+        imagePicker = registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
+            if (filePathCallback != null) {
+                filePathCallback.onReceiveValue(uri == null ? null : new Uri[]{uri});
+                filePathCallback = null;
+            }
+        });
+        photoTaker = registerForActivityResult(new ActivityResultContracts.TakePicture(), ok -> {
+            if (filePathCallback != null) {
+                filePathCallback.onReceiveValue(ok != null && ok && photoUri != null ? new Uri[]{photoUri} : null);
+                filePathCallback = null;
+            }
+        });
+        micPermission = registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+            if (micRequest == null) return;
+            if (granted) micRequest.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+            else {
+                micRequest.deny();
+                Toast.makeText(this, "Permita o microfone para o app ouvir o motor", Toast.LENGTH_LONG).show();
+            }
+            micRequest = null;
         });
 
         notificationPermission = registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {

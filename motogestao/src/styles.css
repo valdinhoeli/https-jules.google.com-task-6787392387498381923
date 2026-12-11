@@ -551,3 +551,65 @@ body.on-map .app-main{overflow:hidden;padding-bottom:calc(var(--tabbar-h) + var(
 .ex-tips{margin:0;padding-left:20px;font-size:14px;line-height:1.5}
 .ex-tips li{margin-bottom:6px}
 @media (max-width:380px){.tm-work{padding:0 12px;font-size:14px}.gm-spd{width:58px;height:58px}.gm-spd b{font-size:20px}}
+/* v8.1: próximo abastecimento */
+.rf-gauge{position:relative;height:28px;border-radius:14px;background:var(--muted);overflow:hidden;margin-bottom:var(--sp-2)}
+.rf-fill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#34a853,#7cc576);border-radius:14px;transition:width .4s}
+.rf-warning .rf-fill{background:linear-gradient(90deg,#f9ab00,#fcc934)}
+.rf-danger .rf-fill{background:linear-gradient(90deg,#d93025,#ef6c5f)}
+.rf-gauge span{position:relative;display:flex;align-items:center;height:100%;padding:0 12px;font-size:13px;font-weight:700;color:var(--text)}
+.rf-when{margin:0 0 var(--sp-2);font-size:15px}
+.rf-now{color:var(--c-danger)}
+/* v8.1: socorro na estrada */
+.sos-tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:var(--sp-3);scrollbar-width:none}
+.sos-tabs::-webkit-scrollbar{display:none}
+.sos-tabs button{flex:1 0 auto}
+.sos-tabs button,.sos-chips button{flex-shrink:0;border:1px solid var(--border);background:var(--surface);color:var(--text-2);border-radius:18px;padding:8px 14px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
+.sos-tabs button.active,.sos-chips button.active{background:var(--c-primary);border-color:var(--c-primary);color:#fff}
+.sos-chips{display:flex;flex-wrap:wrap;gap:6px}
+.sos-chips button{padding:6px 12px;font-size:13px}
+.sos-hero{background:linear-gradient(135deg,rgba(217,48,37,.14),var(--surface));border:1px solid rgba(217,48,37,.35)}
+.sos-hero h3{font-size:18px;margin-bottom:4px}
+.sos-hero p{font-size:14px;color:var(--text-2);margin:0 0 var(--sp-3)}
+.sos-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sos-grid button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 4px;border-radius:14px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:22px;cursor:pointer;font-family:inherit}
+.sos-grid button span{font-size:12px;font-weight:600;text-align:center;line-height:1.2}
+.sos-calls{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.sos-calls button{border:0;border-radius:12px;background:#d93025;color:#fff;padding:8px 2px;font-size:11px;cursor:pointer;font-family:inherit}
+.sos-calls b{display:block;font-size:18px}
+.sos-q{font-size:16px;font-weight:700;margin:0 0 var(--sp-3)}
+.sos-ans{display:flex;flex-direction:column;gap:8px}
+.sos-ans .btn{justify-content:flex-start;text-align:left}
+.sos-path{font-size:12px;color:var(--text-3);margin:0 0 var(--sp-2)}
+.sos-quick{display:flex;flex-direction:column;gap:6px}
+.sos-quick button{text-align:left;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:12px;padding:10px 12px;font-size:14px;cursor:pointer;font-family:inherit}
+.sos-item{border-bottom:1px solid var(--divider)}
+.sos-item:last-child{border-bottom:0}
+.sos-item summary{display:flex;gap:10px;align-items:center;padding:12px 0;font-weight:700;font-size:15px;cursor:pointer;list-style:none}
+.sos-item summary::-webkit-details-marker{display:none}
+.sos-item summary::after{content:'›';margin-left:auto;color:var(--text-3);transition:transform .2s;font-size:20px}
+.sos-item[open] summary::after{transform:rotate(90deg)}
+.sos-ic{font-size:22px;width:30px;text-align:center;flex-shrink:0}
+.sos-body{padding:0 0 12px;font-size:14px;line-height:1.5}
+.sos-body p{margin:0 0 8px}
+.sos-body h5{font-size:14px;margin:12px 0 4px}
+.sos-body ol,.sos-body ul,.sos-how{margin:0;padding-left:22px}
+.sos-body li,.sos-how li{margin-bottom:6px}
+.sos-dont li{color:var(--c-danger)}
+.sos-how{font-size:14px;margin-bottom:var(--sp-3)}
+.sos-rec{display:flex;align-items:center;gap:8px;font-size:16px;margin-bottom:8px}
+.sos-rec .rec-dot{background:#d93025}
+.sos-level{height:12px;border-radius:6px;background:var(--muted);overflow:hidden;margin-bottom:var(--sp-3)}
+.sos-level div{height:100%;width:0;background:linear-gradient(90deg,#34a853,#f9ab00,#d93025);transition:width .1s}
+.sos-err{color:var(--c-danger);font-size:14px;margin:var(--sp-2) 0 0}
+.sos-photo{position:relative;margin-top:var(--sp-3);border-radius:12px;overflow:hidden;background:#000}
+.sos-photo img{display:block;width:100%;max-height:360px;object-fit:contain;cursor:crosshair}
+.sos-dot{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #000;pointer-events:none}
+.sos-sw{display:inline-block;width:26px;height:26px;border-radius:50%;border:2px solid var(--border);flex-shrink:0;vertical-align:middle}
+.sos-opts{display:flex;flex-direction:column;gap:6px}
+.sos-opts button{display:flex;align-items:center;gap:10px;text-align:left;border:2px solid var(--border);background:var(--surface);color:var(--text);border-radius:12px;padding:8px 12px;font-size:14px;cursor:pointer;font-family:inherit}
+.sos-opts button.guess{border-style:dashed;border-color:var(--c-primary)}
+.sos-opts button.active{border-style:solid;border-color:var(--c-primary);background:var(--accent-bg)}
+.sos-result{margin-top:var(--sp-3);padding:12px;border-radius:12px;background:var(--muted);font-size:14px;line-height:1.5}
+.sos-result p{margin:4px 0 0}
+.gm-fab.gm-sos{background:#d93025;color:#fff;font-size:18px}
+@media (max-width:360px){.sos-grid{grid-template-columns:repeat(2,1fr)}}

@@ -11,6 +11,10 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- só para carregar o fundo do mapa das viagens (OpenStreetMap); os dados continuam no aparelho -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- microfone: "Ouvir o motor" na tela de Socorro (o som é analisado no aparelho e não é salvo) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
     <application

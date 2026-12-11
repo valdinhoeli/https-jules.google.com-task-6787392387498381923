@@ -1,4 +1,4 @@
-# 🏍️ MotoGestão PRO v8.0
+# 🏍️ MotoGestão PRO v8.1
 
 App para controlar a **manutenção e os gastos da sua moto**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
@@ -6,13 +6,48 @@ Funciona offline e os dados ficam somente no aparelho. A internet só é usada n
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v8.0.apk`](dist/MotoGestaoPRO-v8.0.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v8.1.apk`](dist/MotoGestaoPRO-v8.1.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v8.0
+## 🆕 O que mudou na v8.1
+
+**⛽ Próximo abastecimento** (no Painel e no topo da tela de Combustível)
+- Marcador do tanque (% e km de autonomia) calculado pelo **consumo real** e pelos **km rodados desde o
+  último tanque cheio**.
+- "Abasteça em ~40 km (no km 10.340) • previsão amanhã": a data vem da sua média de km por dia.
+- Quanto cabe para encher agora (litros e R$) e o **posto mais barato** dos últimos 60 dias.
+- Perto da reserva aparece o alerta "Abasteça em breve"; na reserva, "Abasteça agora" com o botão
+  **📍 Posto mais perto**.
+
+**🆘 Socorro na estrada** (menu, botão 🆘 no mapa e no Especialista): para sair do prego
+- **Atalhos**: enviar sua localização (WhatsApp/SMS), oficina de moto, borracharia, posto, auto-elétrica e
+  guincho perto de você; ligar para 193, 192, 191 (PRF) e 190.
+- **"A moto não pega?"**: diagnóstico passo a passo com perguntas (painel acende? a partida gira? tem
+  gasolina? cheiro de gasolina? molhou?) até a causa provável.
+- **Guia de problemas** com busca, de mecânico e eletricista de moto: partida, fusível, bateria/carga,
+  luzes, falha em buraco, não pega, afogou, pane seca, superaquecimento, luz da injeção, fumaça, barulhos,
+  pneu furado, corrente, embreagem, acelerador, freio, alagamento, queda e chave. Cada um com
+  "Confira agora", "Para sair do prego", "Não faça" e "Na oficina".
+- As dicas se ajustam à moto: scooter (CVT, freio para dar partida), **carburador** (torneira RES,
+  afogador) ou **injeção** (bomba, não acelerar na partida). Dá para escolher em Configurações → Alimentação.
+- **Conceitos rápidos** (combustível + ar + faísca + compressão, tensões da bateria, fusível, massa,
+  calço hidráulico) e o **kit para não ficar no prego**.
+
+**🎧 Ouvir o motor**
+- Grava 6 s do motor em marcha lenta pelo microfone e mostra **rotação (rpm)**, **regularidade**,
+  **falhas de queima**, possível **ruído metálico (tec-tec)** e **chiado/assobio**, com o que fazer.
+- O som é analisado no próprio celular, sem internet, e não é salvo. É uma análise aproximada: orienta,
+  mas não substitui o mecânico.
+
+**📷 Diagnóstico por foto**
+- Vela de ignição, fumaça, pneu, bateria, corrente/coroa e óleo: tire a foto e compare com os exemplos.
+- Na **vela**, toque na foto e o app estima a cor (marrom = ok, preta = mistura rica, branca = pobre/
+  superaquecendo, oleosa = queimando óleo). A foto fica só no celular.
+
+## O que mudou na v8.0
 
 **🔧 Tela corrigida**
 - A janela de detalhes da viagem (Fechar / Salvar) ficava **atrás** da busca e do painel do mapa.

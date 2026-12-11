@@ -189,6 +189,7 @@ function renderExpert() {
       ${range && range.remain != null ? `<p class="hint" style="margin:var(--sp-2) 0 0">⛽ Desde o último tanque cheio: ~${fmtKm(range.remain)} km de autonomia restante.</p>` : ''}
       <div class="form-row" style="margin-top:var(--sp-3)">
         <button type="button" class="btn btn-secondary" onclick="openOwnerManual()">📖 Manual do proprietário</button>
+        <button type="button" class="btn btn-secondary" onclick="openSos('socorro')">🆘 Socorro</button>
         <button type="button" class="btn btn-secondary" onclick="navigateTo('settings')">✏️ Dados da moto</button>
       </div>
     </div>
