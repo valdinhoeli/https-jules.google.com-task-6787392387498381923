@@ -281,6 +281,17 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await ctx.route('https://routing.openstreetmap.de/**', r => {
     routeReq.push(r.request().url());
     if (routeFail) { r.abort(); return; }
+    const nPts = r.request().url().split('?')[0].split('/').pop().split(';').length;
+    if (nPts > 2) { // rota com pontos de passagem (viagem salva refeita): um trecho por ponto
+      const g2 = enc([[-23.5345, -46.63], [-23.5295, -46.63], [-23.5295, -46.62]]);
+      const legs = [];
+      for (let k = 0; k < nPts - 1; k++) legs.push({ steps: [
+        { distance: 300, name: k ? 'Rua Meio' : 'Rua A', maneuver: { type: 'depart', location: [-46.63, -23.5345] } },
+        { distance: 200, name: 'Rua B' + k, maneuver: { type: 'turn', modifier: 'left', location: [-46.63, -23.5295] } },
+        { distance: 0, name: '', maneuver: { type: 'arrive', location: [-46.62, -23.5295] } }] });
+      r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ code: 'Ok', waypoints: [], routes: [{ distance: 2000, duration: 400, geometry: g2, legs }] }) });
+      return;
+    }
     const geom = enc([[-23.5345, -46.63], [-23.532, -46.63], [-23.5295, -46.63], [-23.5295, -46.6275], [-23.5295, -46.625]]);
     const body = { code: 'Ok', waypoints: [{ name: 'Rua Augusta' }, { name: 'Rua Teste' }], routes: [{ distance: 1066, duration: 180, geometry: geom, legs: [{ steps: [
       { distance: 556, name: 'Rua Augusta', maneuver: { type: 'depart', location: [-46.63, -23.5345] } },
@@ -351,6 +362,47 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert(routeReq[routeReq.length - 1].includes(';-46.628000,-23.531000') && (await p.textContent('#tmRoute')).includes('Rua Teste'), 'toque no mapa traça a rota até o ponto (com o nome da rua)');
   await p.click('#tmRoute .btn-ghost'); await p.waitForTimeout(50);
   assert(await p.evaluate(() => !tm.plan && $('tmRoute').classList.contains('hidden')), 'limpar rota');
+  // ---- navegar de novo por uma viagem salva
+  const rid = await p.evaluate(() => {
+    // percurso em "L": 1,1 km para o norte e 1 km para o leste, terminando longe de onde a moto está
+    const pts = [];
+    for (let i = 0; i <= 20; i++) pts.push([-23.545 + i * 0.0005, -46.64]);
+    for (let i = 1; i <= 20; i++) pts.push([-23.535, -46.64 + i * 0.0005]);
+    const r = { id: 900001, start: Date.now() - 864e5, end: Date.now() - 863e5, date: addDays(todayStr(), -1), dist: 2.1, duration: 600, moving: 500, maxSpd: 40, cost: 0, route: encodeRoute(pts), name: 'Casa → Oficina', purpose: 'pessoal' };
+    APP.rides.push(r); persist(); renderRides();
+    return r.id;
+  });
+  await ctx.setGeolocation({ latitude: -23.545, longitude: -46.64, accuracy: 8 }); await p.waitForTimeout(150);
+  await p.evaluate(() => { openRide(900001); }); await p.waitForTimeout(200);
+  let nr = routeReq.length;
+  await p.click('#rdReplaySame'); await p.waitForTimeout(600);
+  let rq = routeReq[routeReq.length - 1] || '', co = rq.split('?')[0].split('/').pop().split(';');
+  const same = await p.evaluate(() => ({ modal: $('modalRide').classList.contains('active'), page: currentPage, panel: $('tmRoute').textContent, steps: tm.plan && tm.plan.steps.map(s => s.text), vias: tm.plan && tm.plan.dest.vias.length }));
+  assert(routeReq.length === nr + 1 && co.length >= 3 && co[0] === '-46.640000,-23.545000' && co[co.length - 1] === '-46.630000,-23.535000' && rq.includes('continue_straight=true'), `mesmo caminho: rota passa pelos pontos do percurso gravado (${co.length - 2} pontos)`);
+  assert(!same.modal && same.page === 'rides' && same.panel.includes('Oficina') && same.panel.includes('Mesmo caminho de Casa → Oficina'), 'abre o mapa com a rota da viagem salva');
+  assert(same.steps.filter(t => /chegou/.test(t)).length === 1 && same.steps.filter(t => /^Saia/.test(t)).length === 1 && same.steps.length === (co.length - 1) + 2, 'passo a passo sem chegadas/saídas falsas nos pontos de passagem (' + same.steps.length + ')');
+  // os pontos de passagem ficam no meio das retas, não nos cruzamentos
+  const mids = await p.evaluate(() => tm.plan.dest.vias);
+  assert(mids.length === 2 && Math.abs(mids[0][0] + 23.54) < 0.0003 && Math.abs(mids[1][1] + 46.635) < 0.0003, 'pontos de passagem no meio de cada trecho (' + JSON.stringify(mids) + ')');
+  // caminho de volta: destino é o começo do percurso; quem já está no meio não volta para trás
+  await ctx.setGeolocation({ latitude: -23.535, longitude: -46.634, accuracy: 8 }); await p.waitForTimeout(150);
+  await p.evaluate(() => { openRide(900001); }); await p.waitForTimeout(200);
+  await p.click('#rdReplayBack'); await p.waitForTimeout(600);
+  rq = routeReq[routeReq.length - 1]; co = rq.split('?')[0].split('/').pop().split(';');
+  const backTxt = await p.evaluate(() => $('tmRoute').textContent);
+  assert(co[co.length - 1] === '-46.640000,-23.545000' && backTxt.includes('Oficina → Casa') && backTxt.includes('Caminho de volta'), 'caminho de volta até o início da viagem');
+  assert(co.length === 3 && co[1] === '-46.640000,-23.540000', 'já no meio do caminho: só os pontos que faltam (' + co.join(' ; ') + ')');
+  // só até o destino: rota mais rápida, sem pontos de passagem; botão 🧭 na lista
+  await p.evaluate(() => { openRide(900001); }); await p.waitForTimeout(200);
+  await p.click('#rdReplayDest'); await p.waitForTimeout(600);
+  rq = routeReq[routeReq.length - 1];
+  assert(rq.split('?')[0].split('/').pop().split(';').length === 2 && !rq.includes('continue_straight'), 'só até o destino: rota direta');
+  await p.evaluate(() => { clearRoute(true); setSheet('full'); }); await p.waitForTimeout(350);
+  nr = routeReq.length;
+  await p.click('#ridesList .ride-nav-btn >> nth=0'); await p.waitForTimeout(600);
+  assert(routeReq.length === nr + 1 && await p.evaluate(() => !$('modalRide').classList.contains('active') && tm.plan && tm.plan.dest.replay.mode === 'same'), 'botão 🧭 na lista de viagens navega de novo sem abrir os detalhes');
+  if (SHOTS) await p.screenshot({ path: SHOTS + '/replay.png' });
+  await p.evaluate(() => { clearRoute(true); APP.rides = APP.rides.filter(r => r.id !== 900001); persist(); renderRides(); });
   // tipo de mapa: satélite fica salvo; o padrão volta para a reserva da Esri sem o mapa vetorial
   await p.click('#gmLayerBtn'); await p.click('#gmLayers [data-layer="satelite"]'); await p.waitForTimeout(100);
   const sat = await p.evaluate(() => ({ saved: localStorage.getItem('mg5_maplayer'), url: tm.base && tm.base._url, labels: tm.labels.length, menu: $('gmLayers').classList.contains('hidden'), attr: document.querySelector('#tripMap .leaflet-control-attribution').textContent }));

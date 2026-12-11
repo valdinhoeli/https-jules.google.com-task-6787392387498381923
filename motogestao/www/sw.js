@@ -1,5 +1,5 @@
 /* Service worker: deixa o MotoGestão PRO funcionando offline quando instalado como PWA */
-const CACHE = 'motogestao-v8.1';
+const CACHE = 'motogestao-v8.2';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png',
   './vendor/maplibre-gl.js', './vendor/maplibre-gl.css', './vendor/leaflet-maplibre-gl.js'];
 self.addEventListener('install', e => {

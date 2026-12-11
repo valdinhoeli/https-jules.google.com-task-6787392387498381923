@@ -692,7 +692,7 @@
   <div class="drawer-header">
     <div class="drawer-brand">
       <span class="drawer-brand-icon">🏍️</span>
-      <div><h2>MotoGestão PRO</h2><small>v8.1 • Manutenção e gastos</small></div>
+      <div><h2>MotoGestão PRO</h2><small>v8.2 • Manutenção e gastos</small></div>
     </div>
     <div class="drawer-user">
       <div class="drawer-user-greeting" id="drawerMoto">Olá!</div>
@@ -1028,6 +1028,15 @@
             <option value="passeio">🏞️ Passeio</option>
           </select>
         </div>
+      </div>
+      <div class="ride-replay">
+        <div class="form-label">🧭 Navegar de novo pelo mapa</div>
+        <div class="ride-replay-btns">
+          <button type="button" class="btn btn-primary" id="rdReplaySame" onclick="replayRide(null,'same')">🔁 Mesmo caminho</button>
+          <button type="button" class="btn btn-secondary" id="rdReplayBack" onclick="replayRide(null,'reverse')">↩️ Caminho de volta</button>
+          <button type="button" class="btn btn-secondary" id="rdReplayDest" onclick="replayRide(null,'dest')">🏁 Só até o destino</button>
+        </div>
+        <p class="hint" style="margin:var(--sp-1) 0 0">Mostra a rota com o passo a passo, radares e paradas. Se você estiver longe, o app leva até o caminho primeiro.</p>
       </div>
       <button type="button" class="btn btn-secondary btn-block" onclick="openRideInMaps()">🗺️ Ver no Google Maps</button>
       <div class="modal-footer">

@@ -1290,6 +1290,17 @@ body.on-map .app-main{overflow:hidden;padding-bottom:calc(var(--tabbar-h) + var(
 .sos-result p{margin:4px 0 0}
 .gm-fab.gm-sos{background:#d93025;color:#fff;font-size:18px}
 @media (max-width:360px){.sos-grid{grid-template-columns:repeat(2,1fr)}}
+
+/* v8.2: navegar de novo por uma viagem salva */
+.ride-replay{margin:0 0 var(--sp-3);padding:12px;border-radius:12px;background:var(--muted)}
+.ride-replay{box-sizing:border-box;max-width:100%;overflow:hidden}
+.ride-replay-btns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.ride-replay-btns .btn{width:100%;min-width:0;box-sizing:border-box;white-space:normal;line-height:1.2;padding:10px 8px;font-size:14px;text-align:center}
+.ride-replay-btns .btn:first-child{grid-column:1/-1}
+.ride-replay-btns .btn-secondary{background:var(--surface);border:1px solid var(--border)}
+.ride-item{position:relative}
+.ride-nav-btn{flex-shrink:0;width:40px;height:40px;border-radius:50%;border:1px solid var(--border);background:var(--surface);font-size:18px;cursor:pointer;margin-left:6px}
+.ride-nav-btn:active{transform:scale(.94)}
 </style>
 </head>
 <body>
@@ -1988,7 +1999,7 @@ body.on-map .app-main{overflow:hidden;padding-bottom:calc(var(--tabbar-h) + var(
   <div class="drawer-header">
     <div class="drawer-brand">
       <span class="drawer-brand-icon">🏍️</span>
-      <div><h2>MotoGestão PRO</h2><small>v8.1 • Manutenção e gastos</small></div>
+      <div><h2>MotoGestão PRO</h2><small>v8.2 • Manutenção e gastos</small></div>
     </div>
     <div class="drawer-user">
       <div class="drawer-user-greeting" id="drawerMoto">Olá!</div>
@@ -2325,6 +2336,15 @@ body.on-map .app-main{overflow:hidden;padding-bottom:calc(var(--tabbar-h) + var(
           </select>
         </div>
       </div>
+      <div class="ride-replay">
+        <div class="form-label">🧭 Navegar de novo pelo mapa</div>
+        <div class="ride-replay-btns">
+          <button type="button" class="btn btn-primary" id="rdReplaySame" onclick="replayRide(null,'same')">🔁 Mesmo caminho</button>
+          <button type="button" class="btn btn-secondary" id="rdReplayBack" onclick="replayRide(null,'reverse')">↩️ Caminho de volta</button>
+          <button type="button" class="btn btn-secondary" id="rdReplayDest" onclick="replayRide(null,'dest')">🏁 Só até o destino</button>
+        </div>
+        <p class="hint" style="margin:var(--sp-1) 0 0">Mostra a rota com o passo a passo, radares e paradas. Se você estiver longe, o app leva até o caminho primeiro.</p>
+      </div>
       <button type="button" class="btn btn-secondary btn-block" onclick="openRideInMaps()">🗺️ Ver no Google Maps</button>
       <div class="modal-footer">
         <button type="button" class="btn btn-danger" onclick="deleteRide()">🗑️</button>
@@ -2367,9 +2387,9 @@ body.on-map .app-main{overflow:hidden;padding-bottom:calc(var(--tabbar-h) + var(
 </script>
 <script>
 /* =====================================================
-   MotoGestão PRO v8.1 — manutenção e gastos da moto
+   MotoGestão PRO v8.2 — manutenção e gastos da moto
    ===================================================== */
-const APP_VERSION = '8.1';
+const APP_VERSION = '8.2';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -7111,13 +7131,14 @@ function renderRides() {
   });
   const list = APP.rides.filter(r => rideFilter === 'all' || (r.purpose || 'pessoal') === rideFilter).sort((a, b) => b.start - a.start);
   $('ridesList').innerHTML = list.length ? list.map(r => `
-    <div class="list-item wrap" onclick="openRide(${r.id})">
+    <div class="list-item wrap ride-item" onclick="openRide(${r.id})">
       <div class="list-item-icon">${(RIDE_PURPOSES[r.purpose] || RIDE_PURPOSES.pessoal).split(' ')[0]}</div>
       <div class="list-item-content">
         <div class="list-item-title">${escapeHtml(r.name) || 'Viagem ' + fmtDate(r.date).slice(0, 5)}</div>
         <div class="list-item-subtitle">${fmtDate(r.date)} • ${fmtHour(r.start)}–${fmtHour(r.end)} • ${fmtDur(r.duration)} • média ${Math.round(rideAvg(r))} km/h</div>
       </div>
       <div class="row-side"><div class="list-item-value">${fmtNum(r.dist)} km</div>${r.cost ? `<div class="list-item-subtitle">${fmt(r.cost)}</div>` : ''}</div>
+      <button type="button" class="ride-nav-btn" onclick="event.stopPropagation();replayRide(${r.id},'same')" title="Navegar de novo por este caminho" aria-label="Navegar de novo">🧭</button>
     </div>`).join('') : `<div class="empty-state"><div class="empty-state-icon">🛰️</div><div class="empty-state-title">${APP.rides.length ? 'Nenhuma viagem deste tipo' : 'Nenhuma viagem gravada ainda'}</div><div class="empty-state-text">Toque em ▶️ Iniciar viagem antes de sair. Os km entram sozinhos no odômetro.</div></div>`;
 }
 
@@ -7652,6 +7673,61 @@ function preparePlan(p) {
   return { ...p, coords, cum, steps };
 }
 
+/* ---------- navegar de novo por uma viagem salva ---------- */
+/* Pontos de passagem no meio das retas do percurso (longe dos cruzamentos, para o GPS "grudar" na rua certa) */
+function rideVias(track, max = 22) {
+  if (track.length < 3) return [];
+  let tol = 8, keep;
+  do { keep = simplifyRoute(track, tol); tol *= 1.5; } while (keep.length - 1 > max && tol < 5000);
+  const idx = keep.map(p => track.indexOf(p)).filter(i => i >= 0);
+  const cum = [0];
+  for (let i = 1; i < track.length; i++) cum.push(cum[i - 1] + distanceM({ lat: track[i - 1][0], lng: track[i - 1][1] }, { lat: track[i][0], lng: track[i][1] }));
+  const out = [];
+  for (let k = 1; k < idx.length; k++) {
+    const a = idx[k - 1], b = idx[k];
+    if (cum[b] - cum[a] < 150) continue; // trecho curto: o roteador acha sozinho
+    const mid = (cum[a] + cum[b]) / 2;
+    let j = a; while (j < b && cum[j] < mid) j++;
+    // ponto no meio do trecho, interpolado sobre o traçado gravado
+    const f = j > a && cum[j] > cum[j - 1] ? (mid - cum[j - 1]) / (cum[j] - cum[j - 1]) : 0, p0 = track[Math.max(a, j - 1)], p1 = track[j];
+    out.push([+(p0[0] + (p1[0] - p0[0]) * f).toFixed(6), +(p0[1] + (p1[1] - p0[1]) * f).toFixed(6)]);
+  }
+  return out;
+}
+/* Só os pontos que ainda estão à frente de quem está em "from" */
+function viasAhead(vias, from) {
+  if (!vias.length) return [];
+  const P = v => ({ lat: v[0], lng: v[1] });
+  let i = 0, bd = Infinity;
+  vias.forEach((v, k) => { const d = distanceM(from, P(v)); if (d < bd) { bd = d; i = k; } });
+  if (i + 1 < vias.length && distanceM(from, P(vias[i + 1])) < distanceM(P(vias[i]), P(vias[i + 1]))) i++; // já passou do mais perto
+  if (i < vias.length && distanceM(from, P(vias[i])) < 150) i++;
+  return vias.slice(i);
+}
+function rideLabel(r) { return r.name || 'Viagem de ' + fmtDate(r.date).slice(0, 5); }
+/* mode: 'same' (mesmo caminho), 'reverse' (caminho de volta) ou 'dest' (só até o destino, rota mais rápida) */
+function replayRide(id, mode = 'same') {
+  const r = APP.rides.find(x => x.id === (id != null ? id : editingRideId));
+  if (!r) return;
+  const pts = decodeRoute(r.route);
+  if (pts.length < 2) { showToast('Essa viagem não tem percurso gravado', 'warning'); return; }
+  if (tripRecorder().status().active && !confirm('Trocar a rota da viagem em andamento?')) return;
+  const track = mode === 'reverse' ? pts.slice().reverse() : pts, end = track[track.length - 1];
+  const parts = (r.name || '').split(/\s*(?:→|->|>)\s*/).filter(Boolean);
+  const name = mode === 'reverse'
+    ? (parts.length === 2 ? `${parts[1]} → ${parts[0]}` : r.startName || 'Início: ' + rideLabel(r))
+    : r.destName || (parts.length === 2 ? parts[1] : 'Fim: ' + rideLabel(r));
+  const dest = {
+    name, lat: end[0], lng: end[1],
+    label: (mode === 'same' ? '🔁 Mesmo caminho de ' : mode === 'reverse' ? '↩️ Caminho de volta de ' : '🏁 Destino de ') + rideLabel(r) + ` (${fmtNum(r.dist)} km)`,
+    replay: { id: r.id, mode }
+  };
+  if (mode !== 'dest') dest.vias = rideVias(track);
+  closeModal('modalRide');
+  if (currentPage !== 'rides') navigateTo('rides');
+  setTimeout(() => { clearTap(); setSheet('peek'); selectDestination(dest); }, 120);
+}
+
 async function selectDestination(d) {
   if (!tm.map) ensureTripMap();
   if (!tm.pos) { tm.pendingDest = d; showToast('📍 Aguardando sua localização para traçar a rota...', 'info'); return; }
@@ -7665,16 +7741,23 @@ async function calcRoute(d, from, fit) {
   const panel = $('tmRoute');
   if (panel && !tm.plan) { panel.classList.remove('hidden'); panel.dataset.key = 'calc'; panel.innerHTML = '<div class="gm-sub">🧭 Calculando a rota...</div>'; layoutSheet(); }
   try {
-    const url = `${ROUTE_URL}${from.lng.toFixed(6)},${from.lat.toFixed(6)};${d.lng.toFixed(6)},${d.lat.toFixed(6)}?overview=full&geometries=polyline&steps=true&alternatives=false`;
+    // viagem salva refeita: passa pelos pontos do caminho que ainda estão à frente
+    const vias = d.vias ? viasAhead(d.vias, from) : [];
+    const ll = p => `${(p.lng != null ? p.lng : p[1]).toFixed(6)},${(p.lat != null ? p.lat : p[0]).toFixed(6)}`;
+    const url = `${ROUTE_URL}${[from, ...vias, d].map(ll).join(';')}?overview=full&geometries=polyline&steps=true&alternatives=false${vias.length ? '&continue_straight=true' : ''}`;
     const r = await fetchJson(url);
     if (!r || r.code !== 'Ok' || !r.routes || !r.routes.length) { const e = new Error(r && r.code || 'NoRoute'); e.noRoute = true; throw e; }
-    const route = r.routes[0], leg = route.legs[0] || { steps: [] };
-    const wpName = r.waypoints && r.waypoints[1] && r.waypoints[1].name;
+    const route = r.routes[0], legs = route.legs && route.legs.length ? route.legs : [{ steps: [] }];
+    const wpName = r.waypoints && r.waypoints.length && r.waypoints[r.waypoints.length - 1].name;
     const dest = { ...d, name: d.fromTap && wpName ? wpName : d.name };
-    const plan = preparePlan({
-      dest, geometry: route.geometry, dist: route.distance, dur: route.duration, at: Date.now(),
-      steps: leg.steps.map(s => ({ text: stepText(s), icon: stepIcon(s), lat: s.maneuver.location[1], lng: s.maneuver.location[0], dist: s.distance }))
-    });
+    // junta os trechos: a chegada/saída nos pontos intermediários não é manobra de verdade
+    const steps = [];
+    legs.forEach((leg, li) => (leg.steps || []).forEach(s => {
+      const t = (s.maneuver || {}).type;
+      if ((t === 'arrive' && li < legs.length - 1) || (t === 'depart' && li > 0)) { if (steps.length && s.distance) steps[steps.length - 1].dist += s.distance; return; }
+      steps.push({ text: stepText(s), icon: stepIcon(s), lat: s.maneuver.location[1], lng: s.maneuver.location[0], dist: s.distance });
+    }));
+    const plan = preparePlan({ dest, geometry: route.geometry, dist: route.distance, dur: route.duration, at: Date.now(), steps });
     const old = tm.plan;
     if (old && old.pois && !old.pois.err && Math.abs(old.dest.lat - dest.lat) < 1e-5 && Math.abs(old.dest.lng - dest.lng) < 1e-5) {
       // recálculo para o mesmo destino: reaproveita os postos/radares já buscados (posição na rota nova)

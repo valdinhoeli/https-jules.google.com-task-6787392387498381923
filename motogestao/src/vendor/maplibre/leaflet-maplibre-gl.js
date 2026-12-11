@@ -171,6 +171,7 @@
 			this._transformGL(gl);
 		},
 		_transformGL: function(gl) {
+			if (!this._map || !gl) return;
 			var center = this._map.getCenter();
 			gl.jumpTo({
 				center: [center.lng, center.lat],
@@ -178,6 +179,7 @@
 			});
 		},
 		_pinchZoom: function(e) {
+			if (!this._map || !this._glMap) return;
 			this._glMap.jumpTo({
 				zoom: this._map.getZoom() - 1,
 				center: this._map.getCenter()
@@ -195,6 +197,7 @@
 			this._zooming = true;
 		},
 		_zoomEnd: function() {
+			if (!this._map || !this._glMap) return;
 			var scale = this._map.getZoomScale(this._map.getZoom());
 			L.DomUtil.setTransform(this._glMap._actualCanvas, null, scale);
 			this._zooming = false;
@@ -202,6 +205,7 @@
 		},
 		_transitionEnd: function(e) {
 			L.Util.requestAnimFrame(function() {
+				if (!this._map || !this._glMap) return;
 				var zoom = this._map.getZoom();
 				var center = this._map.getCenter();
 				var offset = this._map.latLngToContainerPoint(this._map.getBounds().getNorthWest());

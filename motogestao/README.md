@@ -1,4 +1,4 @@
-# 🏍️ MotoGestão PRO v8.1
+# 🏍️ MotoGestão PRO v8.2
 
 App para controlar a **manutenção e os gastos da sua moto**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
@@ -6,13 +6,33 @@ Funciona offline e os dados ficam somente no aparelho. A internet só é usada n
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v8.1.apk`](dist/MotoGestaoPRO-v8.1.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v8.2.apk`](dist/MotoGestaoPRO-v8.2.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v8.1
+## 🆕 O que mudou na v8.2
+
+**🧭 Navegar de novo por uma viagem salva**
+- Abra uma viagem na lista (Viagens) e escolha em **"Navegar de novo pelo mapa"**:
+  - **🔁 Mesmo caminho**: refaz o percurso gravado, pelas mesmas ruas;
+  - **↩️ Caminho de volta**: o mesmo percurso no sentido contrário. Se o nome é "Casa → Oficina", a
+    volta aparece como "Oficina → Casa";
+  - **🏁 Só até o destino**: vai ao ponto final pela rota mais rápida, sem seguir o percurso antigo.
+- Na lista de viagens, o botão **🧭** ao lado de cada uma já abre o "mesmo caminho".
+- Usa a mesma navegação do mapa: passo a passo, radares e lombadas, paradas no caminho e
+  recálculo se você sair da rota.
+- O app marca pontos de passagem tirados do percurso gravado, para a rota não "cortar caminho".
+  Se você já está no meio do percurso, segue só pelos pontos que faltam. Se está longe, leva até o
+  caminho primeiro.
+- Onde o GPS estava ruim na gravação, a rota pode ficar um pouco diferente do percurso gravado.
+
+**🔧 Correções**
+- O mapa vetorial não gera mais erro quando a camada é trocada (por exemplo, sem internet) durante
+  uma animação de zoom.
+
+## O que mudou na v8.1
 
 **⛽ Próximo abastecimento** (no Painel e no topo da tela de Combustível)
 - Marcador do tanque (% e km de autonomia) calculado pelo **consumo real** e pelos **km rodados desde o
