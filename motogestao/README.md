@@ -1,4 +1,4 @@
-# 🏍️ MotoGestão PRO v8.2
+# 🏍️ MotoGestão PRO v8.3
 
 App para controlar a **manutenção e os gastos da sua moto**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
@@ -6,13 +6,22 @@ Funciona offline e os dados ficam somente no aparelho. A internet só é usada n
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v8.2.apk`](dist/MotoGestaoPRO-v8.2.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v8.3.apk`](dist/MotoGestaoPRO-v8.3.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v8.2
+## 🆕 O que mudou na v8.3
+
+**🗺️ Ver no mapa por onde você já passou**
+- Com uma rota no mapa, o **trecho que você já percorreu fica cinza** e o que falta continua azul, como
+  nos apps de mapa. Se você sair da rota, o trecho feito continua marcado.
+- Ao navegar de novo por uma viagem salva, o **percurso que você gravou aparece pontilhado em roxo**,
+  com uma bolinha no ponto de partida. Assim dá para comparar a rota com o caminho que você fez antes.
+- O painel da rota mostra a legenda (pontilhado = percurso gravado, cinza = trecho já feito).
+
+## O que mudou na v8.2
 
 **🧭 Navegar de novo por uma viagem salva**
 - Abra uma viagem na lista (Viagens) e escolha em **"Navegar de novo pelo mapa"**:

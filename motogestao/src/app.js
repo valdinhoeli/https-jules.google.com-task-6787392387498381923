@@ -1,7 +1,7 @@
 /* =====================================================
-   MotoGestão PRO v8.2 — manutenção e gastos da moto
+   MotoGestão PRO v8.3 — manutenção e gastos da moto
    ===================================================== */
-const APP_VERSION = '8.2';
+const APP_VERSION = '8.3';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -3996,6 +3996,7 @@ function fitTripMap() {
   const pts = [];
   if (tm.route) pts.push(...tm.route.getLatLngs());
   if (tm.track) pts.push(...tm.track.getLatLngs());
+  if (tm.ghost) pts.push(...tm.ghost.getLatLngs());
   if (tm.pos) pts.push(L.latLng(tm.pos.lat, tm.pos.lng));
   if (!pts.length) return;
   setMapFollow(false);
@@ -4285,6 +4286,8 @@ function showPlan(plan, fit) {
     removeRouteLayers();
     tm.routeCase = L.polyline(plan.coords, { color: '#1558b0', weight: 10, opacity: 1, interactive: false, lineJoin: 'round' }).addTo(tm.map);
     tm.route = L.polyline(plan.coords, { color: '#4b8ff5', weight: 6, opacity: 1, interactive: false, lineJoin: 'round' }).addTo(tm.map);
+    tm.doneAlong = 0;
+    drawRideGhost(plan);
     if (tm.track) tm.track.bringToFront();
     tm.dest = L.marker([plan.dest.lat, plan.dest.lng], { icon: L.divIcon({ className: 'gm-icon', html: PIN_SVG, iconSize: [30, 42], iconAnchor: [15, 42] }), interactive: false, keyboard: false }).addTo(tm.map);
     if (fit) fitTripMap();
@@ -4305,6 +4308,8 @@ function clearRoute(silent) {
   if (!silent) setMapFollow(true);
 }
 function removeRouteLayers() {
+  ['routeDoneCase', 'routeDone', 'ghost', 'ghostStart'].forEach(k => { if (tm[k]) { tm[k].remove(); tm[k] = null; } });
+  tm.doneAlong = 0;
   if (tm.routeCase) { tm.routeCase.remove(); tm.routeCase = null; }
   if (tm.route) { tm.route.remove(); tm.route = null; }
   if (tm.dest) { tm.dest.remove(); tm.dest = null; }
@@ -4319,6 +4324,43 @@ function loadPlan() {
     if (p && p.pois && (p.pois.loading || p.pois.err)) delete p.pois; // busca interrompida: busca de novo
     return p && p.geometry && p.dest ? preparePlan(p) : null;
   } catch (e) { return null; }
+}
+
+/* Viagem salva refeita: o percurso gravado aparece pontilhado no mapa, com o ponto de partida */
+function drawRideGhost(plan) {
+  const rp = plan.dest && plan.dest.replay, r = rp && APP.rides.find(x => x.id === rp.id);
+  if (!r || !tm.map) return;
+  const pts = decodeRoute(r.route);
+  if (pts.length < 2) return;
+  tm.ghost = L.polyline(pts, { color: '#7c3aed', weight: 4, opacity: 0.85, dashArray: '1 9', lineCap: 'round', interactive: false }).addTo(tm.map);
+  const a = rp.mode === 'reverse' ? pts[pts.length - 1] : pts[0];
+  tm.ghostStart = L.circleMarker(a, { radius: 5, color: '#fff', weight: 2, fillColor: '#7c3aed', fillOpacity: 1, interactive: false }).addTo(tm.map);
+}
+/* Pedaço da rota do começo até "along" metros (ponto final interpolado) */
+function routeSlice(plan, along) {
+  const c = plan.coords, cum = plan.cum, out = [c[0]];
+  for (let i = 1; i < c.length; i++) {
+    if (cum[i] <= along) { out.push(c[i]); continue; }
+    const seg = cum[i] - cum[i - 1], f = seg ? (along - cum[i - 1]) / seg : 0;
+    out.push([c[i - 1][0] + (c[i][0] - c[i - 1][0]) * f, c[i - 1][1] + (c[i][1] - c[i - 1][1]) * f]);
+    break;
+  }
+  return out;
+}
+/* Trecho da rota por onde você já passou fica cinza (como nos apps de mapa); o azul é o que falta.
+   Só avança: sair da rota ou o GPS oscilar não "devolve" o trecho já feito. */
+function updateRouteDone(plan) {
+  if (!tm.map || !tm.route || !plan || !tm.pos || !plan.coords || plan.coords.length < 2) return;
+  const pr = routeProgress(plan, tm.pos);
+  if (pr.off > Math.max(50, (tm.pos.acc || 0) * 1.5) || pr.along <= (tm.doneAlong || 0) + 3) return;
+  tm.doneAlong = pr.along;
+  const ll = routeSlice(plan, pr.along);
+  if (!tm.routeDone) {
+    tm.routeDoneCase = L.polyline(ll, { color: '#80868b', weight: 10, opacity: 1, interactive: false, lineJoin: 'round' }).addTo(tm.map);
+    tm.routeDone = L.polyline(ll, { color: '#bdc1c6', weight: 6, opacity: 1, interactive: false, lineJoin: 'round' }).addTo(tm.map);
+  } else { tm.routeDoneCase.setLatLngs(ll); tm.routeDone.setLatLngs(ll); }
+  if (tm.ghost) tm.ghost.bringToFront();
+  if (tm.track) tm.track.bringToFront();
 }
 
 /* Onde você está na rota: distância já feita, quanto falta e distância até a linha */
@@ -4378,6 +4420,7 @@ function renderRoutePanel() {
     return;
   }
   el.classList.remove('hidden');
+  updateRouteDone(p);
   const dest = escapeHtml(p.dest.name);
   if (!navigating) {
     const key = 'plan:' + p.at;
@@ -4387,6 +4430,7 @@ function renderRoutePanel() {
     el.innerHTML = `
       <div class="gm-title">${dest}</div>
       ${p.dest.label ? `<div class="gm-sub">${escapeHtml(p.dest.label)}</div>` : ''}
+      ${tm.ghost ? '<div class="gm-legend"><i class="lg-ghost"></i>percurso que você gravou <i class="lg-done"></i>trecho já feito</div>' : ''}
       <div class="gm-eta"><b>${fmtDur(p.dur)}</b> (${fmtRouteDist(p.dist)})${cost ? ` • ⛽ ~${fmt(cost)}` : ''}</div>
       <div class="gm-actions">
         <button type="button" class="btn btn-primary" id="tmTripBtn" onclick="openTripPlan()">🛣️ Paradas e radares${p.pois && !p.pois.err ? ` (${p.pois.list.length})` : tm.poiBusy === p.at ? ' …' : ''}</button>

@@ -337,6 +337,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await p.clock.fastForward(30000); await ctx.setGeolocation({ latitude: -23.532, longitude: -46.63, accuracy: 8 }); await p.waitForTimeout(150);
   navTxt = await navText();
   assert(navTxt.includes('em 280 m') && navTxt.includes('Faltam 790 m') && await p.evaluate(() => $('tmRoute').querySelector('.btn-secondary') === window.__btn), 'distâncias atualizam sem refazer o painel');
+  const doneLine = () => p.evaluate(() => tm.routeDone ? tm.routeDone.getLatLngs().map(l => [+l.lat.toFixed(5), +l.lng.toFixed(5)]) : null);
+  let gone = await doneLine();
+  assert(gone && gone.length === 2 && gone[0][0] === -23.5345 && Math.abs(gone[1][0] + 23.532) < 3e-5 && gone[1][1] === -46.63 && await p.evaluate(() => tm.route.getLatLngs().length === 5), 'trecho da rota por onde já passou fica cinza no mapa (até onde você está) ' + JSON.stringify(gone));
   const ov = ovReq.find(o => /node\(around:\d+,-23/.test(o.q) && o.q.includes('speed_camera'));
   assert(ov && ov.q.includes('speed_camera') && !ov.q.includes('amenity'), 'busca os radares ao longo da rota (trajeto curto: sem postos)');
   const hud = await p.evaluate(() => ({ alert: $('gmAlert').classList.contains('hidden') ? '' : $('gmAlert').textContent, spd: !$('gmSpeed').classList.contains('hidden'), poi: document.querySelectorAll('#tripMap .gm-poi-radar').length, card: $('tmTrip').textContent }));
@@ -346,6 +349,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await p.clock.fastForward(30000); await ctx.setGeolocation({ latitude: -23.532, longitude: -46.636, accuracy: 8 }); await p.waitForTimeout(150);
   navTxt = await navText();
   assert(navTxt.includes('Fora da rota') && navTxt.includes('Recalcular'), 'avisa quando sai da rota');
+  assert(JSON.stringify(await doneLine()) === JSON.stringify(gone), 'fora da rota: o trecho já feito continua marcado');
   const nReq = routeReq.length;
   await p.click('#tmRoute button[onclick="recalcRoute()"]'); await p.waitForTimeout(150);
   assert(routeReq.length === nReq + 1 && routeReq[routeReq.length - 1].includes('-46.636000,-23.532000;'), 'recalcula a rota da posição atual');
@@ -382,6 +386,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert(!same.modal && same.page === 'rides' && same.panel.includes('Oficina') && same.panel.includes('Mesmo caminho de Casa → Oficina'), 'abre o mapa com a rota da viagem salva');
   assert(same.steps.filter(t => /chegou/.test(t)).length === 1 && same.steps.filter(t => /^Saia/.test(t)).length === 1 && same.steps.length === (co.length - 1) + 2, 'passo a passo sem chegadas/saídas falsas nos pontos de passagem (' + same.steps.length + ')');
   // os pontos de passagem ficam no meio das retas, não nos cruzamentos
+  const ghost = await p.evaluate(() => ({ n: tm.ghost && tm.ghost.getLatLngs().length, start: tm.ghostStart && tm.ghostStart.getLatLng(), legend: $('tmRoute').textContent }));
+  assert(ghost.n === 41 && Math.abs(ghost.start.lat + 23.545) < 1e-6 && ghost.legend.includes('percurso que você gravou'), 'percurso gravado da viagem aparece pontilhado no mapa');
   const mids = await p.evaluate(() => tm.plan.dest.vias);
   assert(mids.length === 2 && Math.abs(mids[0][0] + 23.54) < 0.0003 && Math.abs(mids[1][1] + 46.635) < 0.0003, 'pontos de passagem no meio de cada trecho (' + JSON.stringify(mids) + ')');
   // caminho de volta: destino é o começo do percurso; quem já está no meio não volta para trás
@@ -403,6 +409,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert(routeReq.length === nr + 1 && await p.evaluate(() => !$('modalRide').classList.contains('active') && tm.plan && tm.plan.dest.replay.mode === 'same'), 'botão 🧭 na lista de viagens navega de novo sem abrir os detalhes');
   if (SHOTS) await p.screenshot({ path: SHOTS + '/replay.png' });
   await p.evaluate(() => { clearRoute(true); APP.rides = APP.rides.filter(r => r.id !== 900001); persist(); renderRides(); });
+  assert(await p.evaluate(() => !tm.ghost && !tm.ghostStart && !tm.routeDone), 'limpar a rota tira o percurso pontilhado e o trecho cinza');
   // tipo de mapa: satélite fica salvo; o padrão volta para a reserva da Esri sem o mapa vetorial
   await p.click('#gmLayerBtn'); await p.click('#gmLayers [data-layer="satelite"]'); await p.waitForTimeout(100);
   const sat = await p.evaluate(() => ({ saved: localStorage.getItem('mg5_maplayer'), url: tm.base && tm.base._url, labels: tm.labels.length, menu: $('gmLayers').classList.contains('hidden'), attr: document.querySelector('#tripMap .leaflet-control-attribution').textContent }));
