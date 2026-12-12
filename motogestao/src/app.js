@@ -1,7 +1,7 @@
 /* =====================================================
-   MotoGestão PRO v8.5 — manutenção e gastos da moto
+   MotoGestão PRO v9.0 — manutenção e gastos de motos e carros
    ===================================================== */
-const APP_VERSION = '8.5';
+const APP_VERSION = '9.0';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -41,6 +41,9 @@ const APP = {
   oneHandMode: false,
   autoBackup: false,
   lastAutoBackup: '',
+  vehicles: [],        // [{ id, kind: 'moto'|'carro', name }]
+  activeVehicle: 0,    // id do veículo cujos dados estão nos campos acima
+  garage: {},          // dados dos outros veículos (vehicles.js)
   folder: null
 };
 const TRANSIENT_KEYS = ['user', 'folder'];
@@ -124,7 +127,7 @@ const CAT_INFO = {
 const EXP_ICONS = { pecas: '⚙️', acessorios: '🎒', seguro: '🛡️', financiamento: '🏦', estacionamento: '🅿️', pedagio: '🛣️', lavagem: '🧽', outros: '📦', celular: '📱', alimentacao: '🍔', aluguel: '🏦', epi: '🦺' };
 const EXP_NAMES = { pecas: 'Peças', acessorios: 'Acessórios', seguro: 'Seguro', financiamento: 'Financiamento', estacionamento: 'Estacionamento', pedagio: 'Pedágio', lavagem: 'Lavagem', outros: 'Outros', celular: 'Celular', alimentacao: 'Alimentação', aluguel: 'Aluguel/Prestação', epi: 'Equipamento' };
 const DOC_ICONS = { ipva: '🚗', licenciamento: '📜', seguro: '🛡️', cnh: '🪪', documento: '📄' };
-const FUEL_NAMES = { gasolina: 'Gasolina', aditivada: 'Aditivada', etanol: 'Etanol' };
+const FUEL_NAMES = { gasolina: 'Gasolina', aditivada: 'Aditivada', etanol: 'Etanol', diesel: 'Diesel' };
 const EPI_ICONS = { helmet: '🪖', gloves: '🧤', jacket: '🧥', boots: '🥾', rain: '🌧️', vest: '🦺' };
 const EPI_NAMES = { helmet: 'Capacete', gloves: 'Luvas', jacket: 'Jaqueta', boots: 'Botas', rain: 'Capa de Chuva', vest: 'Colete refletivo' };
 const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -285,6 +288,7 @@ function applyData(data) {
 }
 
 function normalizeState() {
+  normalizeVehicles();
   COLLECTIONS.forEach(k => { if (!Array.isArray(APP[k])) APP[k] = []; });
   const s = Object.assign({}, DEFAULT_SETTINGS, APP.settings || {});
   APP.settings = {};
@@ -301,13 +305,13 @@ function normalizeState() {
     APP.maintenance = APP.maintenance.filter(m => m && m.type !== 'Alimentação');
   }
   // v7.1: só acrescenta os novos itens padrão (não altera nem remove os do usuário)
-  if (from < 8 && APP.maintenanceItems.length) {
+  if (from < 8 && APP.maintenanceItems.length && !isCar()) {
     addMissingDefaultItems();
     const rel = APP.maintenanceItems.find(i => i.name === 'Relação' && i.category === 'rodagem');
     if (rel) rel.category = 'transmissao';
   }
   APP.schema = SCHEMA;
-  if (!APP.maintenanceItems.length) APP.maintenanceItems = DEFAULT_ITEMS.map(i => ({ ...i }));
+  if (!APP.maintenanceItems.length) APP.maintenanceItems = defaultItemsFor(vehicleKind());
   APP.maintenanceItems.forEach(i => { if (!MAINT_CATS[i.category]) i.category = 'geral'; });
   linkFuelStations();
 
@@ -526,6 +530,7 @@ function showApp() {
 
 function renderAll() {
   resetDailyCounters();
+  renderVehicleUI();
   updateDashboard();
   renderFuel();
   renderMaintenanceItems();
@@ -888,11 +893,11 @@ function setupAutoSave() {
    ===================================================== */
 function updateMotoInfo() {
   const s = APP.settings;
-  const name = s.model || 'Minha moto';
-  if ($('dMotoName')) $('dMotoName').textContent = '🏍️ ' + name;
+  const v = activeVehicle(), icon = vehInfo().icon, name = vehicleLabel(v);
+  if ($('dMotoName')) $('dMotoName').textContent = icon + ' ' + name;
   if ($('dMotoPlate')) $('dMotoPlate').textContent = [s.plate, s.year].filter(Boolean).join(' • ') || 'Toque em Configurações para cadastrar';
   if ($('dOdometer')) $('dOdometer').textContent = fmtKm(s.currentKm);
-  if ($('drawerMoto')) $('drawerMoto').textContent = '🏍️ ' + name + (s.plate ? ' • ' + s.plate : '');
+  if ($('drawerMoto')) $('drawerMoto').textContent = icon + ' ' + name + (s.plate ? ' • ' + s.plate : '');
 }
 
 function bumpKm(km) {
@@ -934,6 +939,7 @@ function setDashPeriod(p) {
 function updateDashboard() {
   if (!$('dTotal')) return;
   updateMotoInfo();
+  renderVehiclesCard();
   renderExpertMini();
   renderRefuel();
   const p = APP.dashPeriod || 'month';
@@ -2497,7 +2503,7 @@ function renderAchievements() {
 function renderChecklist() {
   const c = $('checklistItems');
   if (!c) return;
-  c.innerHTML = CHECKLIST_ITEMS.map((item, i) => {
+  c.innerHTML = checklistItems().map((item, i) => {
     const on = APP.checklist.includes(i);
     return `
       <div class="checklist-item ${on ? 'checked' : ''}" onclick="toggleCheckItem(${i})">
@@ -2506,8 +2512,8 @@ function renderChecklist() {
       </div>`;
   }).join('');
   const st = $('checklistStatus');
-  st.textContent = `${APP.checklist.length}/${CHECKLIST_ITEMS.length}`;
-  st.className = 'badge ' + (APP.checklist.length === CHECKLIST_ITEMS.length ? 'badge-success' : APP.checklist.length > 0 ? 'badge-warning' : 'badge-danger');
+  st.textContent = `${APP.checklist.length}/${checklistItems().length}`;
+  st.className = 'badge ' + (APP.checklist.length === checklistItems().length ? 'badge-success' : APP.checklist.length > 0 ? 'badge-warning' : 'badge-danger');
   const log = (APP.checklistLog || []).slice(-7).reverse();
   $('checklistLog').innerHTML = log.length ? log.map(l => `
     <div class="kv"><span>${fmtDate(l.date)}</span><b style="color:${l.done >= l.total ? 'var(--c-success)' : 'var(--c-warning)'}">${l.done}/${l.total}</b></div>`).join('')
@@ -2525,7 +2531,7 @@ function toggleCheckItem(i) {
 }
 
 function checkAllItems() {
-  APP.checklist = CHECKLIST_ITEMS.map((_, i) => i);
+  APP.checklist = checklistItems().map((_, i) => i);
   renderChecklist();
   vibrate(20);
 }
@@ -2533,12 +2539,12 @@ function checkAllItems() {
 function saveChecklist() {
   const today = todayStr();
   APP.checklistLog = (APP.checklistLog || []).filter(l => l.date !== today);
-  APP.checklistLog.push({ date: today, done: APP.checklist.length, total: CHECKLIST_ITEMS.length });
+  APP.checklistLog.push({ date: today, done: APP.checklist.length, total: checklistItems().length });
   APP.checklistLog = APP.checklistLog.slice(-60);
   persist();
   renderChecklist();
   renderAchievements();
-  const missing = CHECKLIST_ITEMS.length - APP.checklist.length;
+  const missing = checklistItems().length - APP.checklist.length;
   showToast(missing ? `⚠️ Checklist salvo com ${missing} item(ns) pendente(s)` : '✅ Tudo verificado. Boa viagem!', missing ? 'warning' : 'success');
   vibrate([50, 50, 50]);
 }
@@ -2796,7 +2802,7 @@ function generatePDF() {
   const moto = [s.model, s.plate, s.year].filter(Boolean).join(' • ');
   const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Relatório MotoGestão ${fmtDate(start)} a ${fmtDate(end)}</title>
 <style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a;font-size:12px}h1{color:#6366f1;margin:0 0 4px}h2{color:#4f46e5;border-bottom:2px solid #6366f1;padding-bottom:4px;margin-top:24px;font-size:15px}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{padding:6px 8px;text-align:left;border-bottom:1px solid #e2e8f0}th{background:#f1f5f9;font-weight:700}td.r,th.r{text-align:right}.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}.sum-i{background:#f8fafc;padding:12px;border-radius:8px;text-align:center;border-left:4px solid #6366f1}.sum-v{font-size:18px;font-weight:800;color:#6366f1}.sum-l{color:#64748b;font-size:10px;margin-top:4px;text-transform:uppercase}.muted{color:#64748b}@media print{body{padding:0}}</style></head><body>
-<h1>🏍️ Relatório de gastos da moto</h1>
+<h1>${vehInfo().icon} Relatório de gastos ${isCar() ? 'do carro' : 'da moto'}</h1>
 <div class="muted">${moto ? e(moto) + ' • ' : ''}${e(APP.user?.name || '')} • Período: ${fmtDate(start)} a ${fmtDate(end)} • Odômetro atual: ${fmtKm(s.currentKm)} km • Gerado em ${new Date().toLocaleString('pt-BR')}</div>
 <div class="sum">
 <div class="sum-i"><div class="sum-v">${fmt(total)}</div><div class="sum-l">Gasto total</div></div>
@@ -2849,13 +2855,25 @@ function at9(dateStr) {
   return d.getTime();
 }
 
+/* Lembretes de todos os veículos (com o nome do veículo quando há mais de um) */
 function computeReminders() {
+  const out = [], multi = APP.vehicles.length > 1;
+  APP.vehicles.forEach(v => withVehicle(v.id, () => out.push(...computeVehicleReminders(multi ? vehicleLabel(v) : ''))));
+  const now = Date.now();
+  APP.epis.forEach(ep => {
+    const t = at9(addDays(epiExpiry(ep), -15));
+    if (t > now) out.push({ at: t, title: `🦺 ${EPI_NAMES[ep.type] || 'Equipamento'} vence em 15 dias`, text: 'Planeje a troca do equipamento.' });
+  });
+  out.sort((a, b) => a.at - b.at);
+  return out.slice(0, 60);
+}
+function computeVehicleReminders(who) {
   const out = [];
   const now = Date.now();
   const add = (dateStr, title, text) => {
     if (!dateStr) return;
     const t = at9(dateStr);
-    if (t > now) out.push({ at: t, title, text });
+    if (t > now) out.push({ at: t, title, text: who ? `${who} • ${text}` : text });
   };
   [...APP.documents.map(d => ({ d, k: 'Documento' })), ...APP.fines.map(d => ({ d, k: 'Multa' }))].forEach(({ d, k }) => {
     if (d.paid || !d.dueDate) return;
@@ -2868,12 +2886,7 @@ function computeReminders() {
     if (!(item.dayInterval > 0 && item.dayInterval <= 30)) add(addDays(st.dueDate, -7), `🔧 ${item.name} em breve`, `Previsão para ${fmtDate(st.dueDate)} • ${st.detail.replace(/ • previsão .*$/, '')}`);
     add(st.dueDate, `🔧 Hora de fazer: ${item.name}`, 'Prazo previsto para hoje. Confira o km no app.');
   });
-  APP.epis.forEach(ep => {
-    const exp = epiExpiry(ep);
-    add(addDays(exp, -15), `🦺 ${EPI_NAMES[ep.type] || 'Equipamento'} vence em 15 dias`, 'Planeje a troca do equipamento.');
-  });
-  out.sort((a, b) => a.at - b.at);
-  return out.slice(0, 60);
+  return out;
 }
 
 function syncReminders() {
@@ -3059,6 +3072,7 @@ function restoreBackup(text) {
   // zera coleções antes de aplicar, para não misturar dados
   COLLECTIONS.forEach(k => { APP[k] = []; });
   APP.settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+  APP.vehicles = []; APP.garage = {}; APP.activeVehicle = 0; // backup antigo (um veículo só) vira o 1º veículo
   APP.schema = 0;
   applyData(data);
   persist();
@@ -3083,8 +3097,14 @@ function importJSON(e) {
 function clearAllData() {
   if (confirm('⚠️ Apagar TODOS os registros?') && confirm('Certeza? Esta ação não pode ser desfeita! (Dica: faça um backup antes)')) {
     ['fuel', 'maintenance', 'expenses', 'documents', 'fines', 'goals', 'epis', 'kmLog', 'stations', 'rides', 'checklist', 'checklistLog'].forEach(k => { APP[k] = []; });
-    APP.maintenanceItems = DEFAULT_ITEMS.map(i => ({ ...i }));
+    APP.maintenanceItems = defaultItemsFor(vehicleKind());
     APP.settings.currentKm = 0;
+    // os outros veículos também ficam sem registros (continuam cadastrados)
+    Object.values(APP.garage).forEach(g => {
+      ['fuel', 'maintenance', 'expenses', 'documents', 'fines', 'kmLog', 'rides', 'checklist', 'checklistLog'].forEach(k => { g[k] = []; });
+      delete g.maintenanceItems;
+      if (g.settings) g.settings.currentKm = 0;
+    });
     persist();
     gcPhotos();
     renderAll();
@@ -3144,7 +3164,7 @@ function loadSettingsForm() {
   set('setFuelSys', s.fuelSys || '');
   set('setWorkSpeed', s.workMinSpeed);
   if ($('setRadarAlert')) $('setRadarAlert').checked = s.radarAlert !== false;
-  if ($('setProfileHint')) { const pr = motoProfile(); $('setProfileHint').textContent = `Reconhecida como ${pr.cc} cc (${pr.ccFrom}) • ${MOTO_TYPES[pr.type]}. Usado na velocidade ideal e nas dicas do Especialista.`; }
+  if ($('setProfileHint') && !isCar()) { const pr = motoProfile(); $('setProfileHint').textContent = `Reconhecida como ${pr.cc} cc (${pr.ccFrom}) • ${MOTO_TYPES[pr.type]}. Usado na velocidade ideal e nas dicas do Especialista.`; }
   set('setFuel', s.fuelPrice);
   set('setCons', s.consumption);
   set('setBudget', s.monthlyBudget || '');
@@ -3611,7 +3631,7 @@ function updateRideLive(st) {
   const fr = fuelRange(APP.settings.tripOdometer === false ? 0 : km);
   $('rlRange').textContent = fr && fr.remain != null ? '~' + Math.round(fr.remain) + ' km' : fr ? 'até ' + Math.round(fr.total) + ' km' : '—';
   const ideal = idealSpeed();
-  $('rlIdeal').textContent = `🎯 Velocidade ideal para ${motoProfile().cc} cc: ${ideal.min}–${ideal.max} km/h (economia e menos desgaste)` + (st.work ? ` • marca só acima de ${Math.round((st.minSpd || 0) * 3.6) || APP.settings.workMinSpeed} km/h` : '');
+  $('rlIdeal').textContent = `🎯 Velocidade ideal para ${profName()}: ${ideal.min}–${ideal.max} km/h (economia e menos desgaste)` + (st.work ? ` • marca só acima de ${Math.round((st.minSpd || 0) * 3.6) || APP.settings.workMinSpeed} km/h` : '');
   const elapsed = (Date.now() - st.start) / 1000;
   const cur = st.curSpd != null && Date.now() - st.lastFix < 10000 ? st.curSpd * 3.6 : 0;
   $('rlSince').textContent = 'Gravando desde ' + fmtHour(st.start);
@@ -4878,7 +4898,7 @@ function updateSpeedHud() {
   const cls = limit && v > limit + 2 ? 'over' : v > ideal.top ? 'fast' : v > ideal.max ? 'warn' : 'ok';
   const el = $('gmSpd');
   el.className = 'gm-spd ' + cls;
-  el.title = `Ideal para ${motoProfile().cc} cc: ${ideal.min}–${ideal.max} km/h`;
+  el.title = `Ideal para ${profName()}: ${ideal.min}–${ideal.max} km/h`;
   const lim = $('gmLimit');
   lim.classList.toggle('hidden', !limit);
   if (limit) lim.textContent = limit;

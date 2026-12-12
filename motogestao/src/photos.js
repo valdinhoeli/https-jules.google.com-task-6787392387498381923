@@ -58,7 +58,8 @@ async function photosLoad() {
 /* Ids usados pelos registros (e pelo formulário aberto) */
 function photoRefs() {
   const ref = new Set();
-  [APP.maintenance, APP.expenses].forEach(list => (list || []).forEach(r => (r.photos || []).forEach(id => ref.add(id))));
+  // todos os veículos: as fotos dos que não estão em uso também são guardadas
+  [allVehicleRecords('maintenance'), allVehicleRecords('expenses')].forEach(list => list.forEach(r => (r.photos || []).forEach(id => ref.add(id))));
   Object.values(formPhotos).forEach(ids => ids.forEach(id => ref.add(id)));
   return ref;
 }

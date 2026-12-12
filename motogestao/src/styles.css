@@ -73,7 +73,7 @@ input,select,textarea{font:inherit;color:inherit}
 .header-btn:active{background:var(--muted)}
 .header-title{flex:1;min-width:0}
 .header-title-main{font-size:16px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.header-title-sub{font-size:11px;color:var(--text-3);font-weight:500}
+.header-title-sub{font-size:11px;color:var(--text-3);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .header-actions{display:flex;gap:4px}
 .app-main{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding-bottom:calc(var(--tabbar-h) + var(--sab) + var(--sp-4))}
 .page{display:none;padding:var(--sp-4);animation:fi .25s ease}
@@ -696,3 +696,35 @@ body.on-map .app-main{overflow:hidden;padding-bottom:calc(var(--tabbar-h) + var(
 .right-item{padding:8px 0;border-bottom:1px solid var(--border)}
 .right-item:last-child{border-bottom:0}
 .right-item p{margin:2px 0 0;font-size:14px;color:var(--text-2);line-height:1.45}
+
+/* ---- vários veículos ---- */
+.veh-chip{display:inline-flex;align-items:center;gap:4px;max-width:128px;height:34px;padding:0 10px;border-radius:17px;border:1px solid var(--border);background:var(--muted);color:var(--text);font-size:13px;font-weight:700;cursor:pointer;flex-shrink:1;min-width:0}
+.veh-chip #vehChipName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.veh-chip-caret{font-size:10px;opacity:.8}
+.header-actions{min-width:0}
+.moto-card-btns{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.veh-list{display:grid;gap:8px;margin-bottom:var(--sp-3)}
+.veh-row{display:flex;align-items:stretch;border:1.5px solid var(--border);border-radius:14px;overflow:hidden;background:var(--surface)}
+.veh-row.active{border-color:var(--c-primary);box-shadow:0 0 0 3px rgba(99,102,241,.15)}
+.veh-main{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:10px 12px;border:0;background:none;color:var(--text);text-align:left;cursor:pointer}
+.veh-ic{font-size:28px;flex-shrink:0}
+.veh-txt{display:flex;flex-direction:column;min-width:0;flex:1}
+.veh-txt b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.veh-txt small{color:var(--text-2);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.veh-on{font-size:12px;font-weight:700;color:var(--c-primary);white-space:nowrap}
+.veh-acts{display:flex;flex-direction:column;justify-content:center;padding:0 4px;border-left:1px solid var(--border)}
+.veh-form{border-top:1px solid var(--border);padding-top:var(--sp-3)}
+.veh-kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 var(--sp-3)}
+.veh-kinds button{padding:12px;border-radius:12px;border:1.5px solid var(--border);background:var(--muted);color:var(--text);font-size:15px;font-weight:700;cursor:pointer}
+.veh-kinds button.active{border-color:var(--c-primary);background:rgba(99,102,241,.12);color:var(--c-primary)}
+.veh-mini{display:flex;align-items:center;gap:10px;width:100%;padding:10px 4px;border:0;border-bottom:1px solid var(--border);background:none;color:var(--text);text-align:left;cursor:pointer}
+.veh-mini.active .veh-txt b::after{content:' • em uso';color:var(--c-primary);font-size:12px}
+.veh-val{display:flex;flex-direction:column;align-items:flex-end;font-weight:700;font-size:15px;white-space:nowrap}
+.veh-val small{font-weight:500;color:var(--text-2);font-size:11px}
+.veh-total{display:flex;justify-content:space-between;align-items:center;padding:10px 4px 0;font-size:14px}
+body.kind-car .moto-only{display:none!important}
+.sos-car{border-bottom:1px solid var(--border);padding:10px 0}
+.sos-car:last-child{border-bottom:0}
+.sos-car summary{cursor:pointer;font-size:15px}
+.sos-car p{margin:8px 0 0;font-size:14px;line-height:1.5;color:var(--text-2)}
+@media (max-width:380px){.veh-chip{max-width:104px;padding:0 8px}.app-header{gap:var(--sp-2)}}

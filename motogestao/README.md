@@ -1,18 +1,43 @@
-# 🏍️ MotoGestão PRO v8.5
+# 🏍️🚗 MotoGestão PRO v9.0
 
-App para controlar a **manutenção e os gastos da sua moto**: combustível, revisões e trocas,
+App para controlar a **manutenção e os gastos das suas motos e carros**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
 Funciona offline e os dados ficam somente no aparelho. A internet só é usada no mapa das viagens (fundo do mapa, pesquisa de endereço, cálculo de rota, postos e radares) e no botão do manual.
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v8.5.apk`](dist/MotoGestaoPRO-v8.5.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v9.0.apk`](dist/MotoGestaoPRO-v9.0.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v8.5
+## 🆕 O que mudou na v9.0
+
+**🚘 Vários veículos: motos e carros**
+- Toque no veículo no topo da tela (ou em ☰ Menu → 🚘 Meus veículos) para **trocar** ou **adicionar** outro.
+  Ao adicionar, escolha **🏍️ Moto** ou **🚗 Carro** e informe o apelido, o modelo, a placa, o ano, o km
+  atual e o consumo.
+- Cada veículo tem os **próprios** abastecimentos, manutenções, despesas, documentos e multas, km, viagens,
+  checklist e configurações (consumo, tanque, preço do combustível, limite do mês). Postos, reservas,
+  equipamentos e lojas valem para todos.
+- No **Painel**, o card "Meus veículos" mostra o km, os alertas e o gasto do mês de cada veículo, e o total
+  de todos.
+- Os **lembretes** no Android chegam para todos os veículos, com o nome de cada um.
+- O **backup** leva todos os veículos (e as fotos). Backup de versão anterior vira uma moto.
+- Sua moto atual vira o 1º veículo automaticamente, com todos os dados.
+
+**🚗 Categoria carro**
+- Itens de manutenção de carro: correia dentada, correia de acessórios, velas, filtro de cabine, óleo do
+  câmbio, embreagem, rodízio, alinhamento e balanceamento, amortecedores, palhetas, higienização do
+  ar-condicionado e mais (com intervalos de referência e dicas).
+- **Especialista**, **Socorro** (chupeta, pneu furado e estepe, superaquecimento, triângulo) e **Manual de
+  reparos** (níveis, estepe, palhetas, filtro de cabine e os guias que valem para os dois) adaptados ao carro.
+- Checklist de carro, combustível Diesel, velocidade econômica de carro no GPS e lojas procurando para o
+  carro.
+- O diagnóstico pelo som e pela foto continua sendo só para moto.
+
+## O que mudou na v8.5
 
 **📷 Foto da peça** (em "Registrar manutenção", "Serviço feito" e "Nova despesa", como a compra de peça)
 - Até 3 fotos por registro, tiradas na hora (📷 câmera) ou da 🖼️ galeria: a peça nova e a velha, a nota

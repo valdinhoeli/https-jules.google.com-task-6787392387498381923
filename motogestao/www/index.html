@@ -750,7 +750,7 @@ input,select,textarea{font:inherit;color:inherit}
 .header-btn:active{background:var(--muted)}
 .header-title{flex:1;min-width:0}
 .header-title-main{font-size:16px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.header-title-sub{font-size:11px;color:var(--text-3);font-weight:500}
+.header-title-sub{font-size:11px;color:var(--text-3);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .header-actions{display:flex;gap:4px}
 .app-main{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding-bottom:calc(var(--tabbar-h) + var(--sab) + var(--sp-4))}
 .page{display:none;padding:var(--sp-4);animation:fi .25s ease}
@@ -1373,6 +1373,38 @@ body.on-map .app-main{overflow:hidden;padding-bottom:calc(var(--tabbar-h) + var(
 .right-item{padding:8px 0;border-bottom:1px solid var(--border)}
 .right-item:last-child{border-bottom:0}
 .right-item p{margin:2px 0 0;font-size:14px;color:var(--text-2);line-height:1.45}
+
+/* ---- vários veículos ---- */
+.veh-chip{display:inline-flex;align-items:center;gap:4px;max-width:128px;height:34px;padding:0 10px;border-radius:17px;border:1px solid var(--border);background:var(--muted);color:var(--text);font-size:13px;font-weight:700;cursor:pointer;flex-shrink:1;min-width:0}
+.veh-chip #vehChipName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.veh-chip-caret{font-size:10px;opacity:.8}
+.header-actions{min-width:0}
+.moto-card-btns{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.veh-list{display:grid;gap:8px;margin-bottom:var(--sp-3)}
+.veh-row{display:flex;align-items:stretch;border:1.5px solid var(--border);border-radius:14px;overflow:hidden;background:var(--surface)}
+.veh-row.active{border-color:var(--c-primary);box-shadow:0 0 0 3px rgba(99,102,241,.15)}
+.veh-main{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:10px 12px;border:0;background:none;color:var(--text);text-align:left;cursor:pointer}
+.veh-ic{font-size:28px;flex-shrink:0}
+.veh-txt{display:flex;flex-direction:column;min-width:0;flex:1}
+.veh-txt b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.veh-txt small{color:var(--text-2);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.veh-on{font-size:12px;font-weight:700;color:var(--c-primary);white-space:nowrap}
+.veh-acts{display:flex;flex-direction:column;justify-content:center;padding:0 4px;border-left:1px solid var(--border)}
+.veh-form{border-top:1px solid var(--border);padding-top:var(--sp-3)}
+.veh-kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 var(--sp-3)}
+.veh-kinds button{padding:12px;border-radius:12px;border:1.5px solid var(--border);background:var(--muted);color:var(--text);font-size:15px;font-weight:700;cursor:pointer}
+.veh-kinds button.active{border-color:var(--c-primary);background:rgba(99,102,241,.12);color:var(--c-primary)}
+.veh-mini{display:flex;align-items:center;gap:10px;width:100%;padding:10px 4px;border:0;border-bottom:1px solid var(--border);background:none;color:var(--text);text-align:left;cursor:pointer}
+.veh-mini.active .veh-txt b::after{content:' • em uso';color:var(--c-primary);font-size:12px}
+.veh-val{display:flex;flex-direction:column;align-items:flex-end;font-weight:700;font-size:15px;white-space:nowrap}
+.veh-val small{font-weight:500;color:var(--text-2);font-size:11px}
+.veh-total{display:flex;justify-content:space-between;align-items:center;padding:10px 4px 0;font-size:14px}
+body.kind-car .moto-only{display:none!important}
+.sos-car{border-bottom:1px solid var(--border);padding:10px 0}
+.sos-car:last-child{border-bottom:0}
+.sos-car summary{cursor:pointer;font-size:15px}
+.sos-car p{margin:8px 0 0;font-size:14px;line-height:1.5;color:var(--text-2)}
+@media (max-width:380px){.veh-chip{max-width:104px;padding:0 8px}.app-header{gap:var(--sp-2)}}
 </style>
 </head>
 <body>
@@ -1419,6 +1451,7 @@ body.on-map .app-main{overflow:hidden;padding-bottom:calc(var(--tabbar-h) + var(
       <div class="header-title-sub" id="headerSub">Visão geral</div>
     </div>
     <div class="header-actions">
+      <button type="button" class="veh-chip" id="vehChip" onclick="openVehicles()" aria-label="Trocar de veículo"><span id="vehChipIcon">🏍️</span><span id="vehChipName">Minha moto</span><span class="veh-chip-caret">▾</span></button>
       <button class="header-btn" onclick="toggleOneHand()" id="oneHandBtn" title="Modo uma mão" aria-label="Modo uma mão">🧤</button>
       <button class="header-btn" onclick="toggleTheme()" id="themeBtn" aria-label="Tema">🌓</button>
     </div>
@@ -1439,7 +1472,7 @@ body.on-map .app-main{overflow:hidden;padding-bottom:calc(var(--tabbar-h) + var(
             <div class="moto-name" id="dMotoName">Minha moto</div>
             <div class="moto-plate" id="dMotoPlate"></div>
           </div>
-          <button class="btn btn-sm moto-km-btn" onclick="openUpdateKm()">📏 Atualizar km</button>
+          <div class="moto-card-btns"><button class="btn btn-sm moto-km-btn" onclick="openUpdateKm()">📏 Atualizar km</button><button class="btn btn-sm moto-km-btn" onclick="openVehicles()" id="dVehBtn">🚘 Veículos</button></div>
         </div>
         <div class="moto-odo"><span id="dOdometer">0</span> <small>km no odômetro</small></div>
       </div>
@@ -1448,6 +1481,7 @@ body.on-map .app-main{overflow:hidden;padding-bottom:calc(var(--tabbar-h) + var(
         <div class="progress-bar"><div class="progress-fill" id="dBudgetBar" style="width:0%"></div></div>
         <small id="dBudgetText"></small>
       </div>
+      <div class="card hidden" id="dVehicles"></div>
       <div class="card hidden" id="dashAlerts"></div>
       <div class="card refuel-card hidden" id="dRefuel"></div>
       <div class="card hidden" id="dExpert"></div>
@@ -1499,7 +1533,7 @@ body.on-map .app-main{overflow:hidden;padding-bottom:calc(var(--tabbar-h) + var(
             <div class="form-group"><label class="form-label">📅 Data</label><input type="date" class="form-control" id="fuelDate"></div>
           </div>
           <div class="form-row">
-            <div class="form-group"><label class="form-label">🛢️ Tipo</label><select class="form-control" id="fuelType"><option value="gasolina">Gasolina comum</option><option value="aditivada">Gasolina aditivada</option><option value="etanol">Etanol</option></select></div>
+            <div class="form-group"><label class="form-label">🛢️ Tipo</label><select class="form-control" id="fuelType"><option value="gasolina">Gasolina comum</option><option value="aditivada">Gasolina aditivada</option><option value="etanol">Etanol</option><option value="diesel">Diesel</option></select></div>
             <div class="form-group"><label class="form-label">🏪 Posto (opcional)</label>
               <div class="input-row"><input type="text" class="form-control" id="fuelStation" maxlength="40" list="stationNames" placeholder="Nome do posto" autocomplete="off"><button type="button" class="btn btn-secondary gps-btn" id="fuelGpsBtn" onclick="captureFuelLocation()" title="Marcar pelo GPS" aria-label="Marcar posto pelo GPS">📍</button></div>
               <datalist id="stationNames"></datalist>
@@ -1998,26 +2032,27 @@ body.on-map .app-main{overflow:hidden;padding-bottom:calc(var(--tabbar-h) + var(
     <section class="page" id="page-settings">
       <div class="page-header">
         <h1 class="page-title">⚙️ Configurações</h1>
-        <p class="page-subtitle">Moto, orçamento e perfil</p>
+        <p class="page-subtitle">Veículo, orçamento e perfil</p>
       </div>
       <form onsubmit="saveSettings(event)">
         <div class="card">
-          <div class="settings-section">🏍️ Minha moto</div>
+          <div class="settings-section" id="setVehTitle">🏍️ Minha moto</div>
+          <p class="hint" style="margin-top:0">Os dados abaixo são do veículo em uso. Para trocar ou adicionar outro (moto ou carro), toque em <a href="#" onclick="openVehicles();return false">🚘 Meus veículos</a>.</p>
           <div class="form-group"><label class="form-label">Modelo</label><input type="text" class="form-control" id="setModel" maxlength="40" placeholder="Ex.: Honda CG 160 Fan"></div>
           <div class="form-row">
             <div class="form-group"><label class="form-label">Placa</label><input type="text" class="form-control" id="setPlate" maxlength="8" placeholder="ABC1D23" style="text-transform:uppercase"></div>
             <div class="form-group"><label class="form-label">Ano</label><input type="number" class="form-control" id="setYear" min="1950" max="2100"></div>
           </div>
-          <div class="form-row">
+          <div class="form-row moto-only">
             <div class="form-group"><label class="form-label">Cilindrada (cc)</label><input type="number" inputmode="numeric" class="form-control" id="setCc" min="0" max="2500" placeholder="Pelo modelo"></div>
             <div class="form-group"><label class="form-label">Tipo</label><select class="form-control" id="setBikeType">
               <option value="">Pelo modelo</option><option value="street">Street</option><option value="cub">Motoneta (cub)</option><option value="scooter">Scooter (CVT)</option><option value="trail">Trail</option><option value="sport">Esportiva / naked</option>
             </select></div>
           </div>
-          <div class="form-group"><label class="form-label">Alimentação</label><select class="form-control" id="setFuelSys">
+          <div class="form-group moto-only"><label class="form-label">Alimentação</label><select class="form-control" id="setFuelSys">
             <option value="">Não sei / pelo modelo</option><option value="inj">Injeção eletrônica</option><option value="carb">Carburador</option>
           </select></div>
-          <p class="hint" id="setProfileHint" style="margin-top:0"></p>
+          <p class="hint moto-only" id="setProfileHint" style="margin-top:0"></p>
           <div class="form-row">
             <div class="form-group"><label class="form-label">📏 Km atual (odômetro)</label><input type="number" inputmode="numeric" class="form-control" id="setKm" min="0"></div>
             <div class="form-group"><label class="form-label">🛢️ Tanque (litros)</label><input type="number" inputmode="decimal" class="form-control" id="setTank" step="0.1" min="0"></div>
@@ -2083,7 +2118,7 @@ body.on-map .app-main{overflow:hidden;padding-bottom:calc(var(--tabbar-h) + var(
   <div class="drawer-header">
     <div class="drawer-brand">
       <span class="drawer-brand-icon">🏍️</span>
-      <div><h2>MotoGestão PRO</h2><small>v8.5 • Manutenção e gastos</small></div>
+      <div><h2>MotoGestão PRO</h2><small>v9.0 • Manutenção e gastos</small></div>
     </div>
     <div class="drawer-user">
       <div class="drawer-user-greeting" id="drawerMoto">Olá!</div>
@@ -2092,6 +2127,7 @@ body.on-map .app-main{overflow:hidden;padding-bottom:calc(var(--tabbar-h) + var(
   </div>
   <nav class="drawer-nav">
     <div class="drawer-section">Principal</div>
+    <button class="drawer-nav-item" onclick="toggleDrawer();openVehicles()"><span class="drawer-nav-icon">🚘</span> Meus veículos</button>
     <button class="drawer-nav-item" data-page="dashboard" onclick="navigateTo('dashboard');toggleDrawer()"><span class="drawer-nav-icon">📊</span> Painel</button>
     <button class="drawer-nav-item" data-page="fuel" onclick="navigateTo('fuel');toggleDrawer()"><span class="drawer-nav-icon">⛽</span> Combustível</button>
     <button class="drawer-nav-item" data-page="maintenance" onclick="navigateTo('maintenance');toggleDrawer()"><span class="drawer-nav-icon">🔧</span> Manutenção</button>
@@ -2445,6 +2481,39 @@ body.on-map .app-main{overflow:hidden;padding-bottom:calc(var(--tabbar-h) + var(
   </div>
 </div>
 
+<div class="modal-overlay" id="modalVehicles">
+  <div class="modal">
+    <div class="modal-header"><h3 class="modal-title">🚘 Meus veículos</h3><button class="modal-close" onclick="closeModal('modalVehicles')">✕</button></div>
+    <p class="hint" style="margin:0 0 var(--sp-3)">Cada veículo tem os próprios abastecimentos, manutenções, despesas, documentos, km e viagens. Toque num veículo para usar.</p>
+    <div id="vehList" class="veh-list"></div>
+    <button type="button" class="btn btn-primary btn-block" id="vehAddBtn" onclick="showAddVehicle()">➕ Adicionar veículo</button>
+    <form id="vehAddForm" class="hidden veh-form" onsubmit="createVehicle(event)">
+      <div class="form-label">Tipo</div>
+      <div class="veh-kinds" id="vehKinds">
+        <button type="button" data-kind="moto" onclick="setNewVehicleKind('moto')">🏍️ Moto</button>
+        <button type="button" data-kind="carro" onclick="setNewVehicleKind('carro')">🚗 Carro</button>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Apelido (opcional)</label><input type="text" class="form-control" id="vehName" maxlength="30" placeholder="Ex.: Carro da família"></div>
+        <div class="form-group"><label class="form-label">Modelo</label><input type="text" class="form-control" id="vehModel" maxlength="40" required></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Placa</label><input type="text" class="form-control" id="vehPlate" maxlength="8" placeholder="ABC1D23" style="text-transform:uppercase"></div>
+        <div class="form-group"><label class="form-label">Ano</label><input type="number" class="form-control" id="vehYear" min="1950" max="2100"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">📏 Km atual</label><input type="number" inputmode="numeric" class="form-control" id="vehKm" min="0"></div>
+        <div class="form-group"><label class="form-label">Consumo (km/L)</label><input type="number" inputmode="decimal" class="form-control" id="vehCons" step="0.1" min="0"></div>
+      </div>
+      <div class="form-group"><label class="form-label">🛢️ Tanque (litros, opcional)</label><input type="number" inputmode="decimal" class="form-control" id="vehTank" step="0.1" min="0"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="openVehicles()">Cancelar</button>
+        <button type="submit" class="btn btn-primary">💾 Adicionar e usar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modalResetPass">
   <div class="modal">
     <div class="modal-header"><h3 class="modal-title">🔐 Redefinir Senha</h3><button class="modal-close" onclick="closeModal('modalResetPass')">✕</button></div>
@@ -2477,9 +2546,9 @@ body.on-map .app-main{overflow:hidden;padding-bottom:calc(var(--tabbar-h) + var(
 </script>
 <script>
 /* =====================================================
-   MotoGestão PRO v8.5 — manutenção e gastos da moto
+   MotoGestão PRO v9.0 — manutenção e gastos de motos e carros
    ===================================================== */
-const APP_VERSION = '8.5';
+const APP_VERSION = '9.0';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -2519,6 +2588,9 @@ const APP = {
   oneHandMode: false,
   autoBackup: false,
   lastAutoBackup: '',
+  vehicles: [],        // [{ id, kind: 'moto'|'carro', name }]
+  activeVehicle: 0,    // id do veículo cujos dados estão nos campos acima
+  garage: {},          // dados dos outros veículos (vehicles.js)
   folder: null
 };
 const TRANSIENT_KEYS = ['user', 'folder'];
@@ -2602,7 +2674,7 @@ const CAT_INFO = {
 const EXP_ICONS = { pecas: '⚙️', acessorios: '🎒', seguro: '🛡️', financiamento: '🏦', estacionamento: '🅿️', pedagio: '🛣️', lavagem: '🧽', outros: '📦', celular: '📱', alimentacao: '🍔', aluguel: '🏦', epi: '🦺' };
 const EXP_NAMES = { pecas: 'Peças', acessorios: 'Acessórios', seguro: 'Seguro', financiamento: 'Financiamento', estacionamento: 'Estacionamento', pedagio: 'Pedágio', lavagem: 'Lavagem', outros: 'Outros', celular: 'Celular', alimentacao: 'Alimentação', aluguel: 'Aluguel/Prestação', epi: 'Equipamento' };
 const DOC_ICONS = { ipva: '🚗', licenciamento: '📜', seguro: '🛡️', cnh: '🪪', documento: '📄' };
-const FUEL_NAMES = { gasolina: 'Gasolina', aditivada: 'Aditivada', etanol: 'Etanol' };
+const FUEL_NAMES = { gasolina: 'Gasolina', aditivada: 'Aditivada', etanol: 'Etanol', diesel: 'Diesel' };
 const EPI_ICONS = { helmet: '🪖', gloves: '🧤', jacket: '🧥', boots: '🥾', rain: '🌧️', vest: '🦺' };
 const EPI_NAMES = { helmet: 'Capacete', gloves: 'Luvas', jacket: 'Jaqueta', boots: 'Botas', rain: 'Capa de Chuva', vest: 'Colete refletivo' };
 const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -2768,6 +2840,290 @@ function randomSalt() {
 }
 
 /* =====================================================
+   VEÍCULOS: várias motos e carros na mesma conta
+   Cada veículo tem os próprios abastecimentos, manutenções, despesas, documentos,
+   multas, km, viagens e checklist. O veículo ativo fica nos campos de sempre do APP
+   (assim todas as telas continuam iguais); os outros ficam guardados em APP.garage[id].
+   Postos, reservas, equipamentos e lojas são da conta (valem para todos).
+   ===================================================== */
+const VEHICLE_KEYS = ['fuel', 'maintenance', 'maintenanceItems', 'expenses', 'documents', 'fines', 'kmLog', 'rides', 'checklist', 'checklistDate', 'checklistLog'];
+const VEHICLE_SETTINGS = ['fuelPrice', 'consumption', 'currentKm', 'monthlyBudget', 'tank', 'model', 'plate', 'year', 'cc', 'bikeType', 'fuelSys'];
+const VEHICLE_KINDS = {
+  moto: { icon: '🏍️', name: 'Moto', noun: 'moto', my: 'Minha moto', mine: 'minha moto', consumption: 35, placeholder: 'Ex.: Honda CG 160 Fan' },
+  carro: { icon: '🚗', name: 'Carro', noun: 'carro', my: 'Meu carro', mine: 'meu carro', consumption: 11, placeholder: 'Ex.: Fiat Argo 1.0' }
+};
+const CAR_BRANDS = ['fiat', 'volkswagen', 'vw', 'chevrolet', 'gm', 'ford', 'toyota', 'hyundai', 'renault', 'jeep', 'nissan', 'honda', 'peugeot', 'citroën', 'citroen', 'kia', 'mitsubishi', 'byd', 'chery', 'caoa', 'bmw', 'mercedes', 'audi', 'volvo', 'ram', 'suzuki', 'gwm'];
+
+/* Itens de manutenção do carro. Intervalos de referência para carros de passeio:
+   confira o manual (muitos fabricantes têm plano de "uso severo" com intervalos menores). */
+const CAR_ITEMS = [
+  // Motor
+  { id: 101, name: 'Troca de Óleo', icon: '🛢️', category: 'motor', kmInterval: 10000, dayInterval: 365, avgCost: 250 },
+  { id: 102, name: 'Filtro de Óleo', icon: '🧴', category: 'motor', kmInterval: 10000, dayInterval: 365, avgCost: 50 },
+  { id: 103, name: 'Filtro de Ar', icon: '🌬️', category: 'motor', kmInterval: 15000, dayInterval: 365, avgCost: 60 },
+  { id: 104, name: 'Filtro de Combustível', icon: '⛽', category: 'motor', kmInterval: 20000, dayInterval: 730, avgCost: 70 },
+  { id: 105, name: 'Velas de Ignição', icon: '⚡', category: 'motor', kmInterval: 40000, dayInterval: 0, avgCost: 200 },
+  { id: 106, name: 'Correia Dentada', icon: '🦷', category: 'motor', kmInterval: 60000, dayInterval: 1825, avgCost: 600 },
+  { id: 107, name: 'Correia de Acessórios', icon: '➰', category: 'motor', kmInterval: 60000, dayInterval: 0, avgCost: 150 },
+  { id: 108, name: 'Líquido de Arrefecimento', icon: '🌡️', category: 'motor', kmInterval: 40000, dayInterval: 730, avgCost: 120 },
+  { id: 109, name: 'Limpeza de Bicos', icon: '💨', category: 'motor', kmInterval: 30000, dayInterval: 0, avgCost: 180, active: false },
+  // Transmissão
+  { id: 110, name: 'Óleo do Câmbio', icon: '⚙️', category: 'transmissao', kmInterval: 60000, dayInterval: 0, avgCost: 300 },
+  { id: 111, name: 'Embreagem (kit)', icon: '🦶', category: 'transmissao', kmInterval: 80000, dayInterval: 0, avgCost: 1200 },
+  // Freios
+  { id: 112, name: 'Freios', icon: '🛑', category: 'freios', kmInterval: 20000, dayInterval: 365, avgCost: 250 },
+  { id: 113, name: 'Discos de Freio', icon: '💿', category: 'freios', kmInterval: 50000, dayInterval: 0, avgCost: 500 },
+  { id: 114, name: 'Fluido de Freio', icon: '💧', category: 'freios', kmInterval: 0, dayInterval: 730, avgCost: 100 },
+  { id: 115, name: 'Lonas / Tambor Traseiro', icon: '🥁', category: 'freios', kmInterval: 40000, dayInterval: 0, avgCost: 200 },
+  // Rodagem
+  { id: 116, name: 'Pneus', icon: '🛞', category: 'rodagem', kmInterval: 40000, dayInterval: 1825, avgCost: 1600 },
+  { id: 117, name: 'Calibragem dos Pneus', icon: '🎈', category: 'rodagem', kmInterval: 0, dayInterval: 15, avgCost: 0 },
+  { id: 118, name: 'Rodízio dos Pneus', icon: '🔄', category: 'rodagem', kmInterval: 10000, dayInterval: 0, avgCost: 60 },
+  { id: 119, name: 'Alinhamento e Balanceamento', icon: '📐', category: 'rodagem', kmInterval: 10000, dayInterval: 365, avgCost: 150 },
+  // Suspensão
+  { id: 120, name: 'Amortecedores', icon: '🌀', category: 'suspensao', kmInterval: 60000, dayInterval: 0, avgCost: 1200 },
+  { id: 121, name: 'Pivôs, Terminais e Buchas', icon: '🔩', category: 'suspensao', kmInterval: 30000, dayInterval: 0, avgCost: 300 },
+  // Elétrica
+  { id: 122, name: 'Bateria', icon: '🔋', category: 'eletrica', kmInterval: 0, dayInterval: 1095, avgCost: 500 },
+  { id: 123, name: 'Lâmpadas e Setas', icon: '💡', category: 'eletrica', kmInterval: 0, dayInterval: 365, avgCost: 40 },
+  // Geral
+  { id: 124, name: 'Revisão Geral', icon: '🧰', category: 'geral', kmInterval: 10000, dayInterval: 365, avgCost: 600 },
+  { id: 125, name: 'Filtro de Cabine (ar-condicionado)', icon: '🍃', category: 'geral', kmInterval: 15000, dayInterval: 365, avgCost: 60 },
+  { id: 126, name: 'Higienização do Ar-condicionado', icon: '❄️', category: 'geral', kmInterval: 0, dayInterval: 365, avgCost: 120 },
+  { id: 127, name: 'Palhetas do Limpador', icon: '🌧️', category: 'geral', kmInterval: 0, dayInterval: 365, avgCost: 70 },
+  // Limpeza
+  { id: 128, name: 'Lavagem', icon: '🧽', category: 'limpeza', kmInterval: 0, dayInterval: 15, avgCost: 50 },
+  { id: 129, name: 'Polimento / Cera', icon: '✨', category: 'limpeza', kmInterval: 0, dayInterval: 120, avgCost: 150 }
+];
+/* Dicas do especialista para os itens do carro (as da moto são por id em expert.js) */
+const CAR_TIPS = {
+  101: 'Confira o nível na vareta a cada 1.000 km ou antes de viagem, com o carro no plano e o motor frio. Use a especificação do manual (viscosidade e norma API/ACEA).',
+  102: 'Troque junto com o óleo: filtro velho com óleo novo contamina o óleo na hora.',
+  103: 'Filtro sujo aumenta o consumo e tira força. Em estrada de terra, confira na metade do intervalo.',
+  104: 'Engasgos em subida ou ao acelerar forte podem ser filtro de combustível entupido.',
+  105: 'Falha ao acelerar, marcha lenta irregular e luz da injeção piscando podem ser vela ou cabo de vela.',
+  106: 'Siga à risca o km E o tempo do manual: se a correia dentada arrebenta, o motor pode quebrar (válvulas e pistões). Troque junto o tensor e, se o manual pedir, a bomba d\'água.',
+  107: 'Chiado ao ligar o ar ou ao virar o volante e rachaduras na correia são sinais de troca.',
+  108: 'Confira o nível no reservatório com o motor frio. Use o aditivo indicado no manual, nunca só água.',
+  109: 'Só faça se houver falha, consumo alto ou o manual pedir: muitos motores atuais não precisam.',
+  110: 'Muitos câmbios manuais são "sem troca", mas o automático costuma ter troca no manual. Vazamento ou marchas duras pedem revisão.',
+  111: 'Pedal alto, motor que sobe o giro sem o carro andar ou cheiro de queimado em subida indicam embreagem no fim.',
+  112: 'Chiado agudo ao frear (aviso de desgaste) ou pedal vibrando pedem revisão das pastilhas e discos.',
+  113: 'Volante ou pedal vibrando nas frenagens podem ser discos empenados. Troque sempre aos pares.',
+  114: 'O fluido absorve umidade e perde eficiência com o tempo. Troque a cada 2 anos ou conforme o manual.',
+  116: 'Troque ao chegar no TWI (1,6 mm de sulco, limite legal) ou com rachaduras. Pneu tem validade: confira a data de fabricação (DOT).',
+  117: 'Calibre a cada 15 dias e antes de viajar, com o pneu frio, na pressão da etiqueta da porta ou da tampa do tanque. Não esqueça o estepe.',
+  118: 'O rodízio iguala o desgaste e faz o jogo de pneus durar mais. Siga o esquema do manual.',
+  119: 'Carro puxando para um lado, volante torto ou pneu gastando só de um lado: faça o alinhamento.',
+  120: 'Carro balançando muito em lombada, "mergulhando" ao frear ou óleo no amortecedor: hora de trocar (sempre aos pares).',
+  121: 'Barulhos secos em buracos e folga na direção indicam desgaste da suspensão. Revise antes que vire risco.',
+  122: 'Partida lenta e luzes fracas ao dar a partida avisam que a bateria está no fim. Em geral dura de 2 a 4 anos.',
+  123: 'Confira farol, freio, ré e setas uma vez por semana. Lâmpada queimada dá multa.',
+  124: 'Na garantia, siga o plano de revisões do manual em concessionária ou oficina que comprove o serviço.',
+  125: 'Filtro de cabine sujo deixa o ar fraco e com cheiro. Em cidade com poeira, troque antes.',
+  126: 'Cheiro ruim ao ligar o ar indica fungos: faça a higienização. Ligue o ar de vez em quando, até no frio.',
+  127: 'Palheta que deixa riscos ou faz barulho atrapalha a visão na chuva. Borracha resseca com o sol.'
+};
+const CAR_TIP_KEYS = [101, 117, 112, 116, 106, 108, 122, 119, 103, 114, 124];
+const CAR_CHECKLIST = [
+  '🛞 Pneus calibrados (e o estepe)', '🛑 Freios e freio de mão', '💡 Faróis, lanternas, setas e luz de freio',
+  '🌧️ Limpador e água do esguicho', '🪞 Retrovisores ajustados', '🛢️ Nível de óleo',
+  '🌡️ Água do radiador (motor frio)', '💧 Sem vazamentos embaixo do carro', '🧯 Triângulo, macaco e chave de roda', '📄 Documento do carro (CRLV)'
+];
+
+function defaultItemsFor(kind) { return (kind === 'carro' ? CAR_ITEMS : DEFAULT_ITEMS).map(i => ({ ...i })); }
+function activeVehicle() { return (APP.vehicles || []).find(v => v.id === APP.activeVehicle) || { id: 0, kind: 'moto', name: '' }; }
+function vehicleKind() { return activeVehicle().kind === 'carro' ? 'carro' : 'moto'; }
+function isCar() { return vehicleKind() === 'carro'; }
+function vehInfo(kind) { return VEHICLE_KINDS[kind || vehicleKind()]; }
+function checklistItems() { return isCar() ? CAR_CHECKLIST : CHECKLIST_ITEMS; }
+function vehicleSettings(v) { return v.id === APP.activeVehicle ? APP.settings : (((APP.garage || {})[v.id] || {}).settings || {}); }
+function vehicleLabel(v) { v = v || activeVehicle(); const s = vehicleSettings(v); return v.name || s.model || VEHICLE_KINDS[v.kind].my; }
+
+/* ---------- troca de dados entre o veículo ativo e a garagem ---------- */
+function vehicleSnapshot() {
+  const d = { settings: {} };
+  VEHICLE_KEYS.forEach(k => { d[k] = APP[k]; });
+  VEHICLE_SETTINGS.forEach(k => { d.settings[k] = APP.settings[k]; });
+  return d;
+}
+function newVehicleSettings(kind, extra) {
+  const s = {};
+  VEHICLE_SETTINGS.forEach(k => { s[k] = DEFAULT_SETTINGS[k]; });
+  s.consumption = VEHICLE_KINDS[kind].consumption;
+  s.fuelPrice = APP.settings.fuelPrice || DEFAULT_SETTINGS.fuelPrice; // preço da bomba: começa igual ao do veículo atual
+  return Object.assign(s, extra || {});
+}
+function vehicleApply(d, kind) {
+  d = d || {};
+  VEHICLE_KEYS.forEach(k => { APP[k] = d[k] !== undefined ? d[k] : (k === 'checklistDate' ? '' : []); });
+  const s = d.settings || newVehicleSettings(kind || 'moto');
+  VEHICLE_SETTINGS.forEach(k => { APP.settings[k] = s[k] !== undefined ? s[k] : DEFAULT_SETTINGS[k]; });
+  if (!Array.isArray(APP.maintenanceItems) || !APP.maintenanceItems.length) APP.maintenanceItems = defaultItemsFor(kind || 'moto');
+}
+/* Roda fn com outro veículo como ativo (para resumos e lembretes) e volta ao atual */
+function withVehicle(id, fn) {
+  if (id === APP.activeVehicle) return fn();
+  const v = APP.vehicles.find(x => x.id === id);
+  if (!v) return undefined;
+  const cur = vehicleSnapshot(), curId = APP.activeVehicle;
+  try { vehicleApply(APP.garage[id], v.kind); APP.activeVehicle = id; return fn(); }
+  finally { vehicleApply(cur); APP.activeVehicle = curId; }
+}
+/* Dados antigos (um veículo só) viram o 1º veículo, uma moto */
+function normalizeVehicles() {
+  if (!Array.isArray(APP.vehicles)) APP.vehicles = [];
+  APP.vehicles = APP.vehicles.filter(v => v && v.id).map(v => ({ id: v.id, kind: v.kind === 'carro' ? 'carro' : 'moto', name: String(v.name || '').slice(0, 30), created: v.created || '' }));
+  if (!APP.vehicles.length) APP.vehicles.push({ id: uid(), kind: 'moto', name: '', created: todayStr() });
+  if (!APP.vehicles.some(v => v.id === APP.activeVehicle)) APP.activeVehicle = APP.vehicles[0].id;
+  if (!APP.garage || typeof APP.garage !== 'object' || Array.isArray(APP.garage)) APP.garage = {};
+  Object.keys(APP.garage).forEach(id => { if (String(APP.activeVehicle) === id || !APP.vehicles.some(v => String(v.id) === id)) delete APP.garage[id]; });
+}
+/* Registros com fotos de todos os veículos (as fotos dos outros não podem ser apagadas) */
+function allVehicleRecords(key) {
+  const out = [...(APP[key] || [])];
+  Object.values(APP.garage || {}).forEach(g => (g[key] || []).forEach(r => out.push(r)));
+  return out;
+}
+
+/* ---------- trocar, criar, renomear e excluir ---------- */
+function switchVehicle(id, silent) {
+  const v = APP.vehicles.find(x => x.id === id);
+  if (!v) return false;
+  if (id === APP.activeVehicle) { closeModal('modalVehicles'); return true; }
+  if (tripRecorder().status().active) { showToast('🛰️ Encerre a viagem que está gravando antes de trocar de veículo', 'warning'); return false; }
+  APP.garage[APP.activeVehicle] = vehicleSnapshot();
+  vehicleApply(APP.garage[id], v.kind);
+  delete APP.garage[id];
+  APP.activeVehicle = id;
+  normalizeState();
+  if (typeof editingMaintId !== 'undefined') editingMaintId = null;
+  if (typeof editingExpenseId !== 'undefined') editingExpenseId = null;
+  if (typeof editingFuelId !== 'undefined' && editingFuelId) cancelFuelEdit();
+  persist();
+  closeModal('modalVehicles');
+  renderAll();
+  renderVehicleUI();
+  const r = PAGE_RENDERERS[currentPage];
+  if (r) setTimeout(r, 0);
+  syncReminders();
+  if (!silent) showToast(`${VEHICLE_KINDS[v.kind].icon} Agora: ${vehicleLabel(v)}`, 'success');
+  return true;
+}
+let newVehicleKind = 'moto';
+function openVehicles() {
+  renderVehicleList();
+  setNewVehicleKind(newVehicleKind);
+  $('vehAddForm').classList.add('hidden');
+  $('vehAddBtn').classList.remove('hidden');
+  openModal('modalVehicles');
+}
+function showAddVehicle() {
+  $('vehAddForm').reset();
+  setNewVehicleKind(newVehicleKind);
+  $('vehAddForm').classList.remove('hidden');
+  $('vehAddBtn').classList.add('hidden');
+  setTimeout(() => { const el = $('vehName'); if (el) el.focus(); }, 50);
+}
+function setNewVehicleKind(kind) {
+  newVehicleKind = kind === 'carro' ? 'carro' : 'moto';
+  document.querySelectorAll('#vehKinds button').forEach(b => b.classList.toggle('active', b.dataset.kind === newVehicleKind));
+  const k = VEHICLE_KINDS[newVehicleKind];
+  if ($('vehModel')) $('vehModel').placeholder = k.placeholder;
+  if ($('vehCons')) $('vehCons').placeholder = 'Ex.: ' + k.consumption;
+}
+function createVehicle(e) {
+  e.preventDefault();
+  const kind = newVehicleKind, id = uid(), km = Math.max(0, num('vehKm'));
+  const name = $('vehName').value.trim().slice(0, 30), model = $('vehModel').value.trim().slice(0, 40);
+  APP.vehicles.push({ id, kind, name, created: todayStr() });
+  const settings = newVehicleSettings(kind, { model, plate: $('vehPlate').value.trim().toUpperCase().slice(0, 8), year: $('vehYear').value || '', currentKm: km, tank: Math.max(0, num('vehTank')) });
+  const cons = num('vehCons');
+  if (cons > 0) settings.consumption = cons;
+  APP.garage[id] = { settings, maintenanceItems: defaultItemsFor(kind), kmLog: km ? [{ id: uid(), date: todayStr(), km }] : [] };
+  if (!switchVehicle(id, true)) { persist(); renderVehicleList(); return; }
+  showToast(`${VEHICLE_KINDS[kind].icon} ${vehicleLabel()} adicionado! Os registros agora são dele.`, 'success');
+  vibrate([50, 50, 50]);
+}
+function renameVehicle(id) {
+  const v = APP.vehicles.find(x => x.id === id);
+  if (!v) return;
+  const name = prompt('Apelido do veículo (ex.: Moto do trabalho):', v.name || vehicleLabel(v));
+  if (name === null) return;
+  v.name = name.trim().slice(0, 30);
+  persist();
+  renderVehicleList();
+  renderVehicleUI();
+}
+function deleteVehicle(id) {
+  const v = APP.vehicles.find(x => x.id === id);
+  if (!v) return;
+  if (APP.vehicles.length < 2) { showToast('É preciso ter pelo menos um veículo', 'warning'); return; }
+  if (id === APP.activeVehicle) { showToast('Troque para outro veículo antes de excluir este', 'warning'); return; }
+  const g = APP.garage[id] || {}, n = ['fuel', 'maintenance', 'expenses', 'documents', 'fines', 'rides'].reduce((s, k) => s + (g[k] || []).length, 0);
+  if (!confirm(`Excluir ${vehicleLabel(v)}?${n ? `\n\nOs ${n} registro(s) dele (abastecimentos, manutenções, despesas, documentos e viagens) também serão apagados.` : ''}`)) return;
+  APP.vehicles = APP.vehicles.filter(x => x.id !== id);
+  delete APP.garage[id];
+  persist();
+  gcPhotos();
+  renderVehicleList();
+  renderVehicleUI();
+  syncReminders();
+  showToast('🗑️ Veículo excluído', 'warning');
+}
+
+/* ---------- resumo de cada veículo ---------- */
+function vehicleSummary(v) {
+  return withVehicle(v.id, () => {
+    const mk = monthKey(todayStr());
+    const month = sum(allCosts().filter(c => monthKey(c.date) === mk), c => c.value);
+    let danger = 0, warn = 0;
+    APP.maintenanceItems.filter(isActive).forEach(i => { const s = maintStatus(i).status; if (s === 'danger') danger++; else if (s === 'warning') warn++; });
+    return { month, danger, warn, km: APP.settings.currentKm || 0, model: APP.settings.model, plate: APP.settings.plate };
+  }) || { month: 0, danger: 0, warn: 0, km: 0 };
+}
+function renderVehicleList() {
+  const el = $('vehList');
+  if (!el) return;
+  el.innerHTML = APP.vehicles.map(v => {
+    const s = vehicleSummary(v), act = v.id === APP.activeVehicle, k = VEHICLE_KINDS[v.kind];
+    return `<div class="veh-row${act ? ' active' : ''}">
+      <button type="button" class="veh-main" onclick="switchVehicle(${v.id})">
+        <span class="veh-ic">${k.icon}</span>
+        <span class="veh-txt"><b>${escapeHtml(vehicleLabel(v))}</b><small>${escapeHtml([v.name && s.model ? s.model : '', s.plate, s.km ? fmtKm(s.km) + ' km' : ''].filter(Boolean).join(' • ') || k.name)}</small>
+        <small>Mês: ${fmt(s.month)}${s.danger ? ` • 🚨 ${s.danger} vencido(s)` : s.warn ? ` • ⚠️ ${s.warn} perto` : ''}</small></span>
+        ${act ? '<span class="veh-on">✓ Em uso</span>' : ''}
+      </button>
+      <div class="veh-acts"><button type="button" class="icon-btn" onclick="renameVehicle(${v.id})" aria-label="Renomear">✏️</button>${!act && APP.vehicles.length > 1 ? `<button type="button" class="icon-btn" onclick="deleteVehicle(${v.id})" aria-label="Excluir">🗑️</button>` : ''}</div>
+    </div>`;
+  }).join('');
+}
+/* Painel: card com todos os veículos (só quando há mais de um) */
+function renderVehiclesCard() {
+  const el = $('dVehicles');
+  if (!el) return;
+  if (!APP.vehicles || APP.vehicles.length < 2) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  const rows = APP.vehicles.map(v => ({ v, s: vehicleSummary(v) }));
+  el.classList.remove('hidden');
+  el.innerHTML = `<div class="card-header"><h3 class="card-title">🚘 Meus veículos</h3><button class="btn btn-sm btn-ghost" onclick="openVehicles()">Gerenciar</button></div>
+    ${rows.map(({ v, s }) => `<button type="button" class="veh-mini${v.id === APP.activeVehicle ? ' active' : ''}" onclick="switchVehicle(${v.id})">
+      <span class="veh-ic">${VEHICLE_KINDS[v.kind].icon}</span><span class="veh-txt"><b>${escapeHtml(vehicleLabel(v))}</b><small>${s.km ? fmtKm(s.km) + ' km' : 'sem km'}${s.danger ? ` • 🚨 ${s.danger}` : s.warn ? ` • ⚠️ ${s.warn}` : ' • ✅ em dia'}</small></span>
+      <span class="veh-val">${fmt(s.month)}<small>no mês</small></span></button>`).join('')}
+    <div class="veh-total"><span>Todos os veículos no mês</span><b>${fmt(rows.reduce((t, r) => t + r.s.month, 0))}</b></div>`;
+}
+/* Chip do cabeçalho, textos que dependem do tipo e campos só de moto */
+function renderVehicleUI() {
+  const v = activeVehicle(), k = VEHICLE_KINDS[v.kind];
+  if ($('vehChipIcon')) $('vehChipIcon').textContent = k.icon;
+  if ($('vehChipName')) $('vehChipName').textContent = vehicleLabel(v);
+  if ($('vehChip')) $('vehChip').setAttribute('aria-label', 'Veículo: ' + vehicleLabel(v) + '. Trocar de veículo');
+  document.body.classList.toggle('kind-car', v.kind === 'carro');
+  if ($('setVehTitle')) $('setVehTitle').textContent = `${k.icon} ${k.my}`;
+  if ($('setModel')) $('setModel').placeholder = k.placeholder;
+  renderVehiclesCard();
+}
+
+/* =====================================================
    ESPECIALISTA: perfil da moto, velocidade ideal, referências técnicas e dicas
    Valores de referência para motos vendidas no Brasil, por faixa de cilindrada e tipo.
    Não substituem o manual do proprietário: o app sempre mostra o atalho para o manual.
@@ -2778,6 +3134,8 @@ const MOTO_BRANDS = ['honda', 'yamaha', 'suzuki', 'kawasaki', 'bmw', 'triumph', 
 /* Perfil da moto cadastrada: cilindrada e tipo (informados ou reconhecidos pelo nome do modelo) */
 function motoProfile() {
   const s = APP.settings, model = (s.model || '').trim(), m = model.toLowerCase();
+  // carro: perfil simples (as contas por cilindrada e tipo são de moto)
+  if (typeof isCar === 'function' && isCar()) return { model: model || 'Meu carro', year: s.year || '', type: 'carro', car: true, autoType: false, cc: 0, ccFrom: '', brand: CAR_BRANDS.find(b => new RegExp('\\b' + b + '\\b').test(m)) || '', liquid: true, tankEst: 45, cls: 3 };
   let type = MOTO_TYPES[s.bikeType] ? s.bikeType : '';
   const autoType = !type;
   if (!type) {
@@ -2801,6 +3159,7 @@ function motoProfile() {
 
 /* Faixa de velocidade de cruzeiro mais econômica e confortável para o motor (km/h) */
 function idealSpeed(p = motoProfile()) {
+  if (p.car) return { min: 80, max: 100, top: 110 }; // carro de passeio em rodovia: menos arrasto e motor em rotação baixa
   const t = p.cc <= 60 ? [30, 40, 50] : p.cc <= 130 ? [50, 65, 80] : p.cc <= 175 ? [60, 75, 90] : p.cc <= 320 ? [75, 95, 110] : p.cc <= 700 ? [90, 110, 120] : [100, 120, 120];
   return { min: t[0], max: t[1], top: t[2] };
 }
@@ -2832,6 +3191,7 @@ function expertSpecs(p = motoProfile()) {
 
 /* Dicas de mecânico por item de manutenção (id dos itens padrão) */
 function expertTip(item, p = motoProfile()) {
+  if (p.car) return CAR_TIPS[item.id] || '';
   const sp = Object.fromEntries(expertSpecs(p).map(s => [s[1], s[2]]));
   const T = {
     1: 'Confira o nível a cada 500 km com a moto em pé, no plano. Nível baixando rápido, fumaça azul ou cheiro de queimado pedem revisão.',
@@ -2865,7 +3225,7 @@ function expertTip(item, p = motoProfile()) {
     32: 'A vibração afrouxa parafusos: confira escapamento, carenagens, eixo das rodas e suporte da placa.',
     33: 'Evite jato forte em rolamentos, painel e conectores. Depois de lavar, lubrifique a corrente.'
   };
-  return T[item.id] || '';
+  return p.car ? (CAR_TIPS[item.id] || '') : (T[item.id] || '');
 }
 
 /* Uso severo (trabalho, entregas, muito km por mês) encurta os intervalos de óleo e filtros */
@@ -2900,6 +3260,7 @@ function recommendedIntervals(p = motoProfile(), severe = severeUse().severe) {
 
 /* Lista do que mudaria nos itens se aplicar os intervalos recomendados */
 function expertChanges() {
+  if (isCar()) return []; // intervalos por cilindrada e tipo são só de moto
   const rec = recommendedIntervals(), out = [];
   APP.maintenanceItems.forEach(item => {
     const r = rec[item.id];
@@ -2932,16 +3293,20 @@ function openOwnerManual() {
 /* Próximos cuidados mais urgentes, com a dica do especialista */
 function expertNext(n = 5) {
   const order = { danger: 0, warning: 1, none: 2, ok: 3 };
-  const key = [1, 15, 16, 24, 4, 2, 7, 8, 3, 21, 5, 9, 19];
+  const key = isCar() ? CAR_TIP_KEYS : [1, 15, 16, 24, 4, 2, 7, 8, 3, 21, 5, 9, 19];
   return APP.maintenanceItems.filter(isActive).map(item => ({ item, st: maintStatus(item) }))
     .filter(r => r.st.status === 'danger' || r.st.status === 'warning' || (r.st.status === 'none' && key.includes(r.item.id)))
     .sort((a, b) => order[a.st.status] - order[b.st.status] || (b.st.pct || 0) - (a.st.pct || 0) || key.indexOf(a.item.id) - key.indexOf(b.item.id))
     .slice(0, n);
 }
 
+/* Nome curto do perfil para textos ("160 cc" ou "o carro") */
+function profName(p = motoProfile()) { return p.car ? 'o carro' : `${p.cc} cc`; }
+
 function renderExpert() {
   const el = $('expertBody');
   if (!el) return;
+  if (isCar()) { renderExpertCar(el); return; }
   const p = motoProfile(), ideal = idealSpeed(p), sev = severeUse();
   const cons = currentConsumption(), tank = APP.settings.tank || p.tankEst, range = fuelRange();
   const next = expertNext(), changes = expertChanges();
@@ -2990,6 +3355,63 @@ function renderExpert() {
         <li>Pneus calibrados e corrente lubrificada e na folga certa reduzem o consumo e o desgaste.</li>
         <li>No trânsito parado por mais de 1 minuto, desligue o motor (se a moto não tiver start-stop).</li>
         <li>Óleo vencido e filtro de ar sujo fazem o motor gastar mais: siga os lembretes.</li>
+      </ul>
+    </div>`;
+}
+
+/* Especialista para carro: autonomia, próximos cuidados com dicas, referências e economia */
+function renderExpertCar(el) {
+  const p = motoProfile(), ideal = idealSpeed(p), cons = currentConsumption(), tank = APP.settings.tank || p.tankEst, range = fuelRange();
+  const next = expertNext();
+  const specs = [
+    ['🛢️', 'Óleo do motor', 'Use a viscosidade e a norma do manual (API/ACEA ou a do fabricante). Troca entre 5.000 e 10.000 km ou 1 ano, conforme o manual; em uso severo (trânsito pesado, poeira, trajetos curtos), use o intervalo menor.'],
+    ['🎈', 'Calibragem (a frio)', 'Use a pressão da etiqueta na coluna da porta, na tampa do tanque ou no manual (muitos carros: 30–36 psi). Com carro cheio, use a pressão de carga. Calibre também o estepe.'],
+    ['🦷', 'Correia dentada', 'Troque no km ou no tempo do manual, o que vier primeiro. Se arrebentar, pode quebrar o motor.'],
+    ['🛑', 'Fluido de freio', 'DOT 3 ou DOT 4, como diz a tampa do reservatório. Troca a cada 2 anos.'],
+    ['🌡️', 'Arrefecimento', 'Água com o aditivo indicado no manual. Nunca abra a tampa com o motor quente.'],
+    ['🛞', 'Pneus', 'Troque ao chegar no TWI (1,6 mm), com bolhas, cortes ou ressecamento. Faça rodízio, alinhamento e balanceamento a cada ~10.000 km.'],
+    ['🔋', 'Bateria', 'Dura em geral de 2 a 4 anos. Partida lenta é o primeiro aviso.']
+  ];
+  el.innerHTML = `
+    <div class="card ex-hero">
+      <div class="ex-model">🚗 ${escapeHtml(p.model)}${p.year ? ` <small>${escapeHtml(String(p.year))}</small>` : ''}</div>
+      <div class="ex-tags"><span>Carro</span>${p.brand ? `<span>${escapeHtml(p.brand[0].toUpperCase() + p.brand.slice(1))}</span>` : ''}</div>
+      <div class="st-grid">
+        <div><span>Velocidade econômica</span><b>${ideal.min}–${ideal.max} km/h</b></div>
+        <div><span>Autonomia</span><b>${cons > 0 ? '~' + fmtKm(tank * cons) + ' km' : '—'}</b></div>
+        <div><span>Consumo</span><b>${cons > 0 ? fmtNum(cons) + ' km/L' : '—'}</b></div>
+        <div><span>Tanque</span><b>${fmtNum(tank)} L${APP.settings.tank ? '' : ' (estim.)'}</b></div>
+      </div>
+      ${range && range.remain != null ? `<p class="hint" style="margin:var(--sp-2) 0 0">⛽ Desde o último tanque cheio: ~${fmtKm(range.remain)} km de autonomia restante.</p>` : ''}
+      <div class="form-row" style="margin-top:var(--sp-3)">
+        <button type="button" class="btn btn-secondary" onclick="openOwnerManual()">📖 Manual do proprietário</button>
+        <button type="button" class="btn btn-secondary" onclick="openSos('socorro')">🆘 Socorro</button>
+        <button type="button" class="btn btn-secondary" onclick="navigateTo('settings')">✏️ Dados do carro</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">🧑‍🔧 Próximos cuidados</h3><button class="btn btn-sm btn-ghost" onclick="navigateTo('reminders')">Lembretes ›</button></div>
+      ${next.length ? next.map(({ item, st }) => `
+        <div class="ex-item ex-${st.status}">
+          <div class="ex-item-top"><span>${escapeHtml(item.icon)} <b>${escapeHtml(item.name)}</b></span><span class="badge badge-${BADGE[st.status]}">${st.status === 'none' ? 'Sem registro' : st.text}</span></div>
+          <div class="ex-item-when">${st.status === 'none' ? 'Registre a última troca para o app acompanhar' : escapeHtml(st.detail)}</div>
+          ${expertTip(item, p) ? `<div class="ex-item-tip">💡 ${escapeHtml(expertTip(item, p))}</div>` : ''}
+        </div>`).join('') : '<p class="hint" style="margin:0">✅ Tudo em dia. Continue registrando as trocas.</p>'}
+    </div>
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">📋 Referências técnicas</h3></div>
+      ${specs.map(s => `<div class="ex-spec"><span>${s[0]}</span><div><b>${escapeHtml(s[1])}</b><small>${escapeHtml(s[2])}</small></div></div>`).join('')}
+      <p class="hint" style="margin:var(--sp-3) 0 0">Valores de referência para carros de passeio. O manual do proprietário tem os valores exatos do seu modelo e ano.</p>
+    </div>
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">💡 Dicas para gastar menos</h3></div>
+      <ul class="ex-tips">
+        <li>Na estrada, ${ideal.min}–${ideal.max} km/h gasta bem menos que acima de ${ideal.top} km/h (a resistência do ar cresce rápido).</li>
+        <li>Acelere de forma progressiva, troque de marcha cedo e use o freio-motor nas descidas, engrenado.</li>
+        <li>Pneus calibrados e alinhamento em dia reduzem consumo e desgaste.</li>
+        <li>Tire do porta-malas o peso que não precisa e o rack/bagageiro de teto quando não usar.</li>
+        <li>Flex: o etanol costuma compensar quando custa até ~70% do preço da gasolina (veja na Calculadora).</li>
+        <li>Óleo vencido, filtro de ar sujo e vela gasta aumentam o consumo: siga os lembretes.</li>
       </ul>
     </div>`;
 }
@@ -3676,6 +4098,7 @@ function sosProblemHtml(x, open) {
 function renderSos() {
   const el = $('sosBody');
   if (!el) return;
+  if (typeof isCar === 'function' && isCar()) { renderSosCar(el); return; }
   const p = motoProfile(), probs = sosProblems(p), fs = fuelSys(p);
   const tabs = [['socorro', '🆘 Socorro'], ['som', '🎧 Som'], ['foto', '📷 Foto'], ['guia', '📚 Problemas']];
   let html = `<div class="sos-tabs">${tabs.map(([k, t]) => `<button type="button" class="${sosTab === k ? 'active' : ''}" onclick="setSosTab('${k}')">${t}</button>`).join('')}</div>`;
@@ -3817,6 +4240,53 @@ function sosOpen(id) {
 }
 function openSos(tab) { if (tab) sosTab = tab; navigateTo('sos'); }
 
+/* Socorro para carro: atalhos e telefones são os mesmos; diagnóstico por som e foto e o guia são de moto */
+const SOS_CAR_TIPS = [
+  ['🔺', 'Parou na pista', 'Ligue o pisca-alerta, tire o carro da faixa se puder e coloque o triângulo a pelo menos 30 m atrás (mais longe em curva e rodovia). Espere fora do carro, atrás da defensa.'],
+  ['🔋', 'Bateria descarregada (chupeta)', 'Com os dois carros desligados: cabo vermelho no + da bateria boa e no + da descarregada; cabo preto no − da boa e num ponto de metal sem pintura do motor do carro parado (longe da bateria). Ligue o carro bom, espere uns minutos e dê a partida no outro. Tire os cabos na ordem inversa.'],
+  ['🛞', 'Pneu furado', 'Em lugar plano e seguro, com freio de mão e marcha engatada: afrouxe os parafusos com a roda no chão, levante com o macaco no ponto indicado (veja o manual), troque e aperte em cruz. Confira a pressão do estepe; estepe fino ("temporário") tem limite de 80 km/h.'],
+  ['🌡️', 'Esquentou (ponteiro no vermelho)', 'Pare e desligue. NÃO abra a tampa do radiador nem do reservatório com o motor quente: espere esfriar (uns 30 minutos). Rodar superaquecido pode empenar o cabeçote.'],
+  ['🛢️', 'Luz do óleo acesa', 'Pare assim que for seguro e desligue o motor. Confira a vareta com o motor desligado há alguns minutos. Sem óleo, não ligue de novo: chame o guincho.'],
+  ['⛽', 'Pane seca', 'Em carro com injeção, não fique dando partida sem combustível. Com galão, coloque ao menos 5 litros e dê algumas voltas na chave (sem dar partida) para a bomba encher a linha.'],
+  ['🔑', 'Não liga e não faz nada', 'Confira se está em ponto morto (manual: embreagem pisada) ou em P (automático), se as luzes do painel acendem e os terminais da bateria. Chave presencial: aproxime a chave do botão de partida (a bateria da chave pode estar fraca).'],
+  ['💧', 'Alagamento', 'Não tente atravessar água acima do meio da roda. Se o carro morreu na água, não dê partida de novo: pode entrar água no motor (calço hidráulico).']
+];
+function renderSosCar(el) {
+  el.innerHTML = `
+    <div class="card sos-hero">
+      <h3>🆘 Socorro na estrada</h3>
+      <p>Primeiro: fique em segurança. Pisca-alerta, triângulo e todos fora do carro, longe da pista.</p>
+      <div class="sos-grid">
+        <button type="button" onclick="sosShareLocation()">📍<span>Enviar minha localização</span></button>
+        <button type="button" onclick="sosNearby('oficina mecânica')">🔧<span>Oficina mecânica perto</span></button>
+        <button type="button" onclick="sosNearby('borracharia')">🛞<span>Borracharia perto</span></button>
+        <button type="button" onclick="sosNearby('posto de gasolina')">⛽<span>Posto perto</span></button>
+        <button type="button" onclick="sosNearby('auto elétrica')">⚡<span>Auto-elétrica perto</span></button>
+        <button type="button" onclick="sosNearby('guincho')">🚚<span>Guincho</span></button>
+      </div>
+      <div class="sos-calls">
+        <button type="button" onclick="sosCall('193')"><b>193</b>Bombeiros</button>
+        <button type="button" onclick="sosCall('192')"><b>192</b>SAMU</button>
+        <button type="button" onclick="sosCall('191')"><b>191</b>PRF</button>
+        <button type="button" onclick="sosCall('190')"><b>190</b>Polícia</button>
+      </div>
+      <p class="hint" style="margin:var(--sp-2) 0 0">Tem seguro ou assistência 24 h? O telefone está no cartão ou no app da seguradora: o guincho costuma estar incluso.</p>
+    </div>
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">🚗 Para sair do prego</h3></div>
+      ${SOS_CAR_TIPS.map(([i, t, d]) => `<details class="sos-car"><summary>${i} <b>${t}</b></summary><p>${d}</p></details>`).join('')}
+    </div>
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">🧰 Kit que fica no carro</h3></div>
+      <ul class="ex-tips">
+        <li>Estepe calibrado, macaco, chave de roda e triângulo (obrigatórios).</li>
+        <li>Cabos de chupeta, lanterna, luvas e um galão vazio próprio para combustível.</li>
+        <li>Telefone da assistência 24 h anotado e documento do carro (CRLV digital no celular).</li>
+      </ul>
+      <p class="hint" style="margin:var(--sp-2) 0 0">O diagnóstico pelo som do motor, pela foto e o guia de problemas são feitos para motos. Para reparos simples do carro, veja o <a href="#" onclick="navigateTo('repairs');return false">Manual de reparos</a>.</p>
+    </div>`;
+}
+
 /* =====================================================
    FOTOS DAS PEÇAS (manutenção feita e compra de peça)
    Ficam só no aparelho, no IndexedDB (fora do localStorage, que é pequeno),
@@ -3877,7 +4347,8 @@ async function photosLoad() {
 /* Ids usados pelos registros (e pelo formulário aberto) */
 function photoRefs() {
   const ref = new Set();
-  [APP.maintenance, APP.expenses].forEach(list => (list || []).forEach(r => (r.photos || []).forEach(id => ref.add(id))));
+  // todos os veículos: as fotos dos que não estão em uso também são guardadas
+  [allVehicleRecords('maintenance'), allVehicleRecords('expenses')].forEach(list => list.forEach(r => (r.photos || []).forEach(id => ref.add(id))));
   Object.values(formPhotos).forEach(ids => ids.forEach(id => ref.add(id)));
   return ref;
 }
@@ -4069,11 +4540,11 @@ function shopSearch(id) {
 }
 function shopVideos() {
   const q = $('shopQuery') ? $('shopQuery').value.trim() : '';
-  openExternal('https://www.youtube.com/results?search_query=' + uenc(('como trocar ' + (q || 'peça') + ' ' + (APP.settings.model || 'moto')).trim()));
+  openExternal('https://www.youtube.com/results?search_query=' + uenc(('como trocar ' + (q || 'peça') + ' ' + (APP.settings.model || vehInfo().noun)).trim()));
 }
 function shopDealer() {
   const p = motoProfile(), brand = p.brand ? p.brand[0].toUpperCase() + p.brand.slice(1) : '';
-  openExternal('https://www.google.com/maps/search/' + uenc(`concessionária ${brand} motos`.replace(/\s+/g, ' ')));
+  openExternal('https://www.google.com/maps/search/' + uenc(`concessionária ${brand}${isCar() ? '' : ' motos'}`.replace(/\s+/g, ' ')));
 }
 function shopReputation(name) {
   name = (name || ($('shopRepName') ? $('shopRepName').value : '')).trim();
@@ -4123,14 +4594,14 @@ function openShop(id) {
 function renderShops() {
   const el = $('shopsContent');
   if (!el) return;
-  const p = motoProfile(), model = APP.settings.model ? p.model : '', brandSite = BRAND_SITES[p.brand];
+  const p = motoProfile(), model = APP.settings.model ? p.model : '', brandSite = p.car ? null : BRAND_SITES[p.brand];
   el.innerHTML = `
     <div class="card">
       <div class="card-header"><h3 class="card-title">🔎 Procurar uma peça</h3></div>
       <div class="form-group" style="margin-bottom:var(--sp-2)">
         <input type="search" class="form-control" id="shopQuery" placeholder="Ex.: pastilha de freio dianteira" value="${escapeHtml(shopQuery)}" oninput="shopSetQuery(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();shopSearch('ml')}" enterkeyhint="search">
       </div>
-      ${model ? `<label class="shop-model"><input type="checkbox" ${shopWithModel ? 'checked' : ''} onchange="shopToggleModel(this.checked)"><span>Procurar para a minha moto (<b>${escapeHtml(model)}</b>)</span></label>` : `<p class="hint" style="margin:0 0 var(--sp-2)">Dica: informe o modelo da moto em <a href="#" onclick="navigateTo('settings');return false">Configurações</a> para a busca já sair certa.</p>`}
+      ${model ? `<label class="shop-model"><input type="checkbox" ${shopWithModel ? 'checked' : ''} onchange="shopToggleModel(this.checked)"><span>Procurar para ${vehInfo().mine} (<b>${escapeHtml(model)}</b>)</span></label>` : `<p class="hint" style="margin:0 0 var(--sp-2)">Dica: informe o modelo ${isCar() ? 'do carro' : 'da moto'} em <a href="#" onclick="navigateTo('settings');return false">Configurações</a> para a busca já sair certa.</p>`}
       <div class="shop-grid">
         ${SHOP_SEARCH.map(s => `<button type="button" class="btn btn-secondary" onclick="shopSearch('${s.id}')">${s.icon} ${s.name}</button>`).join('')}
         <button type="button" class="btn btn-secondary" onclick="shopDealer()">🏍️ Concessionária perto</button>
@@ -4191,7 +4662,7 @@ function renderShops() {
 
 /* ---------- manual de pequenos reparos ---------- */
 const REPAIR_SAFETY = [
-  'Moto desligada, sem a chave, em lugar plano e firme (de preferência no cavalete central).',
+  'Veículo desligado, sem a chave, em lugar plano e firme: moto no cavalete; carro com freio de mão e marcha engatada.',
   'Espere esfriar: escapamento e motor queimam. Para o óleo, o motor morno ajuda a escorrer.',
   'Nada de cigarro ou fogo perto de gasolina. Use luvas.',
   'Rosca de motor é de alumínio e espana fácil: aperte firme, sem exagero. Com torquímetro, use o valor do manual.',
@@ -4200,67 +4671,90 @@ const REPAIR_SAFETY = [
 ];
 /* level: 1 fácil, 2 médio. item = nome do item de manutenção no app (para registrar) */
 const REPAIRS = [
-  { id: 'corrente', icon: '⛓️', title: 'Lubrificar e esticar a corrente', level: 1, time: '20 min', item: 'Ajuste da Corrente', part: 'lubrificante de corrente',
+  { id: 'corrente', kinds: ['moto'], icon: '⛓️', title: 'Lubrificar e esticar a corrente', level: 1, time: '20 min', item: 'Ajuste da Corrente', part: 'lubrificante de corrente',
     tools: ['Chaves do eixo e do esticador (estão no kit da moto)', 'Escova e pano', 'Lubrificante de corrente (spray)'],
     steps: ['Com a moto no cavalete, gire a roda e limpe a corrente com pano e escova (querosene ou o limpador de corrente; nunca gasolina).', 'Ache a folga: no meio do trecho de baixo, empurre a corrente para cima e para baixo. A folga típica é de 2 a 3 cm (confira no adesivo da balança ou no manual).', 'Para esticar: solte a porca do eixo traseiro, gire os esticadores dos DOIS lados por igual (as marcas da balança devem ficar iguais) e aperte o eixo de novo.', 'Confira a folga em vários pontos girando a roda: use o ponto mais esticado como referência.', 'Lubrifique o lado de dentro da corrente girando a roda devagar. Espere uns 10 minutos antes de rodar e tire o excesso.'],
     warn: ['Corrente esticada demais quebra o eixo do pinhão e os rolamentos. Na dúvida, deixe um pouco mais folgada.', 'Nunca gire a roda com a mão perto da coroa com o motor ligado.'],
     shop: ['Elos duros, dentes da coroa em forma de "gancho" ou corrente que já está no fim do esticador: hora de trocar a relação (coroa, pinhão e corrente juntos).'] },
-  { id: 'oleo', icon: '🛢️', title: 'Trocar o óleo do motor', level: 1, time: '30 min', item: 'Troca de Óleo', part: 'óleo de moto 4 tempos',
+  { id: 'oleo', kinds: ['moto'], icon: '🛢️', title: 'Trocar o óleo do motor', level: 1, time: '30 min', item: 'Troca de Óleo', part: 'óleo de moto 4 tempos',
     tools: ['Chave do bujão (em geral 17 mm)', 'Bacia para o óleo velho', 'Funil e pano', 'Óleo novo na quantidade e viscosidade do manual', 'Arruela nova do bujão'],
     steps: ['Ligue a moto por 2 a 3 minutos para o óleo amornar e desligue.', 'Coloque a bacia embaixo e tire o bujão de baixo do motor. Tire também a tampa/vareta de cima para escorrer melhor.', 'Deixe escorrer tudo (uns 10 minutos). Se a moto tiver filtro de óleo de troca, troque agora; se tiver tela, limpe conforme o manual.', 'Recoloque o bujão com arruela nova e aperte firme, sem exagero.', 'Coloque o óleo novo pelo bocal, aos poucos. Com a moto em pé (reta, não no descanso lateral), confira na vareta e complete até a marca de cima.', 'Ligue por 1 minuto, desligue, espere e confira o nível e se não há vazamento no bujão.'],
     warn: ['Use óleo 4T de moto (JASO MA/MA2; scooter: JASO MB). Óleo de carro faz a embreagem patinar.', 'Não passe da marca de cima da vareta.'],
     shop: ['Óleo com aspecto de café com leite (água no motor), limalha no bujão ou vazamento que não para.'] },
-  { id: 'pneu', icon: '🛞', title: 'Calibrar e conferir os pneus', level: 1, time: '10 min', item: 'Calibragem dos Pneus', part: 'calibrador de pneu',
+  { id: 'pneu', kinds: ['moto', 'carro'], icon: '🛞', title: 'Calibrar e conferir os pneus', level: 1, time: '10 min', item: 'Calibragem dos Pneus', part: 'calibrador de pneu',
     tools: ['Calibrador (do posto ou de mão)'],
-    steps: ['Calibre com o pneu frio (rodou menos de 2 km). Pneu quente mostra pressão maior.', 'Use a pressão do manual ou do adesivo da moto. Com garupa ou carga, use a pressão maior indicada.', 'Olhe os indicadores de desgaste (TWI): são ressaltos dentro dos sulcos, marcados por um triângulo na lateral. Se a banda chegou neles, troque o pneu.', 'Procure pregos, cortes, bolhas e rachaduras na lateral.'],
-    warn: ['Pneu murcho esquenta, gasta mais e deixa a moto pesada e instável.'],
+    steps: ['Calibre com o pneu frio (rodou menos de 2 km). Pneu quente mostra pressão maior.', 'Use a pressão do manual ou da etiqueta do veículo (no carro, em geral na coluna da porta ou na tampa do tanque). Com garupa, passageiros ou carga, use a pressão maior indicada.', 'Olhe os indicadores de desgaste (TWI): são ressaltos dentro dos sulcos, marcados por um triângulo na lateral. Se a banda chegou neles, troque o pneu.', 'Procure pregos, cortes, bolhas e rachaduras na lateral. No carro, calibre também o estepe.'],
+    warn: ['Pneu murcho esquenta, gasta mais combustível e deixa o veículo instável.'],
     shop: ['Bolha, corte na lateral ou pneu que perde ar toda semana.'] },
-  { id: 'lampada', icon: '💡', title: 'Trocar lâmpada do farol, lanterna ou seta', level: 1, time: '15 a 30 min', item: 'Lâmpadas e Setas', part: 'lâmpada farol moto',
+  { id: 'lampada', kinds: ['moto', 'carro'], icon: '💡', title: 'Trocar lâmpada do farol, lanterna ou seta', level: 1, time: '15 a 30 min', item: 'Lâmpadas e Setas', part: 'lâmpada farol moto',
     tools: ['Chave Phillips', 'Lâmpada igual à velha (veja o código na base dela ou no manual)'],
-    steps: ['Desligue a moto. Tire a lente (seta e lanterna) ou acesse o farol por trás, conforme o modelo.', 'Gire e tire a lâmpada velha. Leve-a na loja para comprar igual.', 'Lâmpada de farol halógena: segure pela base, sem tocar no vidro (a gordura do dedo faz ela queimar).', 'Encaixe, ligue a chave e teste antes de montar tudo de novo.'],
+    steps: ['Desligue o veículo. Tire a lente (seta e lanterna) ou acesse o farol por trás (no carro, pelo cofre do motor ou pela caixa de roda), conforme o manual.', 'Gire e tire a lâmpada velha. Leve-a na loja para comprar igual.', 'Lâmpada de farol halógena: segure pela base, sem tocar no vidro (a gordura do dedo faz ela queimar).', 'Encaixe, ligue a chave e teste antes de montar tudo de novo.'],
     warn: ['Seta piscando rápido costuma ser lâmpada queimada do mesmo lado.', 'Lâmpada mais forte que a original esquenta o farol e pode queimar o chicote.'],
     shop: ['Queima várias lâmpadas seguidas: pode ser defeito no regulador de voltagem.'] },
-  { id: 'fusivel', icon: '🔌', title: 'Trocar fusível', level: 1, time: '10 min', item: '', part: 'fusível lâmina moto',
+  { id: 'fusivel', kinds: ['moto', 'carro'], icon: '🔌', title: 'Trocar fusível', level: 1, time: '10 min', item: '', part: 'fusível lâmina moto',
     tools: ['Fusível reserva da mesma amperagem (o número no fusível)'],
-    steps: ['A caixa de fusíveis fica em geral perto da bateria, sob o banco ou numa tampa lateral (veja o manual).', 'Tire o fusível suspeito: o queimado tem o filete de metal partido ou escurecido.', 'Coloque um novo com o MESMO número (amperagem).'],
+    steps: ['Moto: a caixa de fusíveis fica em geral perto da bateria, sob o banco ou numa tampa lateral. Carro: sob o painel (lado do motorista) e no cofre do motor. O manual mostra qual fusível é de quê.', 'Tire o fusível suspeito: o queimado tem o filete de metal partido ou escurecido.', 'Coloque um novo com o MESMO número (amperagem).'],
     warn: ['Nunca use fusível maior nem papel-alumínio: o próximo a queimar é o chicote (risco de incêndio).'],
     shop: ['Se o fusível novo queima de novo, existe um curto: procure um eletricista de moto.'] },
-  { id: 'bateria', icon: '🔋', title: 'Cuidar e trocar a bateria', level: 1, time: '20 min', item: 'Bateria', part: 'bateria moto',
+  { id: 'bateria', kinds: ['moto', 'carro'], icon: '🔋', title: 'Cuidar e trocar a bateria', level: 1, time: '20 min', item: 'Bateria', part: 'bateria moto',
     tools: ['Chave Phillips ou 10 mm', 'Escova de aço ou lixa fina', 'Multímetro (opcional)'],
     steps: ['Para tirar: solte primeiro o cabo NEGATIVO (–, preto) e depois o positivo (+, vermelho).', 'Limpe os terminais e os cabos até o metal brilhar.', 'Com multímetro: bateria parada há horas, 12,6 V ou mais é carga cheia; abaixo de 12,2 V está fraca.', 'Com o motor ligado e um pouco acelerado, o normal é entre 13,5 e 14,5 V. Fora disso, o problema pode estar na carga (regulador ou estator).', 'Para colocar: ligue primeiro o POSITIVO e depois o negativo. Aperte bem os parafusos.'],
     warn: ['Não encoste a chave no positivo e no chassi ao mesmo tempo (faísca e curto).', 'Bateria nova: compre a mesma especificação (tensão e amperagem) da original.'],
     shop: ['Bateria nova que descarrega em poucos dias: pode ser consumo escondido ou falha na carga.'] },
-  { id: 'vela', icon: '⚡', title: 'Ver e trocar a vela de ignição', level: 1, time: '20 min', item: 'Vela de Ignição', part: 'vela de ignição',
+  { id: 'vela', kinds: ['moto'], icon: '⚡', title: 'Ver e trocar a vela de ignição', level: 1, time: '20 min', item: 'Vela de Ignição', part: 'vela de ignição',
     tools: ['Chave de vela do tamanho certo', 'Vela nova do código do manual'],
     steps: ['Com o motor frio, puxe o cachimbo (o capuz da vela) segurando por ele, não pelo cabo.', 'Limpe em volta antes de tirar a vela, para não cair sujeira dentro do motor.', 'Tire a vela e veja a cor da ponta: marrom-claro é normal; preta é mistura rica ou óleo; branca é mistura pobre ou superaquecimento (veja também o Socorro → Foto).', 'Rosqueie a vela nova com a mão até encostar e depois dê mais cerca de meia volta com a chave (vela nova com arruela).', 'Recoloque o cachimbo até ouvir o encaixe.'],
     warn: ['Comece sempre com a mão: rosca torta danifica o cabeçote.'],
     shop: ['Vela muito preta de óleo ou molhada logo depois de trocar.'] },
-  { id: 'filtroar', icon: '🌬️', title: 'Limpar ou trocar o filtro de ar', level: 1, time: '20 min', item: 'Filtro de Ar', part: 'filtro de ar',
+  { id: 'filtroar', kinds: ['moto'], icon: '🌬️', title: 'Limpar ou trocar o filtro de ar', level: 1, time: '20 min', item: 'Filtro de Ar', part: 'filtro de ar',
     tools: ['Chave Phillips ou a do kit', 'Filtro novo (se for de papel)'],
     steps: ['Tire a tampa da caixa do filtro (em geral na lateral, sob o banco ou a tampa lateral).', 'Filtro de PAPEL: bata de leve para soltar o pó ou troque; não lave e não use óleo.', 'Filtro de ESPUMA: lave com água e sabão neutro, deixe secar, umedeça com o óleo próprio para filtro e esprema o excesso.', 'Monte com o filtro bem assentado, sem frestas.'],
     warn: ['Nunca rode sem filtro: a poeira gasta o motor por dentro.'],
     shop: ['Óleo dentro da caixa do filtro ou filtro muito encharcado: pode ser respiro ou desgaste do motor.'] },
-  { id: 'pastilha', icon: '🛑', title: 'Conferir e trocar as pastilhas de freio', level: 2, time: '40 min', item: 'Freios', part: 'pastilha de freio',
+  { id: 'pastilha', kinds: ['moto'], icon: '🛑', title: 'Conferir e trocar as pastilhas de freio', level: 2, time: '40 min', item: 'Freios', part: 'pastilha de freio',
     tools: ['Chaves Allen e de boca do modelo', 'Pastilhas novas do modelo', 'Pano limpo e limpa-freio (ou álcool)'],
     steps: ['Olhe pela pinça: troque quando o material da pastilha tiver uns 2 mm ou chegar na marca de desgaste.', 'Solte o pino que prende as pastilhas e, se preciso, a pinça do garfo (anote a posição das molas).', 'Antes de pôr as novas, empurre os pistões para dentro devagar com as mãos ou com a pastilha velha. Fique de olho no reservatório: o fluido sobe.', 'Monte as pastilhas novas, as molas e o pino. Aperte a pinça firme.', 'Bombeie a manete/pedal várias vezes até ficar firme ANTES de rodar.', 'Amacie: nos primeiros 100 km, freie de forma suave e progressiva.'],
     warn: ['Não deixe óleo, graxa ou dedo no disco e nas pastilhas.', 'Freio é segurança: na dúvida, leve à oficina e acompanhe o serviço.'],
     shop: ['Disco riscado fundo ou empenado, vazamento na pinça, manete que vai até o fim.'] },
-  { id: 'tambor', icon: '🥁', title: 'Regular o freio a tambor (traseiro)', level: 1, time: '5 min', item: 'Lona / Sapata Traseira', part: 'lona de freio traseiro',
+  { id: 'tambor', kinds: ['moto'], icon: '🥁', title: 'Regular o freio a tambor (traseiro)', level: 1, time: '5 min', item: 'Lona / Sapata Traseira', part: 'lona de freio traseiro',
     tools: ['Só a mão (porca borboleta na ponta da vareta do freio)'],
     steps: ['Ache a porca borboleta no fim da vareta, junto ao tambor da roda traseira.', 'Gire no sentido de apertar para o freio pegar mais cedo, ou no outro sentido para soltar.', 'Deixe o pedal com uma folga de 2 a 3 cm antes de começar a frear (confira no manual).', 'Gire a roda: ela deve rodar livre, sem raspar. Confira se a luz de freio acende.', 'Se a seta do indicador de desgaste chegou ao fim da escala, troque as lonas.'],
     warn: ['Regulado demais, o freio prende e esquenta a roda.'],
     shop: ['Ruído de metal com metal ao frear (lona no fim).'] },
-  { id: 'cabos', icon: '🪢', title: 'Regular embreagem e acelerador', level: 1, time: '10 min', item: 'Cabo de Embreagem', part: 'cabo de embreagem',
+  { id: 'cabos', kinds: ['moto'], icon: '🪢', title: 'Regular embreagem e acelerador', level: 1, time: '10 min', item: 'Cabo de Embreagem', part: 'cabo de embreagem',
     tools: ['Chave de boca (contraporcas)', 'Lubrificante de cabos'],
     steps: ['Embreagem: na manete, gire o regulador para deixar uma folga típica de 1 a 2 cm na ponta da manete antes de começar a puxar.', 'Se o regulador da manete acabou, use o regulador do cabo perto do motor.', 'Acelerador: a manopla deve ter uma pequena folga (uns 2 a 6 mm de giro) e voltar sozinha ao soltar.', 'Com o motor ligado, vire o guidão para os dois lados: a rotação não pode subir sozinha.', 'Lubrifique os cabos e as articulações das manetes.'],
     warn: ['Embreagem sem folga patina; folga demais "arranha" as marchas.', 'Acelerador que não volta é perigoso: não rode assim.'],
     shop: ['Cabo desfiado ou travando, embreagem que patina mesmo com folga certa.'] },
-  { id: 'fluido', icon: '💧', title: 'Conferir o fluido de freio', level: 1, time: '5 min', item: 'Fluido de Freio', part: 'fluido de freio DOT 4',
+  { id: 'fluido', kinds: ['moto', 'carro'], icon: '💧', title: 'Conferir o fluido de freio', level: 1, time: '5 min', item: 'Fluido de Freio', part: 'fluido de freio DOT 4',
     tools: ['Pano'],
-    steps: ['Com o guidão reto, olhe o visor do reservatório na manete (e do pedal, se houver).', 'O nível deve ficar entre MIN e MAX. Ele desce aos poucos conforme as pastilhas gastam.', 'Complete só com o fluido escrito na tampa (DOT 3 ou DOT 4), de frasco novo e fechado.', 'O fluido deve ser claro. Escuro como café: troque (em geral a cada 2 anos).'],
+    steps: ['Com o veículo nivelado, olhe o reservatório: na moto fica na manete (e no pedal, se houver); no carro, no cofre do motor, perto do painel.', 'O nível deve ficar entre MIN e MAX. Ele desce aos poucos conforme as pastilhas gastam.', 'Complete só com o fluido escrito na tampa (DOT 3 ou DOT 4), de frasco novo e fechado.', 'O fluido deve ser claro. Escuro como café: troque (em geral a cada 2 anos).'],
     warn: ['Fluido de freio tira a tinta: limpe na hora se pingar.', 'Nunca use DOT 5 (silicone) se a tampa pede DOT 3 ou 4.'],
-    shop: ['Nível caindo rápido (vazamento) ou manete esponjosa: precisa sangrar o sistema.'] }
+    shop: ['Nível caindo rápido (vazamento) ou manete/pedal "esponjoso": precisa sangrar o sistema.'] }
 ];
+REPAIRS.push(
+  { id: 'niveis', kinds: ['carro'], icon: '🛢️', title: 'Conferir óleo, água e fluidos do carro', level: 1, time: '10 min', item: '', part: 'óleo do motor',
+    tools: ['Pano ou papel', 'Lanterna'],
+    steps: ['Carro no plano, motor desligado há uns 5 minutos (para o óleo descer) e frio para a água.', 'Óleo: puxe a vareta, limpe, coloque de novo até o fim e puxe outra vez. O nível deve ficar entre as marcas MIN e MAX. Complete pelo bocal com a tampa de "óleo", aos poucos, com o óleo do manual.', 'Água do radiador: confira o reservatório de expansão, entre MIN e MAX, com o motor frio. Complete com água e o aditivo do manual.', 'Fluido de freio: reservatório entre MIN e MAX (veja o guia do fluido).', 'Esguicho do para-brisa: complete com água e o limpador próprio (sem detergente).'],
+    warn: ['Nunca abra a tampa do radiador ou do reservatório com o motor quente: o líquido sai fervendo.', 'Não passe da marca MAX do óleo.'],
+    shop: ['Óleo baixando entre as trocas, água sumindo, óleo com aspecto de café com leite ou fumaça branca constante no escapamento.'] },
+  { id: 'estepe', kinds: ['carro'], icon: '🛞', title: 'Trocar o pneu pelo estepe', level: 1, time: '20 a 30 min', item: '', part: 'macaco e chave de roda',
+    tools: ['Estepe calibrado', 'Macaco e chave de roda (ficam no porta-malas)', 'Triângulo', 'Luvas'],
+    steps: ['Pare em lugar plano e seguro, longe da pista. Pisca-alerta, freio de mão, marcha engatada (ou P) e triângulo a pelo menos 30 m atrás.', 'Com a roda ainda no chão, afrouxe os parafusos meia volta (tire a calota, se houver).', 'Encaixe o macaco no ponto de apoio indicado no manual (marcas na lateral, embaixo das portas) e levante até o pneu sair do chão.', 'Tire os parafusos, troque a roda e rosqueie os parafusos com a mão.', 'Abaixe o carro e aperte os parafusos em cruz (um e o do lado oposto), com firmeza.', 'Confira a pressão do estepe no primeiro posto e conserte o pneu furado logo.'],
+    warn: ['Nunca fique embaixo do carro apoiado só no macaco.', 'Estepe fino ("temporário") tem limite de velocidade (em geral 80 km/h): veja a etiqueta e não rode muito com ele.'],
+    shop: ['Parafuso travado ou espanado, roda empenada ou pneu cortado na lateral.'] },
+  { id: 'palheta', kinds: ['carro'], icon: '🌧️', title: 'Trocar as palhetas do limpador', level: 1, time: '10 min', item: 'Palhetas do Limpador', part: 'palheta limpador para-brisa',
+    tools: ['Palhetas novas do tamanho certo (veja o manual ou meça as velhas)'],
+    steps: ['Levante o braço do limpador com cuidado.', 'Aperte a trava no encaixe e deslize a palheta velha para fora do gancho.', 'Encaixe a nova até ouvir o clique e abaixe o braço devagar.', 'Teste com o esguicho.'],
+    warn: ['Não deixe o braço sem palheta bater no vidro: ele pode trincar.'],
+    shop: ['Limpador que não liga ou para no meio do vidro: motor ou articulação.'] },
+  { id: 'filtrocabine', kinds: ['carro'], icon: '🍃', title: 'Trocar o filtro de cabine (ar-condicionado)', level: 1, time: '15 min', item: 'Filtro de Cabine (ar-condicionado)', part: 'filtro de cabine',
+    tools: ['Filtro novo do modelo', 'Às vezes uma chave Phillips'],
+    steps: ['Na maioria dos carros fica atrás do porta-luvas: esvazie o porta-luvas e solte as travas laterais para ele descer (veja o manual).', 'Abra a tampa do filtro e tire o velho, reparando na seta de fluxo de ar.', 'Coloque o novo com a seta no mesmo sentido e feche tudo.', 'Ligue a ventilação para conferir.'],
+    warn: ['Com cheiro ruim, além do filtro, faça a higienização do ar-condicionado.'],
+    shop: ['Ar que não gela ou faz barulho: pode ser gás, compressor ou ventilador.'] }
+);
+
 const RIGHTS = [
   ['📝 Orçamento por escrito antes', 'A oficina é obrigada a dar orçamento prévio com peças, mão de obra, datas e valores, válido por 10 dias. Só depois que você aprova pode começar (Código de Defesa do Consumidor, art. 40).'],
   ['🔩 Peça nova e original', 'No conserto, a oficina deve usar peças de reposição originais, adequadas e novas, salvo se você autorizar outra coisa (CDC, art. 21).'],
@@ -4272,6 +4766,7 @@ const RIGHTS = [
 ];
 
 let repairOpen = null;
+function repairsForKind() { const k = vehicleKind(); return REPAIRS.filter(r => !r.kinds || r.kinds.includes(k)); }
 function renderRepairs() {
   const el = $('repairsContent');
   if (!el) return;
@@ -4279,10 +4774,10 @@ function renderRepairs() {
   el.innerHTML = `
     <div class="card repair-hero">
       <div class="card-header"><h3 class="card-title">📘 Faça você mesmo</h3></div>
-      <p style="margin:0 0 var(--sp-3)">Reparos simples para fazer em casa com as ferramentas do kit da moto, economizar e saber o que pedir na oficina. Para <b>${escapeHtml(p.model)}</b>.</p>
+      <p style="margin:0 0 var(--sp-3)">Reparos simples para fazer em casa com as ferramentas do kit ${isCar() ? 'do carro' : 'da moto'}, economizar e saber o que pedir na oficina. Para <b>${escapeHtml(p.model)}</b>.</p>
       <div class="repair-btns">
         <button type="button" class="btn btn-primary" onclick="repairsPdf()">📄 Baixar em PDF</button>
-        <button type="button" class="btn btn-secondary" onclick="openOwnerManual()">📕 Manual oficial da moto</button>
+        <button type="button" class="btn btn-secondary" onclick="openOwnerManual()">📕 Manual oficial ${isCar() ? 'do carro' : 'da moto'}</button>
         <button type="button" class="btn btn-secondary" onclick="openShopsFor('')">🛒 Lojas de peças</button>
       </div>
       <p class="hint" style="margin:var(--sp-2) 0 0">Os valores exatos do seu modelo (folgas, torque, pressão, tipo de óleo) estão no manual do proprietário.</p>
@@ -4292,7 +4787,7 @@ function renderRepairs() {
       <ul class="tips-list">${REPAIR_SAFETY.map(t => `<li>${t}</li>`).join('')}</ul>
     </div>
     <div class="repair-list">
-      ${REPAIRS.map(r => `<details class="card repair" id="repair-${r.id}" ${repairOpen === r.id ? 'open' : ''} ontoggle="if(this.open)repairOpen='${r.id}'">
+      ${repairsForKind().map(r => `<details class="card repair" id="repair-${r.id}" ${repairOpen === r.id ? 'open' : ''} ontoggle="if(this.open)repairOpen='${r.id}'">
         <summary><span class="repair-ic">${r.icon}</span><span class="repair-t">${r.title}<small>${r.level === 1 ? '🟢 Fácil' : '🟠 Médio'} • ⏱️ ${r.time}</small></span></summary>
         <div class="repair-body">
           <h4>🧰 Você vai precisar</h4><ul>${r.tools.map(t => `<li>${t}</li>`).join('')}</ul>
@@ -4314,7 +4809,7 @@ function renderRepairs() {
 }
 function repairVideo(id) {
   const r = REPAIRS.find(x => x.id === id);
-  if (r) openExternal('https://www.youtube.com/results?search_query=' + uenc(`como ${r.title.toLowerCase()} ${APP.settings.model || 'moto'}`));
+  if (r) openExternal('https://www.youtube.com/results?search_query=' + uenc(`como ${r.title.toLowerCase()} ${APP.settings.model || vehInfo().noun}`));
 }
 /* Fez o reparo em casa: abre o registro já com o serviço escolhido (valor = peças compradas) */
 function repairRegister(id) {
@@ -4338,11 +4833,11 @@ h3{font-size:12px;margin:8px 0 2px}ul,ol{margin:2px 0 4px 18px;padding:0}li{marg
 .muted{color:#555}.box{border:1px solid #ccc;border-radius:6px;padding:8px 10px;margin:8px 0}.warn li{color:#9a3412}
 .repair{page-break-inside:avoid}.tag{display:inline-block;font-size:11px;color:#333;background:#eef;border-radius:4px;padding:1px 6px;margin-left:6px}
 </style></head><body>
-<h1>🔧 Manual de pequenos reparos da moto</h1>
+<h1>🔧 Manual de pequenos reparos ${isCar() ? 'do carro' : 'da moto'}</h1>
 <div class="muted">${e(p.model)}${p.year ? ' ' + e(p.year) : ''} • MotoGestão PRO • ${new Date().toLocaleDateString('pt-BR')}</div>
 <div class="box">Guia geral para reparos simples. Os valores exatos do seu modelo (folgas, torque, pressão, tipo de óleo) estão no manual do proprietário. Freio é segurança: na dúvida, procure um mecânico de confiança.</div>
 <h2>⚠️ Antes de começar</h2><ul>${REPAIR_SAFETY.map(t => `<li>${e(t)}</li>`).join('')}</ul>
-${REPAIRS.map(r => `<div class="repair"><h2>${r.icon} ${e(r.title)}<span class="tag">${r.level === 1 ? 'Fácil' : 'Médio'} • ${e(r.time)}</span></h2>
+${repairsForKind().map(r => `<div class="repair"><h2>${r.icon} ${e(r.title)}<span class="tag">${r.level === 1 ? 'Fácil' : 'Médio'} • ${e(r.time)}</span></h2>
 <h3>Você vai precisar</h3><ul>${r.tools.map(t => `<li>${e(t)}</li>`).join('')}</ul>
 <h3>Passo a passo</h3><ol>${r.steps.map(t => `<li>${e(t)}</li>`).join('')}</ol>
 <h3>Cuidado</h3><ul class="warn">${r.warn.map(t => `<li>${e(t)}</li>`).join('')}</ul>
@@ -4414,6 +4909,7 @@ function applyData(data) {
 }
 
 function normalizeState() {
+  normalizeVehicles();
   COLLECTIONS.forEach(k => { if (!Array.isArray(APP[k])) APP[k] = []; });
   const s = Object.assign({}, DEFAULT_SETTINGS, APP.settings || {});
   APP.settings = {};
@@ -4430,13 +4926,13 @@ function normalizeState() {
     APP.maintenance = APP.maintenance.filter(m => m && m.type !== 'Alimentação');
   }
   // v7.1: só acrescenta os novos itens padrão (não altera nem remove os do usuário)
-  if (from < 8 && APP.maintenanceItems.length) {
+  if (from < 8 && APP.maintenanceItems.length && !isCar()) {
     addMissingDefaultItems();
     const rel = APP.maintenanceItems.find(i => i.name === 'Relação' && i.category === 'rodagem');
     if (rel) rel.category = 'transmissao';
   }
   APP.schema = SCHEMA;
-  if (!APP.maintenanceItems.length) APP.maintenanceItems = DEFAULT_ITEMS.map(i => ({ ...i }));
+  if (!APP.maintenanceItems.length) APP.maintenanceItems = defaultItemsFor(vehicleKind());
   APP.maintenanceItems.forEach(i => { if (!MAINT_CATS[i.category]) i.category = 'geral'; });
   linkFuelStations();
 
@@ -4655,6 +5151,7 @@ function showApp() {
 
 function renderAll() {
   resetDailyCounters();
+  renderVehicleUI();
   updateDashboard();
   renderFuel();
   renderMaintenanceItems();
@@ -5017,11 +5514,11 @@ function setupAutoSave() {
    ===================================================== */
 function updateMotoInfo() {
   const s = APP.settings;
-  const name = s.model || 'Minha moto';
-  if ($('dMotoName')) $('dMotoName').textContent = '🏍️ ' + name;
+  const v = activeVehicle(), icon = vehInfo().icon, name = vehicleLabel(v);
+  if ($('dMotoName')) $('dMotoName').textContent = icon + ' ' + name;
   if ($('dMotoPlate')) $('dMotoPlate').textContent = [s.plate, s.year].filter(Boolean).join(' • ') || 'Toque em Configurações para cadastrar';
   if ($('dOdometer')) $('dOdometer').textContent = fmtKm(s.currentKm);
-  if ($('drawerMoto')) $('drawerMoto').textContent = '🏍️ ' + name + (s.plate ? ' • ' + s.plate : '');
+  if ($('drawerMoto')) $('drawerMoto').textContent = icon + ' ' + name + (s.plate ? ' • ' + s.plate : '');
 }
 
 function bumpKm(km) {
@@ -5063,6 +5560,7 @@ function setDashPeriod(p) {
 function updateDashboard() {
   if (!$('dTotal')) return;
   updateMotoInfo();
+  renderVehiclesCard();
   renderExpertMini();
   renderRefuel();
   const p = APP.dashPeriod || 'month';
@@ -6626,7 +7124,7 @@ function renderAchievements() {
 function renderChecklist() {
   const c = $('checklistItems');
   if (!c) return;
-  c.innerHTML = CHECKLIST_ITEMS.map((item, i) => {
+  c.innerHTML = checklistItems().map((item, i) => {
     const on = APP.checklist.includes(i);
     return `
       <div class="checklist-item ${on ? 'checked' : ''}" onclick="toggleCheckItem(${i})">
@@ -6635,8 +7133,8 @@ function renderChecklist() {
       </div>`;
   }).join('');
   const st = $('checklistStatus');
-  st.textContent = `${APP.checklist.length}/${CHECKLIST_ITEMS.length}`;
-  st.className = 'badge ' + (APP.checklist.length === CHECKLIST_ITEMS.length ? 'badge-success' : APP.checklist.length > 0 ? 'badge-warning' : 'badge-danger');
+  st.textContent = `${APP.checklist.length}/${checklistItems().length}`;
+  st.className = 'badge ' + (APP.checklist.length === checklistItems().length ? 'badge-success' : APP.checklist.length > 0 ? 'badge-warning' : 'badge-danger');
   const log = (APP.checklistLog || []).slice(-7).reverse();
   $('checklistLog').innerHTML = log.length ? log.map(l => `
     <div class="kv"><span>${fmtDate(l.date)}</span><b style="color:${l.done >= l.total ? 'var(--c-success)' : 'var(--c-warning)'}">${l.done}/${l.total}</b></div>`).join('')
@@ -6654,7 +7152,7 @@ function toggleCheckItem(i) {
 }
 
 function checkAllItems() {
-  APP.checklist = CHECKLIST_ITEMS.map((_, i) => i);
+  APP.checklist = checklistItems().map((_, i) => i);
   renderChecklist();
   vibrate(20);
 }
@@ -6662,12 +7160,12 @@ function checkAllItems() {
 function saveChecklist() {
   const today = todayStr();
   APP.checklistLog = (APP.checklistLog || []).filter(l => l.date !== today);
-  APP.checklistLog.push({ date: today, done: APP.checklist.length, total: CHECKLIST_ITEMS.length });
+  APP.checklistLog.push({ date: today, done: APP.checklist.length, total: checklistItems().length });
   APP.checklistLog = APP.checklistLog.slice(-60);
   persist();
   renderChecklist();
   renderAchievements();
-  const missing = CHECKLIST_ITEMS.length - APP.checklist.length;
+  const missing = checklistItems().length - APP.checklist.length;
   showToast(missing ? `⚠️ Checklist salvo com ${missing} item(ns) pendente(s)` : '✅ Tudo verificado. Boa viagem!', missing ? 'warning' : 'success');
   vibrate([50, 50, 50]);
 }
@@ -6925,7 +7423,7 @@ function generatePDF() {
   const moto = [s.model, s.plate, s.year].filter(Boolean).join(' • ');
   const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Relatório MotoGestão ${fmtDate(start)} a ${fmtDate(end)}</title>
 <style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a;font-size:12px}h1{color:#6366f1;margin:0 0 4px}h2{color:#4f46e5;border-bottom:2px solid #6366f1;padding-bottom:4px;margin-top:24px;font-size:15px}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{padding:6px 8px;text-align:left;border-bottom:1px solid #e2e8f0}th{background:#f1f5f9;font-weight:700}td.r,th.r{text-align:right}.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}.sum-i{background:#f8fafc;padding:12px;border-radius:8px;text-align:center;border-left:4px solid #6366f1}.sum-v{font-size:18px;font-weight:800;color:#6366f1}.sum-l{color:#64748b;font-size:10px;margin-top:4px;text-transform:uppercase}.muted{color:#64748b}@media print{body{padding:0}}</style></head><body>
-<h1>🏍️ Relatório de gastos da moto</h1>
+<h1>${vehInfo().icon} Relatório de gastos ${isCar() ? 'do carro' : 'da moto'}</h1>
 <div class="muted">${moto ? e(moto) + ' • ' : ''}${e(APP.user?.name || '')} • Período: ${fmtDate(start)} a ${fmtDate(end)} • Odômetro atual: ${fmtKm(s.currentKm)} km • Gerado em ${new Date().toLocaleString('pt-BR')}</div>
 <div class="sum">
 <div class="sum-i"><div class="sum-v">${fmt(total)}</div><div class="sum-l">Gasto total</div></div>
@@ -6978,13 +7476,25 @@ function at9(dateStr) {
   return d.getTime();
 }
 
+/* Lembretes de todos os veículos (com o nome do veículo quando há mais de um) */
 function computeReminders() {
+  const out = [], multi = APP.vehicles.length > 1;
+  APP.vehicles.forEach(v => withVehicle(v.id, () => out.push(...computeVehicleReminders(multi ? vehicleLabel(v) : ''))));
+  const now = Date.now();
+  APP.epis.forEach(ep => {
+    const t = at9(addDays(epiExpiry(ep), -15));
+    if (t > now) out.push({ at: t, title: `🦺 ${EPI_NAMES[ep.type] || 'Equipamento'} vence em 15 dias`, text: 'Planeje a troca do equipamento.' });
+  });
+  out.sort((a, b) => a.at - b.at);
+  return out.slice(0, 60);
+}
+function computeVehicleReminders(who) {
   const out = [];
   const now = Date.now();
   const add = (dateStr, title, text) => {
     if (!dateStr) return;
     const t = at9(dateStr);
-    if (t > now) out.push({ at: t, title, text });
+    if (t > now) out.push({ at: t, title, text: who ? `${who} • ${text}` : text });
   };
   [...APP.documents.map(d => ({ d, k: 'Documento' })), ...APP.fines.map(d => ({ d, k: 'Multa' }))].forEach(({ d, k }) => {
     if (d.paid || !d.dueDate) return;
@@ -6997,12 +7507,7 @@ function computeReminders() {
     if (!(item.dayInterval > 0 && item.dayInterval <= 30)) add(addDays(st.dueDate, -7), `🔧 ${item.name} em breve`, `Previsão para ${fmtDate(st.dueDate)} • ${st.detail.replace(/ • previsão .*$/, '')}`);
     add(st.dueDate, `🔧 Hora de fazer: ${item.name}`, 'Prazo previsto para hoje. Confira o km no app.');
   });
-  APP.epis.forEach(ep => {
-    const exp = epiExpiry(ep);
-    add(addDays(exp, -15), `🦺 ${EPI_NAMES[ep.type] || 'Equipamento'} vence em 15 dias`, 'Planeje a troca do equipamento.');
-  });
-  out.sort((a, b) => a.at - b.at);
-  return out.slice(0, 60);
+  return out;
 }
 
 function syncReminders() {
@@ -7188,6 +7693,7 @@ function restoreBackup(text) {
   // zera coleções antes de aplicar, para não misturar dados
   COLLECTIONS.forEach(k => { APP[k] = []; });
   APP.settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+  APP.vehicles = []; APP.garage = {}; APP.activeVehicle = 0; // backup antigo (um veículo só) vira o 1º veículo
   APP.schema = 0;
   applyData(data);
   persist();
@@ -7212,8 +7718,14 @@ function importJSON(e) {
 function clearAllData() {
   if (confirm('⚠️ Apagar TODOS os registros?') && confirm('Certeza? Esta ação não pode ser desfeita! (Dica: faça um backup antes)')) {
     ['fuel', 'maintenance', 'expenses', 'documents', 'fines', 'goals', 'epis', 'kmLog', 'stations', 'rides', 'checklist', 'checklistLog'].forEach(k => { APP[k] = []; });
-    APP.maintenanceItems = DEFAULT_ITEMS.map(i => ({ ...i }));
+    APP.maintenanceItems = defaultItemsFor(vehicleKind());
     APP.settings.currentKm = 0;
+    // os outros veículos também ficam sem registros (continuam cadastrados)
+    Object.values(APP.garage).forEach(g => {
+      ['fuel', 'maintenance', 'expenses', 'documents', 'fines', 'kmLog', 'rides', 'checklist', 'checklistLog'].forEach(k => { g[k] = []; });
+      delete g.maintenanceItems;
+      if (g.settings) g.settings.currentKm = 0;
+    });
     persist();
     gcPhotos();
     renderAll();
@@ -7273,7 +7785,7 @@ function loadSettingsForm() {
   set('setFuelSys', s.fuelSys || '');
   set('setWorkSpeed', s.workMinSpeed);
   if ($('setRadarAlert')) $('setRadarAlert').checked = s.radarAlert !== false;
-  if ($('setProfileHint')) { const pr = motoProfile(); $('setProfileHint').textContent = `Reconhecida como ${pr.cc} cc (${pr.ccFrom}) • ${MOTO_TYPES[pr.type]}. Usado na velocidade ideal e nas dicas do Especialista.`; }
+  if ($('setProfileHint') && !isCar()) { const pr = motoProfile(); $('setProfileHint').textContent = `Reconhecida como ${pr.cc} cc (${pr.ccFrom}) • ${MOTO_TYPES[pr.type]}. Usado na velocidade ideal e nas dicas do Especialista.`; }
   set('setFuel', s.fuelPrice);
   set('setCons', s.consumption);
   set('setBudget', s.monthlyBudget || '');
@@ -7740,7 +8252,7 @@ function updateRideLive(st) {
   const fr = fuelRange(APP.settings.tripOdometer === false ? 0 : km);
   $('rlRange').textContent = fr && fr.remain != null ? '~' + Math.round(fr.remain) + ' km' : fr ? 'até ' + Math.round(fr.total) + ' km' : '—';
   const ideal = idealSpeed();
-  $('rlIdeal').textContent = `🎯 Velocidade ideal para ${motoProfile().cc} cc: ${ideal.min}–${ideal.max} km/h (economia e menos desgaste)` + (st.work ? ` • marca só acima de ${Math.round((st.minSpd || 0) * 3.6) || APP.settings.workMinSpeed} km/h` : '');
+  $('rlIdeal').textContent = `🎯 Velocidade ideal para ${profName()}: ${ideal.min}–${ideal.max} km/h (economia e menos desgaste)` + (st.work ? ` • marca só acima de ${Math.round((st.minSpd || 0) * 3.6) || APP.settings.workMinSpeed} km/h` : '');
   const elapsed = (Date.now() - st.start) / 1000;
   const cur = st.curSpd != null && Date.now() - st.lastFix < 10000 ? st.curSpd * 3.6 : 0;
   $('rlSince').textContent = 'Gravando desde ' + fmtHour(st.start);
@@ -9007,7 +9519,7 @@ function updateSpeedHud() {
   const cls = limit && v > limit + 2 ? 'over' : v > ideal.top ? 'fast' : v > ideal.max ? 'warn' : 'ok';
   const el = $('gmSpd');
   el.className = 'gm-spd ' + cls;
-  el.title = `Ideal para ${motoProfile().cc} cc: ${ideal.min}–${ideal.max} km/h`;
+  el.title = `Ideal para ${profName()}: ${ideal.min}–${ideal.max} km/h`;
   const lim = $('gmLimit');
   lim.classList.toggle('hidden', !limit);
   if (limit) lim.textContent = limit;

@@ -655,6 +655,7 @@ function sosProblemHtml(x, open) {
 function renderSos() {
   const el = $('sosBody');
   if (!el) return;
+  if (typeof isCar === 'function' && isCar()) { renderSosCar(el); return; }
   const p = motoProfile(), probs = sosProblems(p), fs = fuelSys(p);
   const tabs = [['socorro', '🆘 Socorro'], ['som', '🎧 Som'], ['foto', '📷 Foto'], ['guia', '📚 Problemas']];
   let html = `<div class="sos-tabs">${tabs.map(([k, t]) => `<button type="button" class="${sosTab === k ? 'active' : ''}" onclick="setSosTab('${k}')">${t}</button>`).join('')}</div>`;
@@ -795,3 +796,50 @@ function sosOpen(id) {
   if (d) { d.open = true; setTimeout(() => d.scrollIntoView && d.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); }
 }
 function openSos(tab) { if (tab) sosTab = tab; navigateTo('sos'); }
+
+/* Socorro para carro: atalhos e telefones são os mesmos; diagnóstico por som e foto e o guia são de moto */
+const SOS_CAR_TIPS = [
+  ['🔺', 'Parou na pista', 'Ligue o pisca-alerta, tire o carro da faixa se puder e coloque o triângulo a pelo menos 30 m atrás (mais longe em curva e rodovia). Espere fora do carro, atrás da defensa.'],
+  ['🔋', 'Bateria descarregada (chupeta)', 'Com os dois carros desligados: cabo vermelho no + da bateria boa e no + da descarregada; cabo preto no − da boa e num ponto de metal sem pintura do motor do carro parado (longe da bateria). Ligue o carro bom, espere uns minutos e dê a partida no outro. Tire os cabos na ordem inversa.'],
+  ['🛞', 'Pneu furado', 'Em lugar plano e seguro, com freio de mão e marcha engatada: afrouxe os parafusos com a roda no chão, levante com o macaco no ponto indicado (veja o manual), troque e aperte em cruz. Confira a pressão do estepe; estepe fino ("temporário") tem limite de 80 km/h.'],
+  ['🌡️', 'Esquentou (ponteiro no vermelho)', 'Pare e desligue. NÃO abra a tampa do radiador nem do reservatório com o motor quente: espere esfriar (uns 30 minutos). Rodar superaquecido pode empenar o cabeçote.'],
+  ['🛢️', 'Luz do óleo acesa', 'Pare assim que for seguro e desligue o motor. Confira a vareta com o motor desligado há alguns minutos. Sem óleo, não ligue de novo: chame o guincho.'],
+  ['⛽', 'Pane seca', 'Em carro com injeção, não fique dando partida sem combustível. Com galão, coloque ao menos 5 litros e dê algumas voltas na chave (sem dar partida) para a bomba encher a linha.'],
+  ['🔑', 'Não liga e não faz nada', 'Confira se está em ponto morto (manual: embreagem pisada) ou em P (automático), se as luzes do painel acendem e os terminais da bateria. Chave presencial: aproxime a chave do botão de partida (a bateria da chave pode estar fraca).'],
+  ['💧', 'Alagamento', 'Não tente atravessar água acima do meio da roda. Se o carro morreu na água, não dê partida de novo: pode entrar água no motor (calço hidráulico).']
+];
+function renderSosCar(el) {
+  el.innerHTML = `
+    <div class="card sos-hero">
+      <h3>🆘 Socorro na estrada</h3>
+      <p>Primeiro: fique em segurança. Pisca-alerta, triângulo e todos fora do carro, longe da pista.</p>
+      <div class="sos-grid">
+        <button type="button" onclick="sosShareLocation()">📍<span>Enviar minha localização</span></button>
+        <button type="button" onclick="sosNearby('oficina mecânica')">🔧<span>Oficina mecânica perto</span></button>
+        <button type="button" onclick="sosNearby('borracharia')">🛞<span>Borracharia perto</span></button>
+        <button type="button" onclick="sosNearby('posto de gasolina')">⛽<span>Posto perto</span></button>
+        <button type="button" onclick="sosNearby('auto elétrica')">⚡<span>Auto-elétrica perto</span></button>
+        <button type="button" onclick="sosNearby('guincho')">🚚<span>Guincho</span></button>
+      </div>
+      <div class="sos-calls">
+        <button type="button" onclick="sosCall('193')"><b>193</b>Bombeiros</button>
+        <button type="button" onclick="sosCall('192')"><b>192</b>SAMU</button>
+        <button type="button" onclick="sosCall('191')"><b>191</b>PRF</button>
+        <button type="button" onclick="sosCall('190')"><b>190</b>Polícia</button>
+      </div>
+      <p class="hint" style="margin:var(--sp-2) 0 0">Tem seguro ou assistência 24 h? O telefone está no cartão ou no app da seguradora: o guincho costuma estar incluso.</p>
+    </div>
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">🚗 Para sair do prego</h3></div>
+      ${SOS_CAR_TIPS.map(([i, t, d]) => `<details class="sos-car"><summary>${i} <b>${t}</b></summary><p>${d}</p></details>`).join('')}
+    </div>
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">🧰 Kit que fica no carro</h3></div>
+      <ul class="ex-tips">
+        <li>Estepe calibrado, macaco, chave de roda e triângulo (obrigatórios).</li>
+        <li>Cabos de chupeta, lanterna, luvas e um galão vazio próprio para combustível.</li>
+        <li>Telefone da assistência 24 h anotado e documento do carro (CRLV digital no celular).</li>
+      </ul>
+      <p class="hint" style="margin:var(--sp-2) 0 0">O diagnóstico pelo som do motor, pela foto e o guia de problemas são feitos para motos. Para reparos simples do carro, veja o <a href="#" onclick="navigateTo('repairs');return false">Manual de reparos</a>.</p>
+    </div>`;
+}

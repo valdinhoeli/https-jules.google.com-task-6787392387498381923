@@ -40,6 +40,7 @@
       <div class="header-title-sub" id="headerSub">Visão geral</div>
     </div>
     <div class="header-actions">
+      <button type="button" class="veh-chip" id="vehChip" onclick="openVehicles()" aria-label="Trocar de veículo"><span id="vehChipIcon">🏍️</span><span id="vehChipName">Minha moto</span><span class="veh-chip-caret">▾</span></button>
       <button class="header-btn" onclick="toggleOneHand()" id="oneHandBtn" title="Modo uma mão" aria-label="Modo uma mão">🧤</button>
       <button class="header-btn" onclick="toggleTheme()" id="themeBtn" aria-label="Tema">🌓</button>
     </div>
@@ -60,7 +61,7 @@
             <div class="moto-name" id="dMotoName">Minha moto</div>
             <div class="moto-plate" id="dMotoPlate"></div>
           </div>
-          <button class="btn btn-sm moto-km-btn" onclick="openUpdateKm()">📏 Atualizar km</button>
+          <div class="moto-card-btns"><button class="btn btn-sm moto-km-btn" onclick="openUpdateKm()">📏 Atualizar km</button><button class="btn btn-sm moto-km-btn" onclick="openVehicles()" id="dVehBtn">🚘 Veículos</button></div>
         </div>
         <div class="moto-odo"><span id="dOdometer">0</span> <small>km no odômetro</small></div>
       </div>
@@ -69,6 +70,7 @@
         <div class="progress-bar"><div class="progress-fill" id="dBudgetBar" style="width:0%"></div></div>
         <small id="dBudgetText"></small>
       </div>
+      <div class="card hidden" id="dVehicles"></div>
       <div class="card hidden" id="dashAlerts"></div>
       <div class="card refuel-card hidden" id="dRefuel"></div>
       <div class="card hidden" id="dExpert"></div>
@@ -120,7 +122,7 @@
             <div class="form-group"><label class="form-label">📅 Data</label><input type="date" class="form-control" id="fuelDate"></div>
           </div>
           <div class="form-row">
-            <div class="form-group"><label class="form-label">🛢️ Tipo</label><select class="form-control" id="fuelType"><option value="gasolina">Gasolina comum</option><option value="aditivada">Gasolina aditivada</option><option value="etanol">Etanol</option></select></div>
+            <div class="form-group"><label class="form-label">🛢️ Tipo</label><select class="form-control" id="fuelType"><option value="gasolina">Gasolina comum</option><option value="aditivada">Gasolina aditivada</option><option value="etanol">Etanol</option><option value="diesel">Diesel</option></select></div>
             <div class="form-group"><label class="form-label">🏪 Posto (opcional)</label>
               <div class="input-row"><input type="text" class="form-control" id="fuelStation" maxlength="40" list="stationNames" placeholder="Nome do posto" autocomplete="off"><button type="button" class="btn btn-secondary gps-btn" id="fuelGpsBtn" onclick="captureFuelLocation()" title="Marcar pelo GPS" aria-label="Marcar posto pelo GPS">📍</button></div>
               <datalist id="stationNames"></datalist>
@@ -619,26 +621,27 @@
     <section class="page" id="page-settings">
       <div class="page-header">
         <h1 class="page-title">⚙️ Configurações</h1>
-        <p class="page-subtitle">Moto, orçamento e perfil</p>
+        <p class="page-subtitle">Veículo, orçamento e perfil</p>
       </div>
       <form onsubmit="saveSettings(event)">
         <div class="card">
-          <div class="settings-section">🏍️ Minha moto</div>
+          <div class="settings-section" id="setVehTitle">🏍️ Minha moto</div>
+          <p class="hint" style="margin-top:0">Os dados abaixo são do veículo em uso. Para trocar ou adicionar outro (moto ou carro), toque em <a href="#" onclick="openVehicles();return false">🚘 Meus veículos</a>.</p>
           <div class="form-group"><label class="form-label">Modelo</label><input type="text" class="form-control" id="setModel" maxlength="40" placeholder="Ex.: Honda CG 160 Fan"></div>
           <div class="form-row">
             <div class="form-group"><label class="form-label">Placa</label><input type="text" class="form-control" id="setPlate" maxlength="8" placeholder="ABC1D23" style="text-transform:uppercase"></div>
             <div class="form-group"><label class="form-label">Ano</label><input type="number" class="form-control" id="setYear" min="1950" max="2100"></div>
           </div>
-          <div class="form-row">
+          <div class="form-row moto-only">
             <div class="form-group"><label class="form-label">Cilindrada (cc)</label><input type="number" inputmode="numeric" class="form-control" id="setCc" min="0" max="2500" placeholder="Pelo modelo"></div>
             <div class="form-group"><label class="form-label">Tipo</label><select class="form-control" id="setBikeType">
               <option value="">Pelo modelo</option><option value="street">Street</option><option value="cub">Motoneta (cub)</option><option value="scooter">Scooter (CVT)</option><option value="trail">Trail</option><option value="sport">Esportiva / naked</option>
             </select></div>
           </div>
-          <div class="form-group"><label class="form-label">Alimentação</label><select class="form-control" id="setFuelSys">
+          <div class="form-group moto-only"><label class="form-label">Alimentação</label><select class="form-control" id="setFuelSys">
             <option value="">Não sei / pelo modelo</option><option value="inj">Injeção eletrônica</option><option value="carb">Carburador</option>
           </select></div>
-          <p class="hint" id="setProfileHint" style="margin-top:0"></p>
+          <p class="hint moto-only" id="setProfileHint" style="margin-top:0"></p>
           <div class="form-row">
             <div class="form-group"><label class="form-label">📏 Km atual (odômetro)</label><input type="number" inputmode="numeric" class="form-control" id="setKm" min="0"></div>
             <div class="form-group"><label class="form-label">🛢️ Tanque (litros)</label><input type="number" inputmode="decimal" class="form-control" id="setTank" step="0.1" min="0"></div>
@@ -704,7 +707,7 @@
   <div class="drawer-header">
     <div class="drawer-brand">
       <span class="drawer-brand-icon">🏍️</span>
-      <div><h2>MotoGestão PRO</h2><small>v8.5 • Manutenção e gastos</small></div>
+      <div><h2>MotoGestão PRO</h2><small>v9.0 • Manutenção e gastos</small></div>
     </div>
     <div class="drawer-user">
       <div class="drawer-user-greeting" id="drawerMoto">Olá!</div>
@@ -713,6 +716,7 @@
   </div>
   <nav class="drawer-nav">
     <div class="drawer-section">Principal</div>
+    <button class="drawer-nav-item" onclick="toggleDrawer();openVehicles()"><span class="drawer-nav-icon">🚘</span> Meus veículos</button>
     <button class="drawer-nav-item" data-page="dashboard" onclick="navigateTo('dashboard');toggleDrawer()"><span class="drawer-nav-icon">📊</span> Painel</button>
     <button class="drawer-nav-item" data-page="fuel" onclick="navigateTo('fuel');toggleDrawer()"><span class="drawer-nav-icon">⛽</span> Combustível</button>
     <button class="drawer-nav-item" data-page="maintenance" onclick="navigateTo('maintenance');toggleDrawer()"><span class="drawer-nav-icon">🔧</span> Manutenção</button>
@@ -1061,6 +1065,39 @@
         <button type="button" class="btn btn-danger" onclick="deleteRide()">🗑️</button>
         <button type="button" class="btn btn-secondary" onclick="closeModal('modalRide')">Fechar</button>
         <button type="submit" class="btn btn-primary">💾 Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalVehicles">
+  <div class="modal">
+    <div class="modal-header"><h3 class="modal-title">🚘 Meus veículos</h3><button class="modal-close" onclick="closeModal('modalVehicles')">✕</button></div>
+    <p class="hint" style="margin:0 0 var(--sp-3)">Cada veículo tem os próprios abastecimentos, manutenções, despesas, documentos, km e viagens. Toque num veículo para usar.</p>
+    <div id="vehList" class="veh-list"></div>
+    <button type="button" class="btn btn-primary btn-block" id="vehAddBtn" onclick="showAddVehicle()">➕ Adicionar veículo</button>
+    <form id="vehAddForm" class="hidden veh-form" onsubmit="createVehicle(event)">
+      <div class="form-label">Tipo</div>
+      <div class="veh-kinds" id="vehKinds">
+        <button type="button" data-kind="moto" onclick="setNewVehicleKind('moto')">🏍️ Moto</button>
+        <button type="button" data-kind="carro" onclick="setNewVehicleKind('carro')">🚗 Carro</button>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Apelido (opcional)</label><input type="text" class="form-control" id="vehName" maxlength="30" placeholder="Ex.: Carro da família"></div>
+        <div class="form-group"><label class="form-label">Modelo</label><input type="text" class="form-control" id="vehModel" maxlength="40" required></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Placa</label><input type="text" class="form-control" id="vehPlate" maxlength="8" placeholder="ABC1D23" style="text-transform:uppercase"></div>
+        <div class="form-group"><label class="form-label">Ano</label><input type="number" class="form-control" id="vehYear" min="1950" max="2100"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">📏 Km atual</label><input type="number" inputmode="numeric" class="form-control" id="vehKm" min="0"></div>
+        <div class="form-group"><label class="form-label">Consumo (km/L)</label><input type="number" inputmode="decimal" class="form-control" id="vehCons" step="0.1" min="0"></div>
+      </div>
+      <div class="form-group"><label class="form-label">🛢️ Tanque (litros, opcional)</label><input type="number" inputmode="decimal" class="form-control" id="vehTank" step="0.1" min="0"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="openVehicles()">Cancelar</button>
+        <button type="submit" class="btn btn-primary">💾 Adicionar e usar</button>
       </div>
     </form>
   </div>

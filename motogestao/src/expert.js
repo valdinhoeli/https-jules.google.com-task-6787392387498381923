@@ -9,6 +9,8 @@ const MOTO_BRANDS = ['honda', 'yamaha', 'suzuki', 'kawasaki', 'bmw', 'triumph', 
 /* Perfil da moto cadastrada: cilindrada e tipo (informados ou reconhecidos pelo nome do modelo) */
 function motoProfile() {
   const s = APP.settings, model = (s.model || '').trim(), m = model.toLowerCase();
+  // carro: perfil simples (as contas por cilindrada e tipo são de moto)
+  if (typeof isCar === 'function' && isCar()) return { model: model || 'Meu carro', year: s.year || '', type: 'carro', car: true, autoType: false, cc: 0, ccFrom: '', brand: CAR_BRANDS.find(b => new RegExp('\\b' + b + '\\b').test(m)) || '', liquid: true, tankEst: 45, cls: 3 };
   let type = MOTO_TYPES[s.bikeType] ? s.bikeType : '';
   const autoType = !type;
   if (!type) {
@@ -32,6 +34,7 @@ function motoProfile() {
 
 /* Faixa de velocidade de cruzeiro mais econômica e confortável para o motor (km/h) */
 function idealSpeed(p = motoProfile()) {
+  if (p.car) return { min: 80, max: 100, top: 110 }; // carro de passeio em rodovia: menos arrasto e motor em rotação baixa
   const t = p.cc <= 60 ? [30, 40, 50] : p.cc <= 130 ? [50, 65, 80] : p.cc <= 175 ? [60, 75, 90] : p.cc <= 320 ? [75, 95, 110] : p.cc <= 700 ? [90, 110, 120] : [100, 120, 120];
   return { min: t[0], max: t[1], top: t[2] };
 }
@@ -63,6 +66,7 @@ function expertSpecs(p = motoProfile()) {
 
 /* Dicas de mecânico por item de manutenção (id dos itens padrão) */
 function expertTip(item, p = motoProfile()) {
+  if (p.car) return CAR_TIPS[item.id] || '';
   const sp = Object.fromEntries(expertSpecs(p).map(s => [s[1], s[2]]));
   const T = {
     1: 'Confira o nível a cada 500 km com a moto em pé, no plano. Nível baixando rápido, fumaça azul ou cheiro de queimado pedem revisão.',
@@ -96,7 +100,7 @@ function expertTip(item, p = motoProfile()) {
     32: 'A vibração afrouxa parafusos: confira escapamento, carenagens, eixo das rodas e suporte da placa.',
     33: 'Evite jato forte em rolamentos, painel e conectores. Depois de lavar, lubrifique a corrente.'
   };
-  return T[item.id] || '';
+  return p.car ? (CAR_TIPS[item.id] || '') : (T[item.id] || '');
 }
 
 /* Uso severo (trabalho, entregas, muito km por mês) encurta os intervalos de óleo e filtros */
@@ -131,6 +135,7 @@ function recommendedIntervals(p = motoProfile(), severe = severeUse().severe) {
 
 /* Lista do que mudaria nos itens se aplicar os intervalos recomendados */
 function expertChanges() {
+  if (isCar()) return []; // intervalos por cilindrada e tipo são só de moto
   const rec = recommendedIntervals(), out = [];
   APP.maintenanceItems.forEach(item => {
     const r = rec[item.id];
@@ -163,16 +168,20 @@ function openOwnerManual() {
 /* Próximos cuidados mais urgentes, com a dica do especialista */
 function expertNext(n = 5) {
   const order = { danger: 0, warning: 1, none: 2, ok: 3 };
-  const key = [1, 15, 16, 24, 4, 2, 7, 8, 3, 21, 5, 9, 19];
+  const key = isCar() ? CAR_TIP_KEYS : [1, 15, 16, 24, 4, 2, 7, 8, 3, 21, 5, 9, 19];
   return APP.maintenanceItems.filter(isActive).map(item => ({ item, st: maintStatus(item) }))
     .filter(r => r.st.status === 'danger' || r.st.status === 'warning' || (r.st.status === 'none' && key.includes(r.item.id)))
     .sort((a, b) => order[a.st.status] - order[b.st.status] || (b.st.pct || 0) - (a.st.pct || 0) || key.indexOf(a.item.id) - key.indexOf(b.item.id))
     .slice(0, n);
 }
 
+/* Nome curto do perfil para textos ("160 cc" ou "o carro") */
+function profName(p = motoProfile()) { return p.car ? 'o carro' : `${p.cc} cc`; }
+
 function renderExpert() {
   const el = $('expertBody');
   if (!el) return;
+  if (isCar()) { renderExpertCar(el); return; }
   const p = motoProfile(), ideal = idealSpeed(p), sev = severeUse();
   const cons = currentConsumption(), tank = APP.settings.tank || p.tankEst, range = fuelRange();
   const next = expertNext(), changes = expertChanges();
@@ -221,6 +230,63 @@ function renderExpert() {
         <li>Pneus calibrados e corrente lubrificada e na folga certa reduzem o consumo e o desgaste.</li>
         <li>No trânsito parado por mais de 1 minuto, desligue o motor (se a moto não tiver start-stop).</li>
         <li>Óleo vencido e filtro de ar sujo fazem o motor gastar mais: siga os lembretes.</li>
+      </ul>
+    </div>`;
+}
+
+/* Especialista para carro: autonomia, próximos cuidados com dicas, referências e economia */
+function renderExpertCar(el) {
+  const p = motoProfile(), ideal = idealSpeed(p), cons = currentConsumption(), tank = APP.settings.tank || p.tankEst, range = fuelRange();
+  const next = expertNext();
+  const specs = [
+    ['🛢️', 'Óleo do motor', 'Use a viscosidade e a norma do manual (API/ACEA ou a do fabricante). Troca entre 5.000 e 10.000 km ou 1 ano, conforme o manual; em uso severo (trânsito pesado, poeira, trajetos curtos), use o intervalo menor.'],
+    ['🎈', 'Calibragem (a frio)', 'Use a pressão da etiqueta na coluna da porta, na tampa do tanque ou no manual (muitos carros: 30–36 psi). Com carro cheio, use a pressão de carga. Calibre também o estepe.'],
+    ['🦷', 'Correia dentada', 'Troque no km ou no tempo do manual, o que vier primeiro. Se arrebentar, pode quebrar o motor.'],
+    ['🛑', 'Fluido de freio', 'DOT 3 ou DOT 4, como diz a tampa do reservatório. Troca a cada 2 anos.'],
+    ['🌡️', 'Arrefecimento', 'Água com o aditivo indicado no manual. Nunca abra a tampa com o motor quente.'],
+    ['🛞', 'Pneus', 'Troque ao chegar no TWI (1,6 mm), com bolhas, cortes ou ressecamento. Faça rodízio, alinhamento e balanceamento a cada ~10.000 km.'],
+    ['🔋', 'Bateria', 'Dura em geral de 2 a 4 anos. Partida lenta é o primeiro aviso.']
+  ];
+  el.innerHTML = `
+    <div class="card ex-hero">
+      <div class="ex-model">🚗 ${escapeHtml(p.model)}${p.year ? ` <small>${escapeHtml(String(p.year))}</small>` : ''}</div>
+      <div class="ex-tags"><span>Carro</span>${p.brand ? `<span>${escapeHtml(p.brand[0].toUpperCase() + p.brand.slice(1))}</span>` : ''}</div>
+      <div class="st-grid">
+        <div><span>Velocidade econômica</span><b>${ideal.min}–${ideal.max} km/h</b></div>
+        <div><span>Autonomia</span><b>${cons > 0 ? '~' + fmtKm(tank * cons) + ' km' : '—'}</b></div>
+        <div><span>Consumo</span><b>${cons > 0 ? fmtNum(cons) + ' km/L' : '—'}</b></div>
+        <div><span>Tanque</span><b>${fmtNum(tank)} L${APP.settings.tank ? '' : ' (estim.)'}</b></div>
+      </div>
+      ${range && range.remain != null ? `<p class="hint" style="margin:var(--sp-2) 0 0">⛽ Desde o último tanque cheio: ~${fmtKm(range.remain)} km de autonomia restante.</p>` : ''}
+      <div class="form-row" style="margin-top:var(--sp-3)">
+        <button type="button" class="btn btn-secondary" onclick="openOwnerManual()">📖 Manual do proprietário</button>
+        <button type="button" class="btn btn-secondary" onclick="openSos('socorro')">🆘 Socorro</button>
+        <button type="button" class="btn btn-secondary" onclick="navigateTo('settings')">✏️ Dados do carro</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">🧑‍🔧 Próximos cuidados</h3><button class="btn btn-sm btn-ghost" onclick="navigateTo('reminders')">Lembretes ›</button></div>
+      ${next.length ? next.map(({ item, st }) => `
+        <div class="ex-item ex-${st.status}">
+          <div class="ex-item-top"><span>${escapeHtml(item.icon)} <b>${escapeHtml(item.name)}</b></span><span class="badge badge-${BADGE[st.status]}">${st.status === 'none' ? 'Sem registro' : st.text}</span></div>
+          <div class="ex-item-when">${st.status === 'none' ? 'Registre a última troca para o app acompanhar' : escapeHtml(st.detail)}</div>
+          ${expertTip(item, p) ? `<div class="ex-item-tip">💡 ${escapeHtml(expertTip(item, p))}</div>` : ''}
+        </div>`).join('') : '<p class="hint" style="margin:0">✅ Tudo em dia. Continue registrando as trocas.</p>'}
+    </div>
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">📋 Referências técnicas</h3></div>
+      ${specs.map(s => `<div class="ex-spec"><span>${s[0]}</span><div><b>${escapeHtml(s[1])}</b><small>${escapeHtml(s[2])}</small></div></div>`).join('')}
+      <p class="hint" style="margin:var(--sp-3) 0 0">Valores de referência para carros de passeio. O manual do proprietário tem os valores exatos do seu modelo e ano.</p>
+    </div>
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">💡 Dicas para gastar menos</h3></div>
+      <ul class="ex-tips">
+        <li>Na estrada, ${ideal.min}–${ideal.max} km/h gasta bem menos que acima de ${ideal.top} km/h (a resistência do ar cresce rápido).</li>
+        <li>Acelere de forma progressiva, troque de marcha cedo e use o freio-motor nas descidas, engrenado.</li>
+        <li>Pneus calibrados e alinhamento em dia reduzem consumo e desgaste.</li>
+        <li>Tire do porta-malas o peso que não precisa e o rack/bagageiro de teto quando não usar.</li>
+        <li>Flex: o etanol costuma compensar quando custa até ~70% do preço da gasolina (veja na Calculadora).</li>
+        <li>Óleo vencido, filtro de ar sujo e vela gasta aumentam o consumo: siga os lembretes.</li>
       </ul>
     </div>`;
 }

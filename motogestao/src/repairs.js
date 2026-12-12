@@ -39,11 +39,11 @@ function shopSearch(id) {
 }
 function shopVideos() {
   const q = $('shopQuery') ? $('shopQuery').value.trim() : '';
-  openExternal('https://www.youtube.com/results?search_query=' + uenc(('como trocar ' + (q || 'peça') + ' ' + (APP.settings.model || 'moto')).trim()));
+  openExternal('https://www.youtube.com/results?search_query=' + uenc(('como trocar ' + (q || 'peça') + ' ' + (APP.settings.model || vehInfo().noun)).trim()));
 }
 function shopDealer() {
   const p = motoProfile(), brand = p.brand ? p.brand[0].toUpperCase() + p.brand.slice(1) : '';
-  openExternal('https://www.google.com/maps/search/' + uenc(`concessionária ${brand} motos`.replace(/\s+/g, ' ')));
+  openExternal('https://www.google.com/maps/search/' + uenc(`concessionária ${brand}${isCar() ? '' : ' motos'}`.replace(/\s+/g, ' ')));
 }
 function shopReputation(name) {
   name = (name || ($('shopRepName') ? $('shopRepName').value : '')).trim();
@@ -93,14 +93,14 @@ function openShop(id) {
 function renderShops() {
   const el = $('shopsContent');
   if (!el) return;
-  const p = motoProfile(), model = APP.settings.model ? p.model : '', brandSite = BRAND_SITES[p.brand];
+  const p = motoProfile(), model = APP.settings.model ? p.model : '', brandSite = p.car ? null : BRAND_SITES[p.brand];
   el.innerHTML = `
     <div class="card">
       <div class="card-header"><h3 class="card-title">🔎 Procurar uma peça</h3></div>
       <div class="form-group" style="margin-bottom:var(--sp-2)">
         <input type="search" class="form-control" id="shopQuery" placeholder="Ex.: pastilha de freio dianteira" value="${escapeHtml(shopQuery)}" oninput="shopSetQuery(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();shopSearch('ml')}" enterkeyhint="search">
       </div>
-      ${model ? `<label class="shop-model"><input type="checkbox" ${shopWithModel ? 'checked' : ''} onchange="shopToggleModel(this.checked)"><span>Procurar para a minha moto (<b>${escapeHtml(model)}</b>)</span></label>` : `<p class="hint" style="margin:0 0 var(--sp-2)">Dica: informe o modelo da moto em <a href="#" onclick="navigateTo('settings');return false">Configurações</a> para a busca já sair certa.</p>`}
+      ${model ? `<label class="shop-model"><input type="checkbox" ${shopWithModel ? 'checked' : ''} onchange="shopToggleModel(this.checked)"><span>Procurar para ${vehInfo().mine} (<b>${escapeHtml(model)}</b>)</span></label>` : `<p class="hint" style="margin:0 0 var(--sp-2)">Dica: informe o modelo ${isCar() ? 'do carro' : 'da moto'} em <a href="#" onclick="navigateTo('settings');return false">Configurações</a> para a busca já sair certa.</p>`}
       <div class="shop-grid">
         ${SHOP_SEARCH.map(s => `<button type="button" class="btn btn-secondary" onclick="shopSearch('${s.id}')">${s.icon} ${s.name}</button>`).join('')}
         <button type="button" class="btn btn-secondary" onclick="shopDealer()">🏍️ Concessionária perto</button>
@@ -161,7 +161,7 @@ function renderShops() {
 
 /* ---------- manual de pequenos reparos ---------- */
 const REPAIR_SAFETY = [
-  'Moto desligada, sem a chave, em lugar plano e firme (de preferência no cavalete central).',
+  'Veículo desligado, sem a chave, em lugar plano e firme: moto no cavalete; carro com freio de mão e marcha engatada.',
   'Espere esfriar: escapamento e motor queimam. Para o óleo, o motor morno ajuda a escorrer.',
   'Nada de cigarro ou fogo perto de gasolina. Use luvas.',
   'Rosca de motor é de alumínio e espana fácil: aperte firme, sem exagero. Com torquímetro, use o valor do manual.',
@@ -170,67 +170,90 @@ const REPAIR_SAFETY = [
 ];
 /* level: 1 fácil, 2 médio. item = nome do item de manutenção no app (para registrar) */
 const REPAIRS = [
-  { id: 'corrente', icon: '⛓️', title: 'Lubrificar e esticar a corrente', level: 1, time: '20 min', item: 'Ajuste da Corrente', part: 'lubrificante de corrente',
+  { id: 'corrente', kinds: ['moto'], icon: '⛓️', title: 'Lubrificar e esticar a corrente', level: 1, time: '20 min', item: 'Ajuste da Corrente', part: 'lubrificante de corrente',
     tools: ['Chaves do eixo e do esticador (estão no kit da moto)', 'Escova e pano', 'Lubrificante de corrente (spray)'],
     steps: ['Com a moto no cavalete, gire a roda e limpe a corrente com pano e escova (querosene ou o limpador de corrente; nunca gasolina).', 'Ache a folga: no meio do trecho de baixo, empurre a corrente para cima e para baixo. A folga típica é de 2 a 3 cm (confira no adesivo da balança ou no manual).', 'Para esticar: solte a porca do eixo traseiro, gire os esticadores dos DOIS lados por igual (as marcas da balança devem ficar iguais) e aperte o eixo de novo.', 'Confira a folga em vários pontos girando a roda: use o ponto mais esticado como referência.', 'Lubrifique o lado de dentro da corrente girando a roda devagar. Espere uns 10 minutos antes de rodar e tire o excesso.'],
     warn: ['Corrente esticada demais quebra o eixo do pinhão e os rolamentos. Na dúvida, deixe um pouco mais folgada.', 'Nunca gire a roda com a mão perto da coroa com o motor ligado.'],
     shop: ['Elos duros, dentes da coroa em forma de "gancho" ou corrente que já está no fim do esticador: hora de trocar a relação (coroa, pinhão e corrente juntos).'] },
-  { id: 'oleo', icon: '🛢️', title: 'Trocar o óleo do motor', level: 1, time: '30 min', item: 'Troca de Óleo', part: 'óleo de moto 4 tempos',
+  { id: 'oleo', kinds: ['moto'], icon: '🛢️', title: 'Trocar o óleo do motor', level: 1, time: '30 min', item: 'Troca de Óleo', part: 'óleo de moto 4 tempos',
     tools: ['Chave do bujão (em geral 17 mm)', 'Bacia para o óleo velho', 'Funil e pano', 'Óleo novo na quantidade e viscosidade do manual', 'Arruela nova do bujão'],
     steps: ['Ligue a moto por 2 a 3 minutos para o óleo amornar e desligue.', 'Coloque a bacia embaixo e tire o bujão de baixo do motor. Tire também a tampa/vareta de cima para escorrer melhor.', 'Deixe escorrer tudo (uns 10 minutos). Se a moto tiver filtro de óleo de troca, troque agora; se tiver tela, limpe conforme o manual.', 'Recoloque o bujão com arruela nova e aperte firme, sem exagero.', 'Coloque o óleo novo pelo bocal, aos poucos. Com a moto em pé (reta, não no descanso lateral), confira na vareta e complete até a marca de cima.', 'Ligue por 1 minuto, desligue, espere e confira o nível e se não há vazamento no bujão.'],
     warn: ['Use óleo 4T de moto (JASO MA/MA2; scooter: JASO MB). Óleo de carro faz a embreagem patinar.', 'Não passe da marca de cima da vareta.'],
     shop: ['Óleo com aspecto de café com leite (água no motor), limalha no bujão ou vazamento que não para.'] },
-  { id: 'pneu', icon: '🛞', title: 'Calibrar e conferir os pneus', level: 1, time: '10 min', item: 'Calibragem dos Pneus', part: 'calibrador de pneu',
+  { id: 'pneu', kinds: ['moto', 'carro'], icon: '🛞', title: 'Calibrar e conferir os pneus', level: 1, time: '10 min', item: 'Calibragem dos Pneus', part: 'calibrador de pneu',
     tools: ['Calibrador (do posto ou de mão)'],
-    steps: ['Calibre com o pneu frio (rodou menos de 2 km). Pneu quente mostra pressão maior.', 'Use a pressão do manual ou do adesivo da moto. Com garupa ou carga, use a pressão maior indicada.', 'Olhe os indicadores de desgaste (TWI): são ressaltos dentro dos sulcos, marcados por um triângulo na lateral. Se a banda chegou neles, troque o pneu.', 'Procure pregos, cortes, bolhas e rachaduras na lateral.'],
-    warn: ['Pneu murcho esquenta, gasta mais e deixa a moto pesada e instável.'],
+    steps: ['Calibre com o pneu frio (rodou menos de 2 km). Pneu quente mostra pressão maior.', 'Use a pressão do manual ou da etiqueta do veículo (no carro, em geral na coluna da porta ou na tampa do tanque). Com garupa, passageiros ou carga, use a pressão maior indicada.', 'Olhe os indicadores de desgaste (TWI): são ressaltos dentro dos sulcos, marcados por um triângulo na lateral. Se a banda chegou neles, troque o pneu.', 'Procure pregos, cortes, bolhas e rachaduras na lateral. No carro, calibre também o estepe.'],
+    warn: ['Pneu murcho esquenta, gasta mais combustível e deixa o veículo instável.'],
     shop: ['Bolha, corte na lateral ou pneu que perde ar toda semana.'] },
-  { id: 'lampada', icon: '💡', title: 'Trocar lâmpada do farol, lanterna ou seta', level: 1, time: '15 a 30 min', item: 'Lâmpadas e Setas', part: 'lâmpada farol moto',
+  { id: 'lampada', kinds: ['moto', 'carro'], icon: '💡', title: 'Trocar lâmpada do farol, lanterna ou seta', level: 1, time: '15 a 30 min', item: 'Lâmpadas e Setas', part: 'lâmpada farol moto',
     tools: ['Chave Phillips', 'Lâmpada igual à velha (veja o código na base dela ou no manual)'],
-    steps: ['Desligue a moto. Tire a lente (seta e lanterna) ou acesse o farol por trás, conforme o modelo.', 'Gire e tire a lâmpada velha. Leve-a na loja para comprar igual.', 'Lâmpada de farol halógena: segure pela base, sem tocar no vidro (a gordura do dedo faz ela queimar).', 'Encaixe, ligue a chave e teste antes de montar tudo de novo.'],
+    steps: ['Desligue o veículo. Tire a lente (seta e lanterna) ou acesse o farol por trás (no carro, pelo cofre do motor ou pela caixa de roda), conforme o manual.', 'Gire e tire a lâmpada velha. Leve-a na loja para comprar igual.', 'Lâmpada de farol halógena: segure pela base, sem tocar no vidro (a gordura do dedo faz ela queimar).', 'Encaixe, ligue a chave e teste antes de montar tudo de novo.'],
     warn: ['Seta piscando rápido costuma ser lâmpada queimada do mesmo lado.', 'Lâmpada mais forte que a original esquenta o farol e pode queimar o chicote.'],
     shop: ['Queima várias lâmpadas seguidas: pode ser defeito no regulador de voltagem.'] },
-  { id: 'fusivel', icon: '🔌', title: 'Trocar fusível', level: 1, time: '10 min', item: '', part: 'fusível lâmina moto',
+  { id: 'fusivel', kinds: ['moto', 'carro'], icon: '🔌', title: 'Trocar fusível', level: 1, time: '10 min', item: '', part: 'fusível lâmina moto',
     tools: ['Fusível reserva da mesma amperagem (o número no fusível)'],
-    steps: ['A caixa de fusíveis fica em geral perto da bateria, sob o banco ou numa tampa lateral (veja o manual).', 'Tire o fusível suspeito: o queimado tem o filete de metal partido ou escurecido.', 'Coloque um novo com o MESMO número (amperagem).'],
+    steps: ['Moto: a caixa de fusíveis fica em geral perto da bateria, sob o banco ou numa tampa lateral. Carro: sob o painel (lado do motorista) e no cofre do motor. O manual mostra qual fusível é de quê.', 'Tire o fusível suspeito: o queimado tem o filete de metal partido ou escurecido.', 'Coloque um novo com o MESMO número (amperagem).'],
     warn: ['Nunca use fusível maior nem papel-alumínio: o próximo a queimar é o chicote (risco de incêndio).'],
     shop: ['Se o fusível novo queima de novo, existe um curto: procure um eletricista de moto.'] },
-  { id: 'bateria', icon: '🔋', title: 'Cuidar e trocar a bateria', level: 1, time: '20 min', item: 'Bateria', part: 'bateria moto',
+  { id: 'bateria', kinds: ['moto', 'carro'], icon: '🔋', title: 'Cuidar e trocar a bateria', level: 1, time: '20 min', item: 'Bateria', part: 'bateria moto',
     tools: ['Chave Phillips ou 10 mm', 'Escova de aço ou lixa fina', 'Multímetro (opcional)'],
     steps: ['Para tirar: solte primeiro o cabo NEGATIVO (–, preto) e depois o positivo (+, vermelho).', 'Limpe os terminais e os cabos até o metal brilhar.', 'Com multímetro: bateria parada há horas, 12,6 V ou mais é carga cheia; abaixo de 12,2 V está fraca.', 'Com o motor ligado e um pouco acelerado, o normal é entre 13,5 e 14,5 V. Fora disso, o problema pode estar na carga (regulador ou estator).', 'Para colocar: ligue primeiro o POSITIVO e depois o negativo. Aperte bem os parafusos.'],
     warn: ['Não encoste a chave no positivo e no chassi ao mesmo tempo (faísca e curto).', 'Bateria nova: compre a mesma especificação (tensão e amperagem) da original.'],
     shop: ['Bateria nova que descarrega em poucos dias: pode ser consumo escondido ou falha na carga.'] },
-  { id: 'vela', icon: '⚡', title: 'Ver e trocar a vela de ignição', level: 1, time: '20 min', item: 'Vela de Ignição', part: 'vela de ignição',
+  { id: 'vela', kinds: ['moto'], icon: '⚡', title: 'Ver e trocar a vela de ignição', level: 1, time: '20 min', item: 'Vela de Ignição', part: 'vela de ignição',
     tools: ['Chave de vela do tamanho certo', 'Vela nova do código do manual'],
     steps: ['Com o motor frio, puxe o cachimbo (o capuz da vela) segurando por ele, não pelo cabo.', 'Limpe em volta antes de tirar a vela, para não cair sujeira dentro do motor.', 'Tire a vela e veja a cor da ponta: marrom-claro é normal; preta é mistura rica ou óleo; branca é mistura pobre ou superaquecimento (veja também o Socorro → Foto).', 'Rosqueie a vela nova com a mão até encostar e depois dê mais cerca de meia volta com a chave (vela nova com arruela).', 'Recoloque o cachimbo até ouvir o encaixe.'],
     warn: ['Comece sempre com a mão: rosca torta danifica o cabeçote.'],
     shop: ['Vela muito preta de óleo ou molhada logo depois de trocar.'] },
-  { id: 'filtroar', icon: '🌬️', title: 'Limpar ou trocar o filtro de ar', level: 1, time: '20 min', item: 'Filtro de Ar', part: 'filtro de ar',
+  { id: 'filtroar', kinds: ['moto'], icon: '🌬️', title: 'Limpar ou trocar o filtro de ar', level: 1, time: '20 min', item: 'Filtro de Ar', part: 'filtro de ar',
     tools: ['Chave Phillips ou a do kit', 'Filtro novo (se for de papel)'],
     steps: ['Tire a tampa da caixa do filtro (em geral na lateral, sob o banco ou a tampa lateral).', 'Filtro de PAPEL: bata de leve para soltar o pó ou troque; não lave e não use óleo.', 'Filtro de ESPUMA: lave com água e sabão neutro, deixe secar, umedeça com o óleo próprio para filtro e esprema o excesso.', 'Monte com o filtro bem assentado, sem frestas.'],
     warn: ['Nunca rode sem filtro: a poeira gasta o motor por dentro.'],
     shop: ['Óleo dentro da caixa do filtro ou filtro muito encharcado: pode ser respiro ou desgaste do motor.'] },
-  { id: 'pastilha', icon: '🛑', title: 'Conferir e trocar as pastilhas de freio', level: 2, time: '40 min', item: 'Freios', part: 'pastilha de freio',
+  { id: 'pastilha', kinds: ['moto'], icon: '🛑', title: 'Conferir e trocar as pastilhas de freio', level: 2, time: '40 min', item: 'Freios', part: 'pastilha de freio',
     tools: ['Chaves Allen e de boca do modelo', 'Pastilhas novas do modelo', 'Pano limpo e limpa-freio (ou álcool)'],
     steps: ['Olhe pela pinça: troque quando o material da pastilha tiver uns 2 mm ou chegar na marca de desgaste.', 'Solte o pino que prende as pastilhas e, se preciso, a pinça do garfo (anote a posição das molas).', 'Antes de pôr as novas, empurre os pistões para dentro devagar com as mãos ou com a pastilha velha. Fique de olho no reservatório: o fluido sobe.', 'Monte as pastilhas novas, as molas e o pino. Aperte a pinça firme.', 'Bombeie a manete/pedal várias vezes até ficar firme ANTES de rodar.', 'Amacie: nos primeiros 100 km, freie de forma suave e progressiva.'],
     warn: ['Não deixe óleo, graxa ou dedo no disco e nas pastilhas.', 'Freio é segurança: na dúvida, leve à oficina e acompanhe o serviço.'],
     shop: ['Disco riscado fundo ou empenado, vazamento na pinça, manete que vai até o fim.'] },
-  { id: 'tambor', icon: '🥁', title: 'Regular o freio a tambor (traseiro)', level: 1, time: '5 min', item: 'Lona / Sapata Traseira', part: 'lona de freio traseiro',
+  { id: 'tambor', kinds: ['moto'], icon: '🥁', title: 'Regular o freio a tambor (traseiro)', level: 1, time: '5 min', item: 'Lona / Sapata Traseira', part: 'lona de freio traseiro',
     tools: ['Só a mão (porca borboleta na ponta da vareta do freio)'],
     steps: ['Ache a porca borboleta no fim da vareta, junto ao tambor da roda traseira.', 'Gire no sentido de apertar para o freio pegar mais cedo, ou no outro sentido para soltar.', 'Deixe o pedal com uma folga de 2 a 3 cm antes de começar a frear (confira no manual).', 'Gire a roda: ela deve rodar livre, sem raspar. Confira se a luz de freio acende.', 'Se a seta do indicador de desgaste chegou ao fim da escala, troque as lonas.'],
     warn: ['Regulado demais, o freio prende e esquenta a roda.'],
     shop: ['Ruído de metal com metal ao frear (lona no fim).'] },
-  { id: 'cabos', icon: '🪢', title: 'Regular embreagem e acelerador', level: 1, time: '10 min', item: 'Cabo de Embreagem', part: 'cabo de embreagem',
+  { id: 'cabos', kinds: ['moto'], icon: '🪢', title: 'Regular embreagem e acelerador', level: 1, time: '10 min', item: 'Cabo de Embreagem', part: 'cabo de embreagem',
     tools: ['Chave de boca (contraporcas)', 'Lubrificante de cabos'],
     steps: ['Embreagem: na manete, gire o regulador para deixar uma folga típica de 1 a 2 cm na ponta da manete antes de começar a puxar.', 'Se o regulador da manete acabou, use o regulador do cabo perto do motor.', 'Acelerador: a manopla deve ter uma pequena folga (uns 2 a 6 mm de giro) e voltar sozinha ao soltar.', 'Com o motor ligado, vire o guidão para os dois lados: a rotação não pode subir sozinha.', 'Lubrifique os cabos e as articulações das manetes.'],
     warn: ['Embreagem sem folga patina; folga demais "arranha" as marchas.', 'Acelerador que não volta é perigoso: não rode assim.'],
     shop: ['Cabo desfiado ou travando, embreagem que patina mesmo com folga certa.'] },
-  { id: 'fluido', icon: '💧', title: 'Conferir o fluido de freio', level: 1, time: '5 min', item: 'Fluido de Freio', part: 'fluido de freio DOT 4',
+  { id: 'fluido', kinds: ['moto', 'carro'], icon: '💧', title: 'Conferir o fluido de freio', level: 1, time: '5 min', item: 'Fluido de Freio', part: 'fluido de freio DOT 4',
     tools: ['Pano'],
-    steps: ['Com o guidão reto, olhe o visor do reservatório na manete (e do pedal, se houver).', 'O nível deve ficar entre MIN e MAX. Ele desce aos poucos conforme as pastilhas gastam.', 'Complete só com o fluido escrito na tampa (DOT 3 ou DOT 4), de frasco novo e fechado.', 'O fluido deve ser claro. Escuro como café: troque (em geral a cada 2 anos).'],
+    steps: ['Com o veículo nivelado, olhe o reservatório: na moto fica na manete (e no pedal, se houver); no carro, no cofre do motor, perto do painel.', 'O nível deve ficar entre MIN e MAX. Ele desce aos poucos conforme as pastilhas gastam.', 'Complete só com o fluido escrito na tampa (DOT 3 ou DOT 4), de frasco novo e fechado.', 'O fluido deve ser claro. Escuro como café: troque (em geral a cada 2 anos).'],
     warn: ['Fluido de freio tira a tinta: limpe na hora se pingar.', 'Nunca use DOT 5 (silicone) se a tampa pede DOT 3 ou 4.'],
-    shop: ['Nível caindo rápido (vazamento) ou manete esponjosa: precisa sangrar o sistema.'] }
+    shop: ['Nível caindo rápido (vazamento) ou manete/pedal "esponjoso": precisa sangrar o sistema.'] }
 ];
+REPAIRS.push(
+  { id: 'niveis', kinds: ['carro'], icon: '🛢️', title: 'Conferir óleo, água e fluidos do carro', level: 1, time: '10 min', item: '', part: 'óleo do motor',
+    tools: ['Pano ou papel', 'Lanterna'],
+    steps: ['Carro no plano, motor desligado há uns 5 minutos (para o óleo descer) e frio para a água.', 'Óleo: puxe a vareta, limpe, coloque de novo até o fim e puxe outra vez. O nível deve ficar entre as marcas MIN e MAX. Complete pelo bocal com a tampa de "óleo", aos poucos, com o óleo do manual.', 'Água do radiador: confira o reservatório de expansão, entre MIN e MAX, com o motor frio. Complete com água e o aditivo do manual.', 'Fluido de freio: reservatório entre MIN e MAX (veja o guia do fluido).', 'Esguicho do para-brisa: complete com água e o limpador próprio (sem detergente).'],
+    warn: ['Nunca abra a tampa do radiador ou do reservatório com o motor quente: o líquido sai fervendo.', 'Não passe da marca MAX do óleo.'],
+    shop: ['Óleo baixando entre as trocas, água sumindo, óleo com aspecto de café com leite ou fumaça branca constante no escapamento.'] },
+  { id: 'estepe', kinds: ['carro'], icon: '🛞', title: 'Trocar o pneu pelo estepe', level: 1, time: '20 a 30 min', item: '', part: 'macaco e chave de roda',
+    tools: ['Estepe calibrado', 'Macaco e chave de roda (ficam no porta-malas)', 'Triângulo', 'Luvas'],
+    steps: ['Pare em lugar plano e seguro, longe da pista. Pisca-alerta, freio de mão, marcha engatada (ou P) e triângulo a pelo menos 30 m atrás.', 'Com a roda ainda no chão, afrouxe os parafusos meia volta (tire a calota, se houver).', 'Encaixe o macaco no ponto de apoio indicado no manual (marcas na lateral, embaixo das portas) e levante até o pneu sair do chão.', 'Tire os parafusos, troque a roda e rosqueie os parafusos com a mão.', 'Abaixe o carro e aperte os parafusos em cruz (um e o do lado oposto), com firmeza.', 'Confira a pressão do estepe no primeiro posto e conserte o pneu furado logo.'],
+    warn: ['Nunca fique embaixo do carro apoiado só no macaco.', 'Estepe fino ("temporário") tem limite de velocidade (em geral 80 km/h): veja a etiqueta e não rode muito com ele.'],
+    shop: ['Parafuso travado ou espanado, roda empenada ou pneu cortado na lateral.'] },
+  { id: 'palheta', kinds: ['carro'], icon: '🌧️', title: 'Trocar as palhetas do limpador', level: 1, time: '10 min', item: 'Palhetas do Limpador', part: 'palheta limpador para-brisa',
+    tools: ['Palhetas novas do tamanho certo (veja o manual ou meça as velhas)'],
+    steps: ['Levante o braço do limpador com cuidado.', 'Aperte a trava no encaixe e deslize a palheta velha para fora do gancho.', 'Encaixe a nova até ouvir o clique e abaixe o braço devagar.', 'Teste com o esguicho.'],
+    warn: ['Não deixe o braço sem palheta bater no vidro: ele pode trincar.'],
+    shop: ['Limpador que não liga ou para no meio do vidro: motor ou articulação.'] },
+  { id: 'filtrocabine', kinds: ['carro'], icon: '🍃', title: 'Trocar o filtro de cabine (ar-condicionado)', level: 1, time: '15 min', item: 'Filtro de Cabine (ar-condicionado)', part: 'filtro de cabine',
+    tools: ['Filtro novo do modelo', 'Às vezes uma chave Phillips'],
+    steps: ['Na maioria dos carros fica atrás do porta-luvas: esvazie o porta-luvas e solte as travas laterais para ele descer (veja o manual).', 'Abra a tampa do filtro e tire o velho, reparando na seta de fluxo de ar.', 'Coloque o novo com a seta no mesmo sentido e feche tudo.', 'Ligue a ventilação para conferir.'],
+    warn: ['Com cheiro ruim, além do filtro, faça a higienização do ar-condicionado.'],
+    shop: ['Ar que não gela ou faz barulho: pode ser gás, compressor ou ventilador.'] }
+);
+
 const RIGHTS = [
   ['📝 Orçamento por escrito antes', 'A oficina é obrigada a dar orçamento prévio com peças, mão de obra, datas e valores, válido por 10 dias. Só depois que você aprova pode começar (Código de Defesa do Consumidor, art. 40).'],
   ['🔩 Peça nova e original', 'No conserto, a oficina deve usar peças de reposição originais, adequadas e novas, salvo se você autorizar outra coisa (CDC, art. 21).'],
@@ -242,6 +265,7 @@ const RIGHTS = [
 ];
 
 let repairOpen = null;
+function repairsForKind() { const k = vehicleKind(); return REPAIRS.filter(r => !r.kinds || r.kinds.includes(k)); }
 function renderRepairs() {
   const el = $('repairsContent');
   if (!el) return;
@@ -249,10 +273,10 @@ function renderRepairs() {
   el.innerHTML = `
     <div class="card repair-hero">
       <div class="card-header"><h3 class="card-title">📘 Faça você mesmo</h3></div>
-      <p style="margin:0 0 var(--sp-3)">Reparos simples para fazer em casa com as ferramentas do kit da moto, economizar e saber o que pedir na oficina. Para <b>${escapeHtml(p.model)}</b>.</p>
+      <p style="margin:0 0 var(--sp-3)">Reparos simples para fazer em casa com as ferramentas do kit ${isCar() ? 'do carro' : 'da moto'}, economizar e saber o que pedir na oficina. Para <b>${escapeHtml(p.model)}</b>.</p>
       <div class="repair-btns">
         <button type="button" class="btn btn-primary" onclick="repairsPdf()">📄 Baixar em PDF</button>
-        <button type="button" class="btn btn-secondary" onclick="openOwnerManual()">📕 Manual oficial da moto</button>
+        <button type="button" class="btn btn-secondary" onclick="openOwnerManual()">📕 Manual oficial ${isCar() ? 'do carro' : 'da moto'}</button>
         <button type="button" class="btn btn-secondary" onclick="openShopsFor('')">🛒 Lojas de peças</button>
       </div>
       <p class="hint" style="margin:var(--sp-2) 0 0">Os valores exatos do seu modelo (folgas, torque, pressão, tipo de óleo) estão no manual do proprietário.</p>
@@ -262,7 +286,7 @@ function renderRepairs() {
       <ul class="tips-list">${REPAIR_SAFETY.map(t => `<li>${t}</li>`).join('')}</ul>
     </div>
     <div class="repair-list">
-      ${REPAIRS.map(r => `<details class="card repair" id="repair-${r.id}" ${repairOpen === r.id ? 'open' : ''} ontoggle="if(this.open)repairOpen='${r.id}'">
+      ${repairsForKind().map(r => `<details class="card repair" id="repair-${r.id}" ${repairOpen === r.id ? 'open' : ''} ontoggle="if(this.open)repairOpen='${r.id}'">
         <summary><span class="repair-ic">${r.icon}</span><span class="repair-t">${r.title}<small>${r.level === 1 ? '🟢 Fácil' : '🟠 Médio'} • ⏱️ ${r.time}</small></span></summary>
         <div class="repair-body">
           <h4>🧰 Você vai precisar</h4><ul>${r.tools.map(t => `<li>${t}</li>`).join('')}</ul>
@@ -284,7 +308,7 @@ function renderRepairs() {
 }
 function repairVideo(id) {
   const r = REPAIRS.find(x => x.id === id);
-  if (r) openExternal('https://www.youtube.com/results?search_query=' + uenc(`como ${r.title.toLowerCase()} ${APP.settings.model || 'moto'}`));
+  if (r) openExternal('https://www.youtube.com/results?search_query=' + uenc(`como ${r.title.toLowerCase()} ${APP.settings.model || vehInfo().noun}`));
 }
 /* Fez o reparo em casa: abre o registro já com o serviço escolhido (valor = peças compradas) */
 function repairRegister(id) {
@@ -308,11 +332,11 @@ h3{font-size:12px;margin:8px 0 2px}ul,ol{margin:2px 0 4px 18px;padding:0}li{marg
 .muted{color:#555}.box{border:1px solid #ccc;border-radius:6px;padding:8px 10px;margin:8px 0}.warn li{color:#9a3412}
 .repair{page-break-inside:avoid}.tag{display:inline-block;font-size:11px;color:#333;background:#eef;border-radius:4px;padding:1px 6px;margin-left:6px}
 </style></head><body>
-<h1>🔧 Manual de pequenos reparos da moto</h1>
+<h1>🔧 Manual de pequenos reparos ${isCar() ? 'do carro' : 'da moto'}</h1>
 <div class="muted">${e(p.model)}${p.year ? ' ' + e(p.year) : ''} • MotoGestão PRO • ${new Date().toLocaleDateString('pt-BR')}</div>
 <div class="box">Guia geral para reparos simples. Os valores exatos do seu modelo (folgas, torque, pressão, tipo de óleo) estão no manual do proprietário. Freio é segurança: na dúvida, procure um mecânico de confiança.</div>
 <h2>⚠️ Antes de começar</h2><ul>${REPAIR_SAFETY.map(t => `<li>${e(t)}</li>`).join('')}</ul>
-${REPAIRS.map(r => `<div class="repair"><h2>${r.icon} ${e(r.title)}<span class="tag">${r.level === 1 ? 'Fácil' : 'Médio'} • ${e(r.time)}</span></h2>
+${repairsForKind().map(r => `<div class="repair"><h2>${r.icon} ${e(r.title)}<span class="tag">${r.level === 1 ? 'Fácil' : 'Médio'} • ${e(r.time)}</span></h2>
 <h3>Você vai precisar</h3><ul>${r.tools.map(t => `<li>${e(t)}</li>`).join('')}</ul>
 <h3>Passo a passo</h3><ol>${r.steps.map(t => `<li>${e(t)}</li>`).join('')}</ol>
 <h3>Cuidado</h3><ul class="warn">${r.warn.map(t => `<li>${e(t)}</li>`).join('')}</ul>
