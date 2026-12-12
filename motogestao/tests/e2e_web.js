@@ -85,8 +85,15 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
   f = await p.evaluate(() => ({ n: APP.fuel.length, st: APP.fuel.find(x => x.km === 1680).station }));
   assert(f.n === 3 && f.st === 'Posto Central', 'editar abastecimento sem duplicar');
 
-  // ---- Manutenção: marcar troca de óleo feita, ver previsão
-  await p.click('.tab-item[data-page=maintenance]'); await p.waitForTimeout(100);
+  // ---- barra principal: Viagens no lugar de Manutenção (que fica no menu)
+  const tabs = await p.evaluate(() => [...document.querySelectorAll('.tabbar .tab-item')].map(b => b.dataset.page || 'menu'));
+  assert(JSON.stringify(tabs) === JSON.stringify(['dashboard', 'fuel', 'rides', 'reminders', 'menu']), 'barra principal: Painel, Combustível, Viagens, Lembretes, Menu (' + tabs.join(',') + ')');
+  await p.click('.tab-item[data-page=rides]'); await p.waitForTimeout(150);
+  assert(await p.evaluate(() => currentPage === 'rides' && document.querySelector('.tab-item[data-page=rides]').classList.contains('active')), 'aba Viagens abre o mapa e fica marcada');
+  // ---- Manutenção (pelo menu): marcar troca de óleo feita, ver previsão
+  await p.click('.tabbar .tab-item:last-child'); await p.waitForTimeout(150);
+  await p.click('.drawer-nav-item[data-page=maintenance]'); await p.waitForTimeout(150);
+  assert(await p.evaluate(() => currentPage === 'maintenance' && !$('drawer').classList.contains('active')), 'Manutenção abre pelo menu');
   const oilId = await p.evaluate(() => APP.maintenanceItems.find(i => i.name === 'Troca de Óleo').id);
   await p.evaluate(id => openMarkDone(id), oilId);
   await p.fill('#mdValue', '70'); await p.fill('#mdKm', '1000'); await p.fill('#mdDate', '2026-11-01'); await p.fill('#mdPlace', 'Oficina do Zé');
@@ -216,7 +223,7 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
   // ---- v7.1: lista completa de peças/serviços
   const items = await p.evaluate(() => ({ n: APP.maintenanceItems.length, off: APP.maintenanceItems.filter(i => i.active === false).map(i => i.name), cats: new Set(APP.maintenanceItems.map(i => i.category)).size }));
   assert(items.n >= 34 && items.cats === 8 && items.off.length === 3 && items.off.some(n => n.includes('Correia')), 'lista completa de itens em 8 categorias (' + items.n + ', ' + items.off.length + ' desativados)');
-  await p.click('.tab-item[data-page=maintenance]'); await p.waitForTimeout(150);
+  await p.evaluate(() => navigateTo('maintenance')); await p.waitForTimeout(150);
   assert((await p.locator('#maintList .maint-group').count()) === 8 && (await p.locator('#maintList details.maint-off .list-item').count()) === 3, 'itens agrupados por categoria + seção de não acompanhados');
   const cvt = await p.evaluate(() => APP.maintenanceItems.find(i => i.name.startsWith('Correia')).id);
   await p.evaluate(id => openEditItem(id), cvt);

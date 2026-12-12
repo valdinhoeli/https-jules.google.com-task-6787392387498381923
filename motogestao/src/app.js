@@ -1,7 +1,7 @@
 /* =====================================================
-   MotoGestão PRO v8.3 — manutenção e gastos da moto
+   MotoGestão PRO v8.4 — manutenção e gastos da moto
    ===================================================== */
-const APP_VERSION = '8.3';
+const APP_VERSION = '8.4';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -3345,8 +3345,62 @@ function buildRide(data) {
     maxSpd: Math.round(st.maxSpd * 36) / 10,
     cost: kml > 0 && price > 0 ? Math.round(km / kml * price * 100) / 100 : 0,
     route: encodeRoute(route),
+    marks: buildRideMarks(pts),
     name: '', purpose: 'pessoal'
   };
+}
+
+/* Pontos da viagem para ver no mapa com hora e velocidade (guardados junto da viagem).
+   Marca: [lat, lng, segundos desde a saída, km/h (-1 = sem dado), tipo, metros desde a saída, extra]
+   tipo: 0 ponto do caminho, 1 saída, 2 chegada, 3 velocidade máxima, 4 parada (extra = segundos parado) */
+const MARK = { PT: 0, START: 1, END: 2, MAX: 3, STOP: 4 };
+function buildRideMarks(pts) {
+  const n = pts.length;
+  if (n < 2) return [];
+  const t0 = pts[0][0], P = p => ({ lat: p[1], lng: p[2] });
+  const cum = [0];
+  for (let i = 1; i < n; i++) cum.push(cum[i - 1] + distanceM(P(pts[i - 1]), P(pts[i])));
+  // velocidade do GPS no ponto; sem ela, a média entre o ponto anterior e o seguinte
+  const spd = pts.map((p, i) => {
+    if (p[4] != null && p[4] >= 0 && p[4] <= TRIP_MAX_SPEED) return p[4];
+    const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dt = (pts[b][0] - pts[a][0]) / 1000;
+    return dt > 0 ? Math.min(TRIP_MAX_SPEED, (cum[b] - cum[a]) / dt) : 0;
+  });
+  // um ponto marcado uma vez só; parada vale mais que velocidade máxima, que vale mais que ponto comum
+  const pick = new Map(), add = (i, kind, extra) => { const o = pick.get(i); if (!o || o.kind < kind) pick.set(i, { kind, extra }); };
+  const total = cum[n - 1], step = Math.max(200, total / 40);
+  let next = step;
+  for (let i = 1; i < n - 1; i++) if (cum[i] >= next) { add(i, MARK.PT); next = cum[i] + step; }
+  for (let i = 1; i < n; i++) { // parada: muito tempo entre dois pontos quase no mesmo lugar
+    const dt = (pts[i][0] - pts[i - 1][0]) / 1000;
+    if (dt >= 90 && (cum[i] - cum[i - 1]) / dt < 1) add(i - 1, MARK.STOP, Math.round(dt));
+  }
+  let im = 0;
+  spd.forEach((v, i) => { if (v > spd[im]) im = i; });
+  if (spd[im] > 0) add(im, MARK.MAX);
+  pick.set(0, { kind: MARK.START }); pick.set(n - 1, { kind: MARK.END });
+  return [...pick.keys()].sort((a, b) => a - b).map(i => {
+    const o = pick.get(i), m = [+pts[i][1].toFixed(5), +pts[i][2].toFixed(5), Math.round((pts[i][0] - t0) / 1000), i === 0 ? -1 : Math.round(spd[i] * 3.6), o.kind, Math.round(cum[i])];
+    if (o.extra != null) m.push(o.extra);
+    return m;
+  });
+}
+/* Pontos de uma viagem salva. Viagens antigas (sem pontos guardados): hora estimada pela distância */
+function rideMarksOf(r) {
+  if (Array.isArray(r.marks) && r.marks.length >= 2) return { list: r.marks, est: false };
+  const pts = decodeRoute(r.route);
+  if (pts.length < 2) return { list: [], est: true };
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + distanceM({ lat: pts[i - 1][0], lng: pts[i - 1][1] }, { lat: pts[i][0], lng: pts[i][1] }));
+  const total = cum[cum.length - 1] || 1, dur = r.duration || 0, step = Math.max(200, total / 40), list = [];
+  let next = step;
+  pts.forEach((p, i) => {
+    const last = i === pts.length - 1;
+    if (i && !last && cum[i] < next) return;
+    if (i && !last) next = cum[i] + step;
+    list.push([p[0], p[1], Math.round(cum[i] / total * dur), -1, i === 0 ? MARK.START : last ? MARK.END : MARK.PT, Math.round(cum[i])]);
+  });
+  return { list, est: true };
 }
 const rideAvg = r => r.moving > 0 ? r.dist / (r.moving / 3600) : 0;
 
@@ -3997,6 +4051,7 @@ function fitTripMap() {
   if (tm.route) pts.push(...tm.route.getLatLngs());
   if (tm.track) pts.push(...tm.track.getLatLngs());
   if (tm.ghost) pts.push(...tm.ghost.getLatLngs());
+  if (tm.rvLine) pts.push(...tm.rvLine.getLatLngs());
   if (tm.pos) pts.push(L.latLng(tm.pos.lat, tm.pos.lng));
   if (!pts.length) return;
   setMapFollow(false);
@@ -4029,6 +4084,7 @@ function onMapTap(latlng) {
   closeLayerMenu();
   if (!$('tmResults').classList.contains('hidden')) { closeResults(); return; }
   if (tm.plan && tripRecorder().status().active) return; // navegando: toque não troca o destino
+  if (tm.rideView) return; // vendo os pontos de uma viagem: o toque só fecha a etiqueta aberta
   tm.tap = { lat: latlng.lat, lng: latlng.lng };
   if (!tm.tapMark) tm.tapMark = L.marker(latlng, { icon: L.divIcon({ className: 'gm-icon', html: PIN_SVG, iconSize: [30, 42], iconAnchor: [15, 42] }), interactive: false, keyboard: false }).addTo(tm.map);
   else tm.tapMark.setLatLng(latlng);
@@ -4278,6 +4334,7 @@ async function calcRoute(d, from, fit) {
 }
 
 function showPlan(plan, fit) {
+  closeRideView(true);
   tm.plan = plan;
   tm.offSince = 0;
   const panel = $('tmRoute');
@@ -4308,7 +4365,7 @@ function clearRoute(silent) {
   if (!silent) setMapFollow(true);
 }
 function removeRouteLayers() {
-  ['routeDoneCase', 'routeDone', 'ghost', 'ghostStart'].forEach(k => { if (tm[k]) { tm[k].remove(); tm[k] = null; } });
+  ['routeDoneCase', 'routeDone', 'ghost', 'ghostStart', 'ghostMarks'].forEach(k => { if (tm[k]) { tm[k].remove(); tm[k] = null; } });
   tm.doneAlong = 0;
   if (tm.routeCase) { tm.routeCase.remove(); tm.routeCase = null; }
   if (tm.route) { tm.route.remove(); tm.route = null; }
@@ -4335,7 +4392,134 @@ function drawRideGhost(plan) {
   tm.ghost = L.polyline(pts, { color: '#7c3aed', weight: 4, opacity: 0.85, dashArray: '1 9', lineCap: 'round', interactive: false }).addTo(tm.map);
   const a = rp.mode === 'reverse' ? pts[pts.length - 1] : pts[0];
   tm.ghostStart = L.circleMarker(a, { radius: 5, color: '#fff', weight: 2, fillColor: '#7c3aed', fillOpacity: 1, interactive: false }).addTo(tm.map);
+  tm.ghostMarks = rideMarkLayer(r, true).group.addTo(tm.map); // tocar: hora e velocidade da outra vez
 }
+/* ---------- Pontos da viagem no mapa (hora e velocidade) ---------- */
+const spdColor = v => v < 0 ? '#7c3aed' : v < 30 ? '#10b981' : v < 60 ? '#f59e0b' : '#ef4444';
+function markInfo(r, m, est) {
+  const at = (est ? '≈' : '') + fmtHour(r.start + m[2] * 1000), kmh = m[3] >= 0 ? `${m[3]} km/h` : '';
+  const far = m[5] ? fmtRouteDist(m[5]) + ' do início' : '';
+  const k = m[4];
+  const icon = k === MARK.START ? '🟢' : k === MARK.END ? '🏁' : k === MARK.MAX ? '🔺' : k === MARK.STOP ? '⏸️' : '•';
+  const what = k === MARK.START ? 'Saída' : k === MARK.END ? 'Chegada' : k === MARK.MAX ? 'Mais rápido' : k === MARK.STOP ? `Parado ${fmtDur(m[6] || 0)}` : '';
+  return { at, kmh, far, icon, what,
+    tip: k === MARK.MAX ? `🔺 ${kmh} • ${at}` : k === MARK.STOP ? `⏸️ ${fmtDur(m[6] || 0)} • ${at}` : k === MARK.START || k === MARK.END ? `${icon} ${at}` : [at, kmh].filter(Boolean).join(' • ') };
+}
+/* Camada com os pontos: bolinha colorida pela velocidade; saída, chegada, parada e máxima com etiqueta fixa.
+   Os demais pontos mostram a etiqueta quando o mapa está mais perto (zoom 16+) ou ao tocar. */
+function rideMarkLayer(r, small) {
+  const { list, est } = rideMarksOf(r), group = L.layerGroup(), markers = [];
+  list.forEach((m, k) => {
+    const inf = markInfo(r, m, est), major = m[4] !== MARK.PT;
+    const color = m[4] === MARK.START ? '#10b981' : m[4] === MARK.END ? '#dc2626' : m[4] === MARK.STOP ? '#f97316' : spdColor(m[3]);
+    const mk = L.circleMarker([m[0], m[1]], { radius: small ? (major ? 5 : 3.5) : major ? 8 : 6, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1, bubblingMouseEvents: false, className: 'gm-rv-pt' });
+    mk.bindPopup(`<div class="gm-rv-pop"><b>${inf.icon} ${inf.what ? escapeHtml(inf.what) + ' • ' : ''}${inf.at}</b>${inf.kmh ? `<div>🏍️ ${inf.kmh}</div>` : ''}${inf.far ? `<div>📏 ${inf.far}</div>` : ''}</div>`, { closeButton: false, offset: [0, -4] });
+    if (!small) mk.bindTooltip(inf.tip, { permanent: true, direction: 'top', offset: [0, -8], className: 'gm-mark-tip' + (major ? '' : ' minor') });
+    mk.on('click', () => { if (tm.rideView) highlightRideRow(k); });
+    group.addLayer(mk); markers.push(mk);
+  });
+  return { group, markers, list, est };
+}
+function rvZoomClass() {
+  if (!tm.map) return;
+  tm.map.getContainer().classList.toggle('rv-near', tm.map.getZoom() >= 16);
+  rvDeclutter();
+}
+/* Etiquetas que se encostam: fica a mais importante (saída, chegada, parada, máxima, depois os pontos);
+   o ponto com o balão aberto não repete a etiqueta */
+const MARK_PRIO = { 1: 0, 2: 1, 4: 2, 3: 3, 0: 4 };
+function rvDeclutter() {
+  const v = tm.rideView, mks = tm.rvMarks;
+  if (!v || !mks) return;
+  const order = mks.map((m, k) => k).sort((a, b) => MARK_PRIO[v.list[a][4]] - MARK_PRIO[v.list[b][4]] || a - b);
+  const kept = [];
+  order.forEach(k => {
+    const t = mks[k].getTooltip && mks[k].getTooltip(), el = t && t.getElement && t.getElement();
+    if (!el) return;
+    el.style.visibility = '';
+    if (getComputedStyle(el).display === 'none') return;
+    if (mks[k].isPopupOpen && mks[k].isPopupOpen()) { el.style.visibility = 'hidden'; return; }
+    const r = el.getBoundingClientRect();
+    if (kept.some(q => r.left < q.right + 3 && r.right > q.left - 3 && r.top < q.bottom + 2 && r.bottom > q.top - 2)) el.style.visibility = 'hidden';
+    else kept.push(r);
+  });
+}
+function showRideOnMap(id) {
+  const r = APP.rides.find(x => x.id === (id != null ? id : editingRideId));
+  if (!r) return;
+  if (decodeRoute(r.route).length < 2) { showToast('Essa viagem não tem percurso gravado', 'warning'); return; }
+  if (tm.plan && tripRecorder().status().active) { showToast('🧭 Termine a navegação para ver os pontos de outra viagem', 'warning'); return; }
+  closeModal('modalRide');
+  if (currentPage !== 'rides') navigateTo('rides');
+  setTimeout(() => {
+    if (!tm.map) ensureTripMap();
+    if (!tm.map) return;
+    closeRideView(true);
+    clearTap();
+    const pts = decodeRoute(r.route), lay = rideMarkLayer(r, false);
+    tm.rideView = { id: r.id, est: lay.est, list: lay.list };
+    tm.rvLine = L.polyline(pts, { color: '#7c3aed', weight: 5, opacity: 0.9, interactive: false, lineJoin: 'round' }).addTo(tm.map);
+    tm.rvLayer = lay.group.addTo(tm.map); tm.rvMarks = lay.markers;
+    if (!tm.rvHook) { tm.map.on('zoomend', rvZoomClass).on('popupopen popupclose', () => setTimeout(rvDeclutter, 0)); tm.rvHook = true; }
+    const panel = $('tmRoute');
+    if (panel) panel.dataset.key = '';
+    setSheet('peek');
+    renderRoutePanel();
+    setMapFollow(false);
+    const ins = mapInsets();
+    tm.map.fitBounds(tm.rvLine.getBounds(), { paddingTopLeft: [30, ins.top + 30], paddingBottomRight: [70, ins.bottom + 30], maxZoom: 17, animate: false });
+    rvZoomClass();
+  }, 120);
+}
+function closeRideView(silent) {
+  if (tm.rvLine) { tm.rvLine.remove(); tm.rvLine = null; }
+  if (tm.rvLayer) { tm.rvLayer.remove(); tm.rvLayer = null; }
+  tm.rvMarks = null;
+  if (!tm.rideView) return;
+  tm.rideView = null;
+  const panel = $('tmRoute');
+  if (panel) panel.dataset.key = 'rv-closed'; // força refazer (ou esconder) o painel
+  if (!silent) renderRoutePanel();
+}
+function focusRideMark(k) {
+  const mk = tm.rvMarks && tm.rvMarks[k];
+  if (!mk) return;
+  setMapFollow(false);
+  centerMapOn(mk.getLatLng(), Math.max(tm.map.getZoom(), 16));
+  mk.openPopup();
+  highlightRideRow(k);
+}
+function highlightRideRow(k) {
+  document.querySelectorAll('#tmRoute .rv-row').forEach(el => el.classList.toggle('active', +el.dataset.k === k));
+  const row = document.querySelector(`#tmRoute .rv-row[data-k="${k}"]`);
+  if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
+}
+function renderRideViewPanel(el) {
+  const v = tm.rideView, r = APP.rides.find(x => x.id === v.id);
+  if (!r) { closeRideView(); return; }
+  const key = 'rv:' + r.id;
+  if (el.dataset.key === key) return;
+  el.dataset.key = key;
+  el.classList.remove('hidden');
+  const rows = v.list.map((m, k) => {
+    const inf = markInfo(r, m, v.est);
+    return `<button type="button" class="rv-row" data-k="${k}" onclick="focusRideMark(${k})">
+      <span class="rv-ic" style="--c:${m[4] === MARK.PT ? spdColor(m[3]) : 'transparent'}">${m[4] === MARK.PT ? '' : inf.icon}</span>
+      <b>${inf.at}</b><span class="rv-what">${escapeHtml(inf.what || inf.far)}</span><span class="rv-spd">${inf.kmh}</span></button>`;
+  }).join('');
+  el.innerHTML = `
+    <div class="gm-title">📍 ${escapeHtml(rideLabel(r))}</div>
+    <div class="gm-sub">${fmtDate(r.date)} • ${fmtHour(r.start)}–${fmtHour(r.end)} • ${fmtNum(r.dist)} km • média ${Math.round(rideAvg(r))} km/h${r.maxSpd ? ` • máx ${Math.round(r.maxSpd)} km/h` : ''}</div>
+    ${v.est ? '<div class="hint" style="margin:4px 0 0">Viagem gravada antes da v8.4: os horários são estimados pela distância e não há a velocidade de cada ponto.</div>' : `<div class="gm-legend"><i style="background:#10b981"></i>até 30 <i style="background:#f59e0b"></i>30–60 <i style="background:#ef4444"></i>60+ km/h</div>`}
+    <div class="rv-list">${rows}</div>
+    <div class="gm-actions">
+      <button type="button" class="btn btn-primary" onclick="closeRideView(true);replayRide(${r.id},'same')">🔁 Navegar de novo</button>
+      <button type="button" class="btn btn-secondary" onclick="openRide(${r.id})">ℹ️ Detalhes</button>
+      <button type="button" class="btn btn-ghost" onclick="closeRideView()" aria-label="Fechar">✕</button>
+    </div>`;
+  layoutSheet();
+}
+
 /* Pedaço da rota do começo até "along" metros (ponto final interpolado) */
 function routeSlice(plan, along) {
   const c = plan.coords, cum = plan.cum, out = [c[0]];
@@ -4398,6 +4582,7 @@ function renderRoutePanel() {
   const navigating = !!p && !!tripRecorder().status().active;
   const root = $('gmRoot'), navEl = $('gmNav');
   if (!navigating) { if (navEl) { navEl.classList.add('hidden'); navEl.innerHTML = ''; navEl.dataset.key = ''; } if (root) root.classList.remove('navigating'); }
+  if (tm.rideView && !navigating) { renderSteps(null); renderRideViewPanel(el); return; }
   if (!p) {
     renderSteps(null);
     if (tm.tap) {

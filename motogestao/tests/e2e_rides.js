@@ -169,6 +169,37 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert(map.pts >= 2 && map.tiles > 0 && tileRequests > 0 && map.attr, `mapa com percurso (${map.pts} pontos) e fundo (${map.tiles} blocos)`);
   if (SHOTS) await p.screenshot({ path: SHOTS + '/ride_detail.png' });
 
+  // pontos da viagem com hora e velocidade
+  const mk = r.marks || [];
+  const kinds = mk.map(m => m[4]);
+  assert(mk.length >= 8 && kinds[0] === 1 && kinds[kinds.length - 1] === 2 && mk.every((m, i) => !i || (m[2] >= mk[i - 1][2] && m[5] >= mk[i - 1][5])), `viagem guarda ${mk.length} pontos com hora (em ordem)`);
+  assert(mk.filter(m => m[4] === 0).every(m => m[3] >= 36 && m[3] <= 44), 'velocidade de cada ponto (~40 km/h)');
+  const stop = mk.find(m => m[4] === 4);
+  assert(stop && stop[6] >= 120 && stop[6] <= 130 && Math.abs(stop[0] - (lat0 + 30 * 0.0005)) < 1e-4, 'parada no semáforo marcada com o tempo parado (' + (stop && stop[6]) + ' s)');
+  assert(JSON.stringify(r).length < 4000, 'viagem continua pequena para guardar (' + JSON.stringify(r).length + ' bytes)');
+  await p.click('#rdShowPoints'); await p.waitForTimeout(500);
+  const rv = await p.evaluate(() => ({ modal: $('modalRide').classList.contains('active'), page: currentPage, n: tm.rvMarks && tm.rvMarks.length, line: tm.rvLine && tm.rvLine.getLatLngs().length, panel: $('tmRoute').textContent, rows: document.querySelectorAll('#tmRoute .rv-row').length, tips: [...document.querySelectorAll('#tripMap .gm-mark-tip')].filter(t => getComputedStyle(t).display !== 'none').map(t => t.textContent), follow: tm.follow, inView: tm.rvLine && tm.map.getBounds().contains(tm.rvLine.getBounds()) }));
+  const hh = await p.evaluate(m => fmtHour(APP.rides[0].start + m[2] * 1000), stop);
+  assert(!rv.modal && rv.page === 'rides' && rv.n === mk.length && rv.rows === mk.length && rv.line >= 2 && !rv.follow && rv.inView, 'mapa mostra o percurso e os pontos da viagem (lista com ' + rv.rows + ')');
+  assert(rv.panel.includes('Saída') && rv.panel.includes('Chegada') && rv.panel.includes('Parado 2 min') && /\d{2}:\d{2}/.test(rv.panel) && rv.panel.includes('40 km/h'), 'lista com hora, velocidade e parada');
+  assert(rv.tips.some(t => t.startsWith('🟢')) && rv.tips.some(t => t.startsWith('🏁')) && rv.tips.some(t => t.includes('⏸️') && t.includes(hh)), 'etiquetas no mapa: saída, chegada e parada com a hora (' + rv.tips.join(' | ') + ')');
+  const k = mk.findIndex(m => m[4] === 0);
+  await p.click(`#tmRoute .rv-row[data-k="${k}"]`); await p.waitForTimeout(400);
+  const pop = await p.evaluate(() => ({ txt: (document.querySelector('#tripMap .leaflet-popup-content') || {}).textContent || '', zoom: tm.map.getZoom(), minor: [...document.querySelectorAll('#tripMap .gm-mark-tip.minor')].some(t => getComputedStyle(t).display !== 'none'), active: document.querySelector('#tmRoute .rv-row.active') && document.querySelector('#tmRoute .rv-row.active').dataset.k }));
+  assert(pop.txt.includes('km/h') && /\d{2}:\d{2}/.test(pop.txt) && pop.txt.includes('do início') && pop.zoom >= 16 && pop.minor && pop.active === String(k), 'tocar na lista aproxima o ponto e mostra hora e velocidade (' + pop.txt + ')');
+  const clash = await p.evaluate(() => {
+    const rs = [...document.querySelectorAll('#tripMap .gm-mark-tip')].filter(t => getComputedStyle(t).display !== 'none' && t.style.visibility !== 'hidden').map(t => t.getBoundingClientRect());
+    let n = 0; rs.forEach((a, i) => rs.slice(i + 1).forEach(b => { if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) n++; }));
+    return { n, shown: rs.length };
+  });
+  assert(clash.n === 0 && clash.shown >= 1, `etiquetas não ficam umas por cima das outras (${clash.shown} visíveis)`);
+  if (SHOTS) await p.screenshot({ path: SHOTS + '/ride_points.png' });
+  await p.evaluate(() => tm.map.fire('click', { latlng: tm.map.getCenter() })); await p.waitForTimeout(50);
+  assert(await p.evaluate(() => !tm.tap && !!tm.rideView), 'tocar no mapa vendo os pontos não marca destino');
+  await p.click('#tmRoute button[aria-label="Fechar"]'); await p.waitForTimeout(100); await p.clock.runFor(400);
+  assert(await p.evaluate(() => !tm.rideView && !tm.rvLine && !tm.rvLayer && document.querySelectorAll('#tripMap .gm-mark-tip').length === 0 && $('tmRoute').classList.contains('hidden')), 'fechar tira os pontos do mapa e o painel');
+  await p.evaluate(id => openRide(id), r.id); await p.waitForTimeout(300);
+
   // nome, tipo e Google Maps
   await p.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); }; });
   await p.click('#modalRide button[onclick="openRideInMaps()"]');
@@ -388,6 +419,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   // os pontos de passagem ficam no meio das retas, não nos cruzamentos
   const ghost = await p.evaluate(() => ({ n: tm.ghost && tm.ghost.getLatLngs().length, start: tm.ghostStart && tm.ghostStart.getLatLng(), legend: $('tmRoute').textContent }));
   assert(ghost.n === 41 && Math.abs(ghost.start.lat + 23.545) < 1e-6 && ghost.legend.includes('percurso que você gravou'), 'percurso gravado da viagem aparece pontilhado no mapa');
+  assert(await p.evaluate(() => tm.ghostMarks && tm.ghostMarks.getLayers().length >= 3), 'pontos da viagem anterior no percurso pontilhado (tocar mostra a hora)');
   const mids = await p.evaluate(() => tm.plan.dest.vias);
   assert(mids.length === 2 && Math.abs(mids[0][0] + 23.54) < 0.0003 && Math.abs(mids[1][1] + 46.635) < 0.0003, 'pontos de passagem no meio de cada trecho (' + JSON.stringify(mids) + ')');
   // caminho de volta: destino é o começo do percurso; quem já está no meio não volta para trás
@@ -408,6 +440,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await p.click('#ridesList .ride-nav-btn >> nth=0'); await p.waitForTimeout(600);
   assert(routeReq.length === nr + 1 && await p.evaluate(() => !$('modalRide').classList.contains('active') && tm.plan && tm.plan.dest.replay.mode === 'same'), 'botão 🧭 na lista de viagens navega de novo sem abrir os detalhes');
   if (SHOTS) await p.screenshot({ path: SHOTS + '/replay.png' });
+  await p.evaluate(() => showRideOnMap(900001)); await p.waitForTimeout(400);
+  const old = await p.evaluate(() => ({ est: tm.rideView && tm.rideView.est, panel: $('tmRoute').textContent, n: tm.rvMarks.length, plan: !!tm.plan }));
+  assert(old.est && old.panel.includes('horários são estimados') && old.panel.includes('≈') && old.n >= 3, 'viagem antiga (sem pontos guardados): hora estimada e aviso');
+  await p.evaluate(() => closeRideView()); await p.waitForTimeout(50);
+  assert(await p.evaluate(() => $('tmRoute').textContent.includes('Mesmo caminho')), 'fechar os pontos volta para a rota que estava no mapa');
   await p.evaluate(() => { clearRoute(true); APP.rides = APP.rides.filter(r => r.id !== 900001); persist(); renderRides(); });
   assert(await p.evaluate(() => !tm.ghost && !tm.ghostStart && !tm.routeDone), 'limpar a rota tira o percurso pontilhado e o trecho cinza');
   // tipo de mapa: satélite fica salvo; o padrão volta para a reserva da Esri sem o mapa vetorial

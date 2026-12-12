@@ -677,7 +677,7 @@
   <nav class="tabbar">
     <button class="tab-item active" onclick="navigateTo('dashboard',this)" data-page="dashboard"><span class="tab-icon">📊</span><span>Painel</span></button>
     <button class="tab-item" onclick="navigateTo('fuel',this)" data-page="fuel"><span class="tab-icon">⛽</span><span>Combustível</span></button>
-    <button class="tab-item" onclick="navigateTo('maintenance',this)" data-page="maintenance"><span class="tab-icon">🔧</span><span>Manutenção</span></button>
+    <button class="tab-item" onclick="navigateTo('rides',this)" data-page="rides"><span class="tab-icon">🛰️</span><span>Viagens</span></button>
     <button class="tab-item" onclick="navigateTo('reminders',this)" data-page="reminders"><span class="tab-icon">🔔<span class="tab-badge hidden" id="remBadge">0</span></span><span>Lembretes</span></button>
     <button class="tab-item" onclick="toggleDrawer()"><span class="tab-icon">☰</span><span>Menu</span></button>
   </nav>
@@ -692,7 +692,7 @@
   <div class="drawer-header">
     <div class="drawer-brand">
       <span class="drawer-brand-icon">🏍️</span>
-      <div><h2>MotoGestão PRO</h2><small>v8.3 • Manutenção e gastos</small></div>
+      <div><h2>MotoGestão PRO</h2><small>v8.4 • Manutenção e gastos</small></div>
     </div>
     <div class="drawer-user">
       <div class="drawer-user-greeting" id="drawerMoto">Olá!</div>
@@ -1029,6 +1029,7 @@
           </select>
         </div>
       </div>
+      <button type="button" class="btn btn-secondary btn-block ride-points-btn" id="rdShowPoints" onclick="showRideOnMap()">📍 Ver no mapa: pontos com hora e velocidade</button>
       <div class="ride-replay">
         <div class="form-label">🧭 Navegar de novo pelo mapa</div>
         <div class="ride-replay-btns">

@@ -1,4 +1,4 @@
-# 🏍️ MotoGestão PRO v8.3
+# 🏍️ MotoGestão PRO v8.4
 
 App para controlar a **manutenção e os gastos da sua moto**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
@@ -6,13 +6,33 @@ Funciona offline e os dados ficam somente no aparelho. A internet só é usada n
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v8.3.apk`](dist/MotoGestaoPRO-v8.3.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v8.4.apk`](dist/MotoGestaoPRO-v8.4.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v8.3
+## 🆕 O que mudou na v8.4
+
+**📍 Pontos da viagem no mapa, com hora e velocidade**
+- Na janela da viagem, toque em **"📍 Ver no mapa: pontos com hora e velocidade"**.
+- O mapa mostra o percurso com uma bolinha a cada trecho, colorida pela velocidade (verde até 30,
+  laranja de 30 a 60, vermelho acima de 60 km/h), e etiquetas fixas na **saída 🟢**, na **chegada 🏁**,
+  nas **paradas ⏸️** (com quanto tempo ficou parado) e no ponto **mais rápido 🔺**.
+- Chegando mais perto (zoom), aparecem a hora e a velocidade de cada ponto. Etiquetas que se encostam
+  são escondidas, ficando as mais importantes.
+- Tocar numa bolinha abre o balão com hora, velocidade e distância desde o início. No painel, a lista
+  dos pontos leva direto a cada um no mapa.
+- Ao navegar de novo por uma viagem salva, o percurso pontilhado também tem os pontos (tocar mostra a
+  hora e a velocidade da outra vez).
+- Viagens gravadas antes desta versão não guardaram a hora de cada ponto: os horários aparecem
+  estimados (≈) pela distância, sem a velocidade de cada ponto.
+
+**🛰️ Viagens na barra principal**
+- A barra de baixo agora tem **Painel, Combustível, Viagens, Lembretes e Menu**.
+- **Manutenção** continua no **☰ Menu**.
+
+## O que mudou na v8.3
 
 **🗺️ Ver no mapa por onde você já passou**
 - Com uma rota no mapa, o **trecho que você já percorreu fica cinza** e o que falta continua azul, como
