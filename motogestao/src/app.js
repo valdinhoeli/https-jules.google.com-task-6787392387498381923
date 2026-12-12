@@ -1,7 +1,7 @@
 /* =====================================================
-   MotoGestão PRO v8.4 — manutenção e gastos da moto
+   MotoGestão PRO v8.5 — manutenção e gastos da moto
    ===================================================== */
-const APP_VERSION = '8.4';
+const APP_VERSION = '8.5';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -31,6 +31,7 @@ const APP = {
   kmLog: [],
   stations: [],
   rides: [],
+  shops: [],
   checklist: [],
   checklistDate: '',
   checklistLog: [],
@@ -43,7 +44,7 @@ const APP = {
   folder: null
 };
 const TRANSIENT_KEYS = ['user', 'folder'];
-const COLLECTIONS = ['fuel', 'maintenance', 'maintenanceItems', 'expenses', 'documents', 'fines', 'goals', 'epis', 'kmLog', 'stations', 'rides', 'checklist', 'checklistLog'];
+const COLLECTIONS = ['fuel', 'maintenance', 'maintenanceItems', 'expenses', 'documents', 'fines', 'goals', 'epis', 'kmLog', 'stations', 'rides', 'shops', 'checklist', 'checklistLog'];
 const KMLOG_MAX = 2000; // leituras de km guardadas (cada viagem gravada gera uma)
 const LEGACY_KEYS = ['trips', 'workSessions', 'clients', 'privateTrips', 'meiDas', 'communityPosts', 'health', 'vacation', 'calcApp'];
 
@@ -432,9 +433,9 @@ function allCosts() {
   APP.fuel.forEach(f => out.push({ id: f.id, src: 'fuel', cat: 'fuel', date: f.date, value: f.value, icon: '⛽', label: `Abastecimento • ${fmtNum(f.liters, 2)} L`, sub: [FUEL_NAMES[f.fuelType] || '', f.station || '', f.km ? fmtKm(f.km) + ' km' : ''].filter(Boolean).join(' • ') }));
   APP.maintenance.forEach(m => {
     const item = APP.maintenanceItems.find(i => i.name === m.type);
-    out.push({ id: m.id, src: 'maintenance', cat: 'maint', date: m.date, value: m.value, icon: item ? item.icon : '🔧', label: m.type, sub: [m.km ? fmtKm(m.km) + ' km' : '', m.place || '', m.notes || ''].filter(Boolean).join(' • ') });
+    out.push({ id: m.id, src: 'maintenance', cat: 'maint', date: m.date, value: m.value, icon: item ? item.icon : '🔧', label: m.type, sub: [m.km ? fmtKm(m.km) + ' km' : '', m.place || '', m.notes || ''].filter(Boolean).join(' • '), photos: m.photos });
   });
-  APP.expenses.forEach(e => out.push({ id: e.id, src: 'expenses', cat: 'other', date: e.date, value: e.value, icon: EXP_ICONS[e.category] || '🧾', label: e.desc, sub: EXP_NAMES[e.category] || e.category || '' }));
+  APP.expenses.forEach(e => out.push({ id: e.id, src: 'expenses', cat: 'other', date: e.date, value: e.value, icon: EXP_ICONS[e.category] || '🧾', label: e.desc, sub: EXP_NAMES[e.category] || e.category || '', photos: e.photos }));
   APP.documents.filter(d => d.paid).forEach(d => out.push({ id: d.id, src: 'documents', cat: 'docs', date: d.paidDate || d.dueDate, value: d.value, icon: DOC_ICONS[d.type] || '📄', label: d.desc, sub: 'Documento pago' }));
   APP.fines.filter(d => d.paid).forEach(d => out.push({ id: d.id, src: 'fines', cat: 'docs', date: d.paidDate || d.dueDate, value: d.value, icon: '🚨', label: d.desc, sub: 'Multa paga' }));
   APP.epis.filter(e => e.value > 0).forEach(e => out.push({ id: e.id, src: 'epis', cat: 'other', date: e.date, value: e.value, icon: EPI_ICONS[e.type] || '🦺', label: EPI_NAMES[e.type] || 'Equipamento', sub: 'Equipamento' }));
@@ -716,6 +717,8 @@ const PAGE_INFO = {
   pdf: { title: 'PDF', sub: 'Relatório' },
   achievements: { title: 'Conquistas', sub: 'Progresso' },
   backup: { title: 'Backup', sub: 'Dados' },
+  shops: { title: 'Lojas de peças', sub: 'Comprar com segurança' },
+  repairs: { title: 'Manual de reparos', sub: 'Faça você mesmo' },
   settings: { title: 'Configurações', sub: 'Moto e perfil' }
 };
 
@@ -726,6 +729,8 @@ const PAGE_RENDERERS = {
   reminders: renderReminders,
   expert: renderExpert,
   sos: renderSos,
+  shops: renderShops,
+  repairs: renderRepairs,
   stations: renderStations,
   rides: renderRides,
   expenses: renderExpenses,
@@ -1059,6 +1064,9 @@ function renderNextMaint() {
   c.innerHTML = list.map(({ i, s }) => maintItemRow(i, s, true)).join('');
 }
 
+/* Registro sem fotos não guarda a lista vazia */
+function tidyPhotos(r) { if (!r.photos || !r.photos.length) delete r.photos; return r; }
+
 function costRow(c, opts = {}) {
   const editable = ['fuel', 'maintenance', 'expenses'].includes(c.src);
   const actions = opts.actions === false ? '' : `<div class="row-actions">
@@ -1071,6 +1079,7 @@ function costRow(c, opts = {}) {
       <div class="list-item-content">
         <div class="list-item-title">${escapeHtml(c.label)}</div>
         <div class="list-item-subtitle">${fmtDate(c.date)}${c.sub ? ' • ' + escapeHtml(c.sub) : ''}</div>
+        ${photoChip(c)}
       </div>
       <div class="row-side">
         <div class="list-item-value" style="color:var(--c-danger)">${fmt(c.value)}</div>
@@ -1094,6 +1103,7 @@ function deleteRecord(collection, id) {
   APP[collection] = APP[collection].filter(x => x.id !== id);
   if (collection === 'fuel' && editingFuelId === id) cancelFuelEdit();
   persist();
+  gcPhotos(); // fotos do registro excluído
   afterDataChange();
   showToast('🗑️ Excluído', 'warning');
   vibrate(50);
@@ -1804,7 +1814,9 @@ function openRegisterMaint(id) {
     $('rmDate').value = m.date;
     $('rmPlace').value = m.place || '';
     $('rmNotes').value = m.notes || '';
+    setFormPhotos('rm', m.photos);
   } else {
+    setFormPhotos('rm', []);
     $('rmValue').value = '';
     $('rmKm').value = APP.settings.currentKm || '';
     $('rmDate').value = todayStr();
@@ -1825,14 +1837,16 @@ function registerMaintenance(e) {
     km,
     date: $('rmDate').value || todayStr(),
     place: $('rmPlace').value.trim(),
-    notes: $('rmNotes').value.trim()
+    notes: $('rmNotes').value.trim(),
+    photos: takeFormPhotos('rm')
   };
   if (editingMaintId) {
     const m = APP.maintenance.find(x => x.id === editingMaintId);
-    if (m) Object.assign(m, data);
+    if (m) tidyPhotos(Object.assign(m, data));
   } else {
-    APP.maintenance.push({ id: uid(), ...data });
+    APP.maintenance.push(tidyPhotos({ id: uid(), ...data }));
   }
+  gcPhotos();
   bumpKm(km);
   const wasEditing = !!editingMaintId;
   editingMaintId = null;
@@ -1949,6 +1963,7 @@ function openMarkDone(id) {
   $('mdDate').value = todayStr();
   $('mdPlace').value = '';
   $('mdNotes').value = '';
+  setFormPhotos('md', []);
   openModal('modalMarkDone');
 }
 
@@ -1958,15 +1973,16 @@ function confirmMarkDone(e) {
   if (!item) return;
   const km = num('mdKm');
   const value = num('mdValue');
-  APP.maintenance.push({
+  APP.maintenance.push(tidyPhotos({
     id: uid(),
     type: item.name,
     value,
     km,
     date: $('mdDate').value || todayStr(),
     place: $('mdPlace').value.trim(),
-    notes: $('mdNotes').value.trim()
-  });
+    notes: $('mdNotes').value.trim(),
+    photos: takeFormPhotos('md')
+  }));
   // custo médio acompanha o preço real
   if (value > 0) {
     const prices = APP.maintenance.filter(m => m.type === item.name && m.value > 0).slice(-3).map(m => m.value);
@@ -2232,6 +2248,7 @@ function openNewExpense(id) {
     sel.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(ex.category)}">${EXP_ICONS[ex.category] || '📦'} ${escapeHtml(EXP_NAMES[ex.category] || ex.category)}</option>`);
   }
   sel.value = ex ? ex.category : 'pecas';
+  setFormPhotos('exp', ex ? ex.photos : []);
   openModal('modalNewExpense');
 }
 
@@ -2241,14 +2258,16 @@ function createExpense(e) {
     desc: $('expDesc').value.trim(),
     value: num('expValue'),
     date: $('expDate').value || todayStr(),
-    category: $('expCategory').value
+    category: $('expCategory').value,
+    photos: takeFormPhotos('exp')
   };
   if (editingExpenseId) {
     const ex = APP.expenses.find(x => x.id === editingExpenseId);
-    if (ex) Object.assign(ex, data);
+    if (ex) tidyPhotos(Object.assign(ex, data));
   } else {
-    APP.expenses.push({ id: uid(), ...data });
+    APP.expenses.push(tidyPhotos({ id: uid(), ...data }));
   }
+  gcPhotos();
   const wasEditing = !!editingExpenseId;
   editingExpenseId = null;
   persist();
@@ -2794,7 +2813,12 @@ ${fuel.length ? `<h2>⛽ Abastecimentos (${fuel.length})</h2><table><tr><th>Data
 ${docs.length ? `<h2>📄 Documentos e multas pagos (${docs.length})</h2><table><tr><th>Data</th><th>Descrição</th><th class="r">Valor</th></tr>${docs.map(x => `<tr><td>${fmtDate(x.date)}</td><td>${e(x.label)} <span class="muted">${e(x.sub)}</span></td><td class="r">${fmt(x.value)}</td></tr>`).join('')}</table>` : ''}
 ${other.length ? `<h2>🧾 Outras despesas (${other.length})</h2><table><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th class="r">Valor</th></tr>${other.map(x => `<tr><td>${fmtDate(x.date)}</td><td>${e(x.label)}</td><td>${e(x.sub)}</td><td class="r">${fmt(x.value)}</td></tr>`).join('')}</table>` : ''}
 </body></html>`;
-  const title = `Relatorio_MotoGestao_${start}_a_${end}`;
+  printHtmlDoc(html, `Relatorio_MotoGestao_${start}_a_${end}`);
+}
+
+/* Gera o PDF de uma página HTML: no Android pela impressão do sistema ("Salvar como PDF"),
+   no navegador pela janela de impressão */
+function printHtmlDoc(html, title) {
   if (IS_ANDROID && window.AndroidBridge.printHtml) {
     window.AndroidBridge.printHtml(html, title);
     showToast('📄 Escolha "Salvar como PDF"', 'success');
@@ -2912,7 +2936,8 @@ function getBackupJSON() {
     version: APP_VERSION,
     exportedAt: new Date().toISOString(),
     user: APP.user ? { name: APP.user.name, email: APP.user.email } : null,
-    data: getStateData()
+    data: getStateData(),
+    photos: photosForBackup() // fotos das peças (data URL), restauradas no aparelho
   }, null, 2);
 }
 function backupFilename(suffix = '') { return `motogestao_backup${suffix}_${todayStr()}.json`; }
@@ -3039,6 +3064,7 @@ function restoreBackup(text) {
   persist();
   renderAll();
   syncReminders();
+  restoreBackupPhotos(parsed.photos).then(n => { gcPhotos(); if (n) { renderAll(); showToast(`📷 ${n} foto(s) de peças restaurada(s)`, 'success'); } });
   vibrate([50, 50, 50]);
   return true;
 }
@@ -3060,6 +3086,7 @@ function clearAllData() {
     APP.maintenanceItems = DEFAULT_ITEMS.map(i => ({ ...i }));
     APP.settings.currentKm = 0;
     persist();
+    gcPhotos();
     renderAll();
     syncReminders();
     showToast('🗑️ Apagado', 'warning');

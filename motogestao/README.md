@@ -1,4 +1,4 @@
-# 🏍️ MotoGestão PRO v8.4
+# 🏍️ MotoGestão PRO v8.5
 
 App para controlar a **manutenção e os gastos da sua moto**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
@@ -6,13 +6,43 @@ Funciona offline e os dados ficam somente no aparelho. A internet só é usada n
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v8.4.apk`](dist/MotoGestaoPRO-v8.4.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v8.5.apk`](dist/MotoGestaoPRO-v8.5.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v8.4
+## 🆕 O que mudou na v8.5
+
+**📷 Foto da peça** (em "Registrar manutenção", "Serviço feito" e "Nova despesa", como a compra de peça)
+- Até 3 fotos por registro, tiradas na hora (📷 câmera) ou da 🖼️ galeria: a peça nova e a velha, a nota
+  fiscal ou a embalagem com o código.
+- A miniatura aparece no histórico. Tocar abre a foto grande, com o botão 📤 para mandar (por exemplo, para
+  a loja conferir a peça).
+- As fotos ficam só no celular, reduzidas (~1280 px), fora do armazenamento principal. Vão junto no arquivo
+  de backup e voltam ao restaurar. Excluir o registro apaga as fotos dele.
+
+**🛒 Lojas de peças** (menu e atalho na Manutenção)
+- Procurar a peça já com o modelo da sua moto no Mercado Livre, na Amazon, no Magalu e no comparador de
+  preços, mais concessionária da marca perto e vídeo de como trocar.
+- Lojas grandes, com proteção ao comprador, e o site oficial da marca (Honda, Yamaha).
+- **Minhas lojas de confiança**: salve a loja ou a autopeças do bairro (site ou telefone).
+- **Essa loja é confiável?**: abre a reputação da loja no Reclame Aqui.
+- Dicas para comprar sem cair em golpe (pagamento, nota fiscal, selo do Inmetro, 7 dias para desistir de
+  compra pela internet).
+- O app não "garante" lojas pequenas, porque a reputação muda com o tempo. Por isso ele leva à consulta.
+
+**📘 Manual de pequenos reparos** (menu e atalho na Manutenção)
+- 12 guias passo a passo para fazer em casa: corrente, óleo, pneus, lâmpadas, fusível, bateria, vela, filtro
+  de ar, pastilhas de freio, freio a tambor, embreagem e acelerador, e fluido de freio.
+- Cada guia tem o que você vai precisar, o passo a passo, os cuidados, quando levar à oficina e os botões
+  ▶️ vídeo do modelo, 🛒 comprar a peça e ✅ "Fiz, registrar" (já com "Eu mesmo" e a foto).
+- **🛡️ Oficina honesta**: seus direitos (orçamento prévio por escrito, peça nova e original, peça velha de
+  volta, 90 dias de garantia) e sinais de alerta.
+- **📄 Baixar em PDF** com todos os guias, e atalho para o manual oficial da moto.
+- Os valores exatos do seu modelo (folgas, torque, pressão) estão no manual do proprietário.
+
+## O que mudou na v8.4
 
 **📍 Pontos da viagem no mapa, com hora e velocidade**
 - Na janela da viagem, toque em **"📍 Ver no mapa: pontos com hora e velocidade"**.

@@ -827,6 +827,28 @@ public class MainActivity extends AppCompatActivity {
             }
         }
 
+        /** Compartilha um arquivo binário (foto da peça) recebido em Base64. */
+        @JavascriptInterface
+        public void shareFileBase64(String name, String mime, String base64) {
+            try {
+                File dir = new File(getCacheDir(), "shared");
+                if (!dir.exists()) dir.mkdirs();
+                File f = new File(dir, safeName(name));
+                try (FileOutputStream fos = new FileOutputStream(f)) {
+                    fos.write(android.util.Base64.decode(base64, android.util.Base64.DEFAULT));
+                }
+                Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", f);
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType(mime);
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.setClipData(ClipData.newRawUri(name, uri));
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                runOnUiThread(() -> startActivity(Intent.createChooser(send, getString(R.string.app_name))));
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Erro ao compartilhar: " + e.getMessage(), Toast.LENGTH_LONG).show());
+            }
+        }
+
         @JavascriptInterface
         public void shareText(String text) {
             Intent send = new Intent(Intent.ACTION_SEND);

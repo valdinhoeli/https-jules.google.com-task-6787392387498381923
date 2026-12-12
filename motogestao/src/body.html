@@ -157,6 +157,10 @@
         <div class="maint-stat maint-danger"><div class="value" id="maintDanger">0</div><div class="label">🚨 Vencidos</div></div>
         <div class="maint-stat maint-total"><div class="value" id="maintTotal">R$ 0</div><div class="label">💰 Total gasto</div></div>
       </div>
+      <div class="maint-links">
+        <button type="button" class="btn btn-secondary" onclick="navigateTo('repairs')">📘 Faça você mesmo</button>
+        <button type="button" class="btn btn-secondary" onclick="navigateTo('shops')">🛒 Lojas de peças</button>
+      </div>
       <div class="tabs">
         <button class="tab active" onclick="switchMaintTab(0,this)">📋 Itens</button>
         <button class="tab" onclick="switchMaintTab(1,this)">📜 Histórico</button>
@@ -563,6 +567,14 @@
     </section>
 
     <!-- BACKUP -->
+    <section class="page" id="page-shops">
+      <div id="shopsContent"></div>
+    </section>
+
+    <section class="page" id="page-repairs">
+      <div id="repairsContent"></div>
+    </section>
+
     <section class="page" id="page-backup">
       <div class="page-header">
         <h1 class="page-title">💾 Backup</h1>
@@ -692,7 +704,7 @@
   <div class="drawer-header">
     <div class="drawer-brand">
       <span class="drawer-brand-icon">🏍️</span>
-      <div><h2>MotoGestão PRO</h2><small>v8.4 • Manutenção e gastos</small></div>
+      <div><h2>MotoGestão PRO</h2><small>v8.5 • Manutenção e gastos</small></div>
     </div>
     <div class="drawer-user">
       <div class="drawer-user-greeting" id="drawerMoto">Olá!</div>
@@ -707,6 +719,8 @@
     <button class="drawer-nav-item" data-page="reminders" onclick="navigateTo('reminders');toggleDrawer()"><span class="drawer-nav-icon">🔔</span> Lembretes</button>
     <button class="drawer-nav-item" data-page="expert" onclick="navigateTo('expert');toggleDrawer()"><span class="drawer-nav-icon">🧑‍🔧</span> Especialista</button>
     <button class="drawer-nav-item" data-page="sos" onclick="navigateTo('sos');toggleDrawer()"><span class="drawer-nav-icon">🆘</span> Socorro na estrada</button>
+    <button class="drawer-nav-item" data-page="repairs" onclick="navigateTo('repairs');toggleDrawer()"><span class="drawer-nav-icon">📘</span> Manual de reparos</button>
+    <button class="drawer-nav-item" data-page="shops" onclick="navigateTo('shops');toggleDrawer()"><span class="drawer-nav-icon">🛒</span> Lojas de peças</button>
     <button class="drawer-nav-item" data-page="stations" onclick="navigateTo('stations');toggleDrawer()"><span class="drawer-nav-icon">🏪</span> Postos</button>
     <button class="drawer-nav-item" data-page="rides" onclick="navigateTo('rides');toggleDrawer()"><span class="drawer-nav-icon">🛰️</span> Viagens</button>
     <button class="drawer-nav-item" data-page="expenses" onclick="navigateTo('expenses');toggleDrawer()"><span class="drawer-nav-icon">🧾</span> Outras despesas</button>
@@ -781,6 +795,7 @@
         <div class="form-group"><label class="form-label">🏪 Oficina (opcional)</label><input type="text" class="form-control" id="rmPlace" maxlength="40"></div>
         <div class="form-group"><label class="form-label">📝 Observações (opcional)</label><input type="text" class="form-control" id="rmNotes" maxlength="80" placeholder="Ex.: óleo 10W30, marca..."></div>
       </div>
+      <div class="form-group"><label class="form-label">📷 Foto da peça ou da nota (opcional)</label><div class="photo-field" id="rmPhotos"></div></div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" onclick="closeModal('modalRegisterMaint')">Cancelar</button>
         <button type="submit" class="btn btn-primary">💾 Salvar</button>
@@ -853,6 +868,7 @@
         <div class="form-group"><label class="form-label">🏪 Oficina / lava-jato (opcional)</label><input type="text" class="form-control" id="mdPlace" maxlength="40"></div>
       </div>
       <div class="form-group"><label class="form-label">📝 Observações (opcional)</label><input type="text" class="form-control" id="mdNotes" maxlength="80"></div>
+      <div class="form-group"><label class="form-label">📷 Foto da peça ou da nota (opcional)</label><div class="photo-field" id="mdPhotos"></div></div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" onclick="closeModal('modalMarkDone')">Cancelar</button>
         <button type="submit" class="btn btn-success">✅ Confirmar</button>
@@ -913,6 +929,7 @@
           <option value="outros">📦 Outros</option>
         </select>
       </div>
+      <div class="form-group"><label class="form-label">📷 Foto da peça ou da nota (opcional)</label><div class="photo-field" id="expPhotos"></div></div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" onclick="closeModal('modalNewExpense')">Cancelar</button>
         <button type="submit" class="btn btn-primary">💾 Salvar</button>
