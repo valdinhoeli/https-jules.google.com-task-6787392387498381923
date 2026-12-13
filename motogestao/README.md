@@ -1,4 +1,4 @@
-# 🏍️🚗 MotoGestão PRO v9.4
+# 🏍️🚗 MotoGestão PRO v9.5
 
 App para controlar a **manutenção e os gastos das suas motos e carros**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
@@ -6,13 +6,31 @@ Funciona offline e os dados ficam somente no aparelho. A internet só é usada n
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v9.4.apk`](dist/MotoGestaoPRO-v9.4.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v9.5.apk`](dist/MotoGestaoPRO-v9.5.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v9.4
+## 🆕 O que mudou na v9.5
+
+**🔍 Busca de destino melhor**
+- **Correção:** quem está em Caruaru e pesquisa "recife" agora vê **Recife (a capital)** em 1º. Antes, a busca
+  parava na "Rua Recife" da própria cidade.
+- A busca procura sempre **perto de você e no Brasil todo** e junta os resultados por uma nota:
+  - nome igual ao pesquisado vale mais, e mais ainda quando é uma cidade ou um estado;
+  - lugares com o mesmo nome (ruas, postos, lojas): **o mais perto vem primeiro**;
+  - também conta a relevância do lugar no OpenStreetMap.
+- Cada resultado mostra o **tipo**: 🏙️ cidade, 🗺️ estado, 🏘️ bairro, 🛣️ rua, ⛽ posto, 🏥 saúde,
+  ✈️ aeroporto, 🛒 comércio, 📸 turismo...
+- A lista aparece logo com o que está perto ("Procurando também em outras cidades...") e se completa em
+  seguida. Ruas repetidas (trechos da mesma rua) aparecem uma vez só.
+- Pesquisar de novo, ou escolher um resultado antes de terminar, cancela a busca anterior: a lista não
+  reaparece por cima.
+- Testado com o serviço real: "recife" a partir de Caruaru traz Recife em 1º, depois as ruas de Caruaru e
+  Toritama.
+
+## O que mudou na v9.4
 
 **🏍️🚗 Símbolo do veículo na navegação**
 - Com uma rota no mapa ou uma viagem gravando, a sua posição aparece como uma **moto** ou um **carro**

@@ -1,7 +1,7 @@
 /* =====================================================
-   MotoGestão PRO v9.4 — manutenção e gastos de motos e carros
+   MotoGestão PRO v9.5 — manutenção e gastos de motos e carros
    ===================================================== */
-const APP_VERSION = '9.4';
+const APP_VERSION = '9.5';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -4192,13 +4192,51 @@ async function geocode(q, bounded) {
   const wait = tm.lastSearch + 1100 - Date.now();
   if (wait > 0) await sleep(wait);
   tm.lastSearch = Date.now();
-  let url = `${GEOCODE_URL}?format=jsonv2&addressdetails=1&limit=8&accept-language=pt-BR&q=${encodeURIComponent(q)}`;
-  if (tm.pos) {
-    const d = bounded ? 0.35 : 1.5, { lat, lng } = tm.pos;
-    url += `&viewbox=${(lng - d).toFixed(4)},${(lat + d).toFixed(4)},${(lng + d).toFixed(4)},${(lat - d).toFixed(4)}&bounded=${bounded ? 1 : 0}`;
+  let url = `${GEOCODE_URL}?format=jsonv2&addressdetails=1&limit=${bounded ? 8 : 10}&accept-language=pt-BR&q=${encodeURIComponent(q)}`;
+  if (bounded && tm.pos) {
+    // perto de você (~40 km)
+    const d = 0.35, { lat, lng } = tm.pos;
+    url += `&viewbox=${(lng - d).toFixed(4)},${(lat + d).toFixed(4)},${(lng + d).toFixed(4)},${(lat - d).toFixed(4)}&bounded=1`;
+  } else {
+    // no país todo, sem puxar para perto (senão "Recife" vira a "Rua Recife" da sua cidade)
+    url += '&bounded=0';
+    if (!tm.pos || inBrazil(tm.pos)) url += '&countrycodes=br';
   }
   const list = await fetchJson(url);
   return Array.isArray(list) ? list : [];
+}
+
+const inBrazil = p => p.lat < 6 && p.lat > -34.5 && p.lng > -74.5 && p.lng < -28;
+const normTxt = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const SETTLEMENT = ['city', 'town', 'village', 'municipality', 'hamlet'];
+/* Tipo do resultado (ícone e nome): cidade, bairro, rua, posto... */
+function placeKind(r) {
+  const c = r.category || r.class || '', t = r.type || '', at = r.addresstype || '';
+  if (at === 'state' || (c === 'place' && t === 'state') || (c === 'boundary' && (r.place_rank || 30) <= 8)) return { icon: '🗺️', name: 'Estado', city: true };
+  if (SETTLEMENT.includes(at) || (c === 'place' && SETTLEMENT.includes(t)) || (c === 'boundary' && t === 'administrative' && (r.place_rank || 30) <= 16)) return { icon: '🏙️', name: at === 'village' || t === 'village' || t === 'hamlet' ? 'Distrito / vila' : 'Cidade', city: true };
+  if (['suburb', 'neighbourhood', 'quarter', 'city_district', 'borough'].includes(at) || ['suburb', 'neighbourhood', 'quarter'].includes(t)) return { icon: '🏘️', name: 'Bairro' };
+  if (c === 'highway') return { icon: '🛣️', name: 'Rua' };
+  if (c === 'amenity' && t === 'fuel') return { icon: '⛽', name: 'Posto' };
+  if (c === 'amenity' && ['hospital', 'clinic', 'doctors'].includes(t)) return { icon: '🏥', name: 'Saúde' };
+  if (c === 'amenity' && ['bus_station'].includes(t)) return { icon: '🚌', name: 'Rodoviária' };
+  if (c === 'aeroway') return { icon: '✈️', name: 'Aeroporto' };
+  if (c === 'shop') return { icon: '🛒', name: 'Comércio' };
+  if (c === 'tourism' || c === 'historic') return { icon: '📸', name: 'Turismo' };
+  if (c === 'leisure') return { icon: '🌳', name: 'Lazer' };
+  if (c === 'building' || c === 'place' && t === 'house') return { icon: '🏠', name: 'Endereço' };
+  return { icon: '📍', name: '' };
+}
+/* Nota de cada resultado: nome igual ao pesquisado (cidade vale mais), relevância do OpenStreetMap e
+   distância (perto vale mais para ruas e lugares; para cidades, a distância pesa pouco) */
+function placeScore(r, q, d) {
+  const k = placeKind(r), nq = normTxt(q), nm = normTxt(r.name || (r.display_name || '').split(',')[0]);
+  let s = (+r.importance || 0) * 10;
+  if (nm === nq) s += k.city ? 12 : 6;
+  else if (nm.startsWith(nq + ' ') || nq.startsWith(nm + ' ')) s += k.city ? 5 : 3;
+  else if (nm.includes(nq)) s += 1;
+  if (k.city) s += 4;
+  if (d != null) s -= Math.log10(1 + d / 1000) * (k.city ? 0.8 : 2.2);
+  return s;
 }
 
 function placeName(r) {
@@ -4206,7 +4244,9 @@ function placeName(r) {
   const main = r.name || [a.road, a.house_number].filter(Boolean).join(', ') || (r.display_name || '').split(',')[0];
   const place = a.city || a.town || a.village || a.municipality || a.suburb || '';
   const street = a.road && a.road !== main ? a.road + (a.house_number ? ', ' + a.house_number : '') : '';
-  return { main, sub: [street, a.suburb && a.suburb !== main ? a.suburb : '', place, a.state].filter(Boolean).filter((v, i, arr) => arr.indexOf(v) === i).join(' • ') };
+  const k = placeKind(r);
+  if (k.city) return { main, sub: [k.name, k.name !== 'Estado' && a.state !== main ? a.state : '', k.name === 'Estado' ? a.country : ''].filter(Boolean).join(' • '), icon: k.icon };
+  return { main, sub: [street, a.suburb && a.suburb !== main ? a.suburb : '', place, a.state].filter(Boolean).filter((v, i, arr) => arr.indexOf(v) === i).join(' • '), icon: k.icon };
 }
 
 async function searchPlace(e) {
@@ -4219,22 +4259,38 @@ async function searchPlace(e) {
   const box = $('tmResults');
   box.innerHTML = '<div class="tm-result muted">🔍 Buscando...</div>';
   box.classList.remove('hidden');
-  try {
-    let list = tm.pos ? await geocode(q, true) : [];  // primeiro perto de você
-    if (!list.length) list = await geocode(q, false);
-    tm.results = list.map(r => ({ ...placeName(r), lat: +r.lat, lng: +r.lon })).filter(r => isFinite(r.lat) && isFinite(r.lng));
-    if (tm.pos) tm.results.forEach(r => { r.d = distanceM(tm.pos, r); });
-    if (tm.pos) tm.results.sort((a, b) => a.d - b.d);
-    box.innerHTML = tm.results.length ? tm.results.map((r, i) => `
+  const seq = tm.searchSeq = (tm.searchSeq || 0) + 1;
+  // perto de você e no país todo (as duas sempre); a lista aparece já com o que está perto
+  const raw = [], seen = new Set();
+  const addAll = list => list.forEach(r => { const key = r.osm_type && r.osm_id ? r.osm_type + r.osm_id : r.lat + ',' + r.lon; if (!seen.has(key)) { seen.add(key); raw.push(r); } });
+  let failed = 0;
+  if (tm.pos) {
+    try { addAll(await geocode(q, true)); } catch (err) { failed++; }
+    if (seq !== tm.searchSeq) return;
+    if (raw.length) renderSearchResults(q, raw, true);
+  }
+  try { addAll(await geocode(q, false)); } catch (err) { failed++; }
+  if (seq !== tm.searchSeq) return;
+  if (!raw.length && failed) { box.innerHTML = `<div class="tm-result muted">${netErrorMsg('buscar')}</div>`; return; }
+  renderSearchResults(q, raw, false);
+}
+function renderSearchResults(q, raw, partial) {
+  const box = $('tmResults');
+  const list = raw.map(r => { const n = placeName(r), x = { ...n, lat: +r.lat, lng: +r.lon }; x.d = tm.pos && isFinite(x.lat) ? distanceM(tm.pos, x) : null; x.score = placeScore(r, q, x.d); return x; })
+    .filter(r => isFinite(r.lat) && isFinite(r.lng))
+    // mesmo nome a menos de 150 m (ex.: a rua e o trecho dela): fica só um
+    .sort((a, b) => b.score - a.score)
+    .filter((r, i, arr) => !arr.slice(0, i).some(o => normTxt(o.main) === normTxt(r.main) && distanceM(o, r) < 150))
+    .slice(0, 10);
+  tm.results = list;
+  box.classList.remove('hidden');
+  box.innerHTML = list.length ? list.map((r, i) => `
       <button type="button" class="tm-result" onclick="pickResult(${i})">
-        <span class="tm-r-ico">📍</span>
+        <span class="tm-r-ico">${r.icon || '📍'}</span>
         <span class="tm-r-txt"><span class="tm-r-main">${escapeHtml(r.main)}</span>
         <span class="tm-r-sub">${escapeHtml(r.sub)}${r.d != null ? ` • a ${fmtDist(r.d)}` : ''}</span></span>
-      </button>`).join('') + '<div class="tm-result-foot">Busca: © OpenStreetMap (Nominatim)</div>'
-      : '<div class="tm-result muted">Nada encontrado. Tente com o nome da cidade, ex.: "Rua XV de Novembro, Curitiba"</div>';
-  } catch (err) {
-    box.innerHTML = `<div class="tm-result muted">${netErrorMsg('buscar')}</div>`;
-  }
+      </button>`).join('') + (partial ? '<div class="tm-result muted">🔍 Procurando também em outras cidades...</div>' : '<div class="tm-result-foot">Busca: © OpenStreetMap (Nominatim)</div>')
+    : '<div class="tm-result muted">Nada encontrado. Tente com o nome da cidade, ex.: "Rua XV de Novembro, Curitiba"</div>';
 }
 function pickResult(i) {
   const r = tm.results[i];
@@ -4242,7 +4298,10 @@ function pickResult(i) {
   closeResults();
   selectDestination({ name: r.main, label: r.sub, lat: r.lat, lng: r.lng });
 }
-function closeResults() { const b = $('tmResults'); if (b) { b.classList.add('hidden'); b.innerHTML = ''; } }
+function closeResults() {
+  tm.searchSeq = (tm.searchSeq || 0) + 1; // a busca que ainda estava em andamento não reabre a lista
+  const b = $('tmResults'); if (b) { b.classList.add('hidden'); b.innerHTML = ''; }
+}
 function onSearchInput() { const c = $('tmClear'); if (c) c.classList.toggle('hidden', !$('tmQuery').value); }
 function clearSearch() { $('tmQuery').value = ''; onSearchInput(); closeResults(); }
 

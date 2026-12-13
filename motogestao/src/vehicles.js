@@ -182,7 +182,8 @@ function showAddVehicle() {
   setNewVehicleKind(newVehicleKind);
   $('vehAddForm').classList.remove('hidden');
   $('vehAddBtn').classList.add('hidden');
-  setTimeout(() => { const el = $('vehName'); if (el) el.focus(); }, 50);
+  // só foca o apelido se a pessoa ainda não começou a mexer no formulário (não "rouba" o que ela digita)
+  setTimeout(() => { const el = $('vehName'), f = $('vehAddForm'); if (el && !(f && f.contains(document.activeElement))) el.focus(); }, 50);
 }
 function setNewVehicleKind(kind) {
   newVehicleKind = kind === 'carro' ? 'carro' : 'moto';

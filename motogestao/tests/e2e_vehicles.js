@@ -45,7 +45,7 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
   await p.fill('#vehName', 'Carro da família'); await p.fill('#vehModel', 'Fiat Argo 1.0'); await p.fill('#vehPlate', 'car1b23');
   await p.fill('#vehYear', '2021'); await p.fill('#vehKm', '30000'); await p.fill('#vehCons', '12');
   if (SHOTS) await p.screenshot({ path: SHOTS + '/veh_add.png' });
-  await p.click('#vehAddForm button[type=submit]'); await p.waitForTimeout(300);
+  await p.click('#vehAddForm button[type=submit]'); await p.waitForFunction(() => activeVehicle().kind === 'carro' && !$('modalVehicles').classList.contains('active'), null, { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(200);
   const car = await p.evaluate(() => ({
     n: APP.vehicles.length, kind: activeVehicle().kind, name: vehicleLabel(), fuel: APP.fuel.length, maint: APP.maintenance.length,
     km: APP.settings.currentKm, cons: APP.settings.consumption, plate: APP.settings.plate, model: APP.settings.model, price: APP.settings.fuelPrice,
