@@ -1,4 +1,4 @@
-# 🏍️🚗 MotoGestão PRO v9.7
+# 🏍️🚗 MotoGestão PRO v9.8
 
 App para controlar a **manutenção e os gastos das suas motos e carros**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
@@ -6,13 +6,32 @@ Funciona offline e os dados ficam somente no aparelho. A internet só é usada n
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v9.7.apk`](dist/MotoGestaoPRO-v9.7.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v9.8.apk`](dist/MotoGestaoPRO-v9.8.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v9.7
+## 🆕 O que mudou na v9.8
+
+**🚨 Aviso por voz de excesso de velocidade**
+- Gravando a viagem, se você passar do limite por cerca de 3 segundos, o app fala "Atenção, velocidade acima
+  do limite. Limite de 60 quilômetros por hora.", vibra e deixa o velocímetro vermelho.
+- **Limite usado:**
+  - **o da via onde você está**, pela etiqueta de limite do OpenStreetMap. Ele aparece na placa ao lado do
+    velocímetro. No cruzamento, vale a via do seu sentido;
+  - **radar com limite à frente:** quem avisa é o próprio aviso do radar ("Reduza!"), sem repetir;
+  - **o seu limite pessoal** (opcional, em Configurações): "Atenção, você passou de 100 quilômetros por hora."
+- **Sem alarme falso:** tem uma folga de 5% (mínimo 3 km/h), espera ~3 s acima do limite, repete no máximo a
+  cada 30 s e só volta ao normal ao ficar 2 km/h abaixo.
+- **Configurações:** liga e desliga o aviso e define o seu limite. Com a voz desligada, o aviso fica só na
+  tela e na vibração.
+- **Uso moderado do OpenStreetMap (Overpass):** busca as vias em volta no máximo a cada ~350 m e 15 s, só
+  gravando e andando, com a posição arredondada (~100 m). A Política de Privacidade foi atualizada (novo
+  aceite dos termos).
+- O limite do OpenStreetMap pode faltar ou estar desatualizado. As placas da via sempre valem mais.
+
+## O que mudou na v9.7
 
 **🔊 Navegação por voz em português**
 - Com uma rota e a viagem iniciada, o app fala as instruções:

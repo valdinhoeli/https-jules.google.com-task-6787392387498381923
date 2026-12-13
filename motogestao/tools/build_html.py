@@ -32,7 +32,7 @@ def main() -> None:
     js = read("app.js")
     marker = "/* =====================================================\n   STORAGE"
     assert marker in js, "marcador STORAGE não encontrado em app.js"
-    js = js.replace(marker, read("crypto.js") + "\n\n" + read("vehicles.js") + "\n\n" + read("expert.js") + "\n\n" + read("sos.js") + "\n\n" + read("photos.js") + "\n\n" + read("repairs.js") + "\n\n" + read("legal.js") + "\n\n" + read("tomtom.js") + "\n\n" + read("autocomplete.js") + "\n\n" + read("voice.js") + "\n\n" + marker, 1)
+    js = js.replace(marker, read("crypto.js") + "\n\n" + read("vehicles.js") + "\n\n" + read("expert.js") + "\n\n" + read("sos.js") + "\n\n" + read("photos.js") + "\n\n" + read("repairs.js") + "\n\n" + read("legal.js") + "\n\n" + read("tomtom.js") + "\n\n" + read("autocomplete.js") + "\n\n" + read("voice.js") + "\n\n" + read("speedlimit.js") + "\n\n" + marker, 1)
     html = (
         HEAD
         + "<style>\n" + read("vendor/leaflet.css") + "\n</style>\n"

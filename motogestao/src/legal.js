@@ -5,7 +5,7 @@
    Ao mudar o texto de forma relevante, troque LEGAL.version: o app pede o aceite de novo.
    ===================================================== */
 const LEGAL = {
-  version: '2026-12-13.3',  // .2: TomTom (trânsito, opcional); .3: Photon (sugestões da busca)
+  version: '2026-12-13.4',  // .2: TomTom (trânsito, opcional); .3: Photon (sugestões da busca); .4: limite da via (Overpass)
   // Preencha antes de publicar (aparecem nos termos e na política):
   owner: '',    // nome ou razão social do responsável pelo app
   cnpj: '',     // CNPJ (ou deixe vazio se for pessoa física)
@@ -20,7 +20,7 @@ const LEGAL_THIRD = [
   ['Busca de endereço', 'Nominatim / OpenStreetMap', 'nominatim.openstreetmap.org', 'O texto que você busca e seu IP.', 'https://osmfoundation.org/wiki/Privacy_Policy'],
   ['Cálculo de rota', 'FOSSGIS (OSRM)', 'routing.openstreetmap.de', 'Origem, destino, pontos de passagem e seu IP.', 'https://www.fossgis.de'],
   ['Trânsito ao vivo, rota com trânsito e sugestões da busca (só se você cadastrar a sua chave)', 'TomTom', 'api.tomtom.com', 'A área do mapa que você vê, origem, destino, pontos de passagem, o texto da busca, sua posição aproximada, a sua chave e seu IP.', 'https://www.tomtom.com/legal/'],
-  ['Postos, radares e paradas no caminho', 'Overpass API (e servidores reserva)', 'overpass-api.de, maps.mail.ru, overpass.private.coffee', 'A área ao redor da rota e seu IP.', 'https://overpass-api.de']
+  ['Postos, radares e paradas no caminho; limite de velocidade da via (gravando a viagem)', 'Overpass API (e servidores reserva)', 'overpass-api.de, maps.mail.ru, overpass.private.coffee', 'A área ao redor da rota ou da sua posição (aproximada, cerca de 100 m) e seu IP.', 'https://overpass-api.de']
 ];
 const LEGAL_LINKS = 'Google (Maps, busca e Shopping), Waze, OsmAnd, YouTube, Mercado Livre, Amazon, Magazine Luiza, Loja do Mecânico, Honda, Yamaha e Reclame Aqui';
 const LEGAL_LICENSES = [

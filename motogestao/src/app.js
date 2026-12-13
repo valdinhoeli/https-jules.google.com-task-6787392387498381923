@@ -1,7 +1,7 @@
 /* =====================================================
-   MotoGestão PRO v9.7 — manutenção e gastos de motos e carros
+   MotoGestão PRO v9.8 — manutenção e gastos de motos e carros
    ===================================================== */
-const APP_VERSION = '9.7';
+const APP_VERSION = '9.8';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -15,6 +15,8 @@ const DEFAULT_SETTINGS = {
   workMinSpeed: 10,   // modo trabalho: marca o percurso acima desta velocidade (km/h)
   radarAlert: true,
   voiceNav: true,     // navegação por voz em português
+  speedAlert: true,   // aviso de excesso de velocidade (limite da via / radar)
+  speedMax: 0,        // limite pessoal em km/h (0 = sem)
   tomtomKey: ''       // chave (API key) grátis da TomTom: trânsito ao vivo e rota com trânsito (opcional)
 };
 
@@ -3147,6 +3149,8 @@ function saveSettings(e) {
     workMinSpeed: Math.max(3, Math.min(60, num('setWorkSpeed') || DEFAULT_SETTINGS.workMinSpeed)),
     radarAlert: $('setRadarAlert').checked,
     voiceNav: $('setVoiceNav') ? $('setVoiceNav').checked : s.voiceNav !== false,
+    speedAlert: $('setSpeedAlert') ? $('setSpeedAlert').checked : s.speedAlert !== false,
+    speedMax: $('setSpeedMax') ? Math.max(0, Math.min(250, Math.round(num('setSpeedMax')))) : +s.speedMax || 0,
     tank: num('setTank'),
     fuelPrice: num('setFuel'),
     consumption: num('setCons') || DEFAULT_SETTINGS.consumption,
@@ -3183,6 +3187,8 @@ function loadSettingsForm() {
   set('setTomtomKey', s.tomtomKey || '');
   if ($('setRadarAlert')) $('setRadarAlert').checked = s.radarAlert !== false;
   if ($('setVoiceNav')) $('setVoiceNav').checked = s.voiceNav !== false;
+  if ($('setSpeedAlert')) $('setSpeedAlert').checked = s.speedAlert !== false;
+  set('setSpeedMax', +s.speedMax ? s.speedMax : '');
   if ($('setProfileHint') && !isCar()) { const pr = motoProfile(); $('setProfileHint').textContent = `Reconhecida como ${pr.cc} cc (${pr.ccFrom}) • ${MOTO_TYPES[pr.type]}. Usado na velocidade ideal e nas dicas do Especialista.`; }
   set('setFuel', s.fuelPrice);
   set('setCons', s.consumption);
@@ -5094,15 +5100,16 @@ function updateSpeedHud() {
   box.classList.toggle('hidden', !show);
   updateRadarAlert(near, spd);
   if (!show) return;
-  const ideal = idealSpeed(), v = Math.round(spd), limit = near && near.r.max;
+  const road = speedAlertTick(spd, near); // limite da via (OpenStreetMap) e aviso por voz
+  const ideal = idealSpeed(), v = Math.round(spd), limit = (near && near.r.max) || (road && road.max) || 0, personal = +APP.settings.speedMax || 0;
   $('gmSpdVal').textContent = v;
-  const cls = limit && v > limit + 2 ? 'over' : v > ideal.top ? 'fast' : v > ideal.max ? 'warn' : 'ok';
+  const cls = (limit && v > limit + 2) || (personal && v > personal) ? 'over' : v > ideal.top ? 'fast' : v > ideal.max ? 'warn' : 'ok';
   const el = $('gmSpd');
   el.className = 'gm-spd ' + cls;
   el.title = `Ideal para ${profName()}: ${ideal.min}–${ideal.max} km/h`;
   const lim = $('gmLimit');
   lim.classList.toggle('hidden', !limit);
-  if (limit) lim.textContent = limit;
+  if (limit) { lim.textContent = limit; lim.title = near && near.r.max ? 'Limite do radar' : 'Limite da via' + (road && road.name ? ': ' + road.name : ''); }
 }
 function updateRadarAlert(near, spd) {
   const el = $('gmAlert');

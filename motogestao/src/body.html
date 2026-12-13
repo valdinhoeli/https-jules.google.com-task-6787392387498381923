@@ -682,6 +682,9 @@
           <label class="checkbox"><input type="checkbox" id="setRadarAlert"> 📷 Avisar radares e lombadas eletrônicas no caminho</label>
           <div class="voice-row"><label class="checkbox" style="margin:0"><input type="checkbox" id="setVoiceNav"> 🔊 Navegação por voz em português</label><button type="button" class="btn btn-sm btn-secondary" onclick="testVoice()">▶️ Testar</button></div>
           <p class="hint" id="voiceStatus" style="margin:0 0 var(--sp-2)"></p>
+          <label class="checkbox"><input type="checkbox" id="setSpeedAlert"> 🚨 Avisar excesso de velocidade (limite da via e radares)</label>
+          <div class="form-group" style="margin-bottom:var(--sp-2)"><label class="form-label" for="setSpeedMax">Meu limite (km/h, opcional)</label><input type="number" inputmode="numeric" class="form-control" id="setSpeedMax" min="0" max="250" placeholder="Ex.: 100 — vazio = só o limite da via"></div>
+          <p class="hint" style="margin:0 0 var(--sp-2)">Avisa por voz e na tela quando você passa do limite por alguns segundos, gravando a viagem. O limite da via vem do OpenStreetMap: pode faltar ou estar desatualizado, então respeite sempre as placas.</p>
           <label class="checkbox" style="margin:0"><input type="checkbox" id="setAutoNight"> 🌙 Tema escuro automático à noite (18h–6h)</label>
         </div>
         <div class="card">
@@ -748,7 +751,7 @@
   <div class="drawer-header">
     <div class="drawer-brand">
       <span class="drawer-brand-icon">🏍️</span>
-      <div><h2>MotoGestão PRO</h2><small>v9.7 • Manutenção e gastos</small></div>
+      <div><h2>MotoGestão PRO</h2><small>v9.8 • Manutenção e gastos</small></div>
     </div>
     <div class="drawer-user">
       <div class="drawer-user-greeting" id="drawerMoto">Olá!</div>
