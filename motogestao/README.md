@@ -1,4 +1,4 @@
-# 🏍️🚗 MotoGestão PRO v9.0
+# 🏍️🚗 MotoGestão PRO v9.1
 
 App para controlar a **manutenção e os gastos das suas motos e carros**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
@@ -6,13 +6,34 @@ Funciona offline e os dados ficam somente no aparelho. A internet só é usada n
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v9.0.apk`](dist/MotoGestaoPRO-v9.0.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v9.1.apk`](dist/MotoGestaoPRO-v9.1.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v9.0
+## 🆕 O que mudou na v9.1
+
+**📜 Termos de Uso e Política de Privacidade** (☰ Menu → Termos e privacidade, Configurações e tela de cadastro)
+- Escritos para o que o app faz hoje: gratuito, sem assinatura, sem anúncios, sem rastreadores, sem
+  marketing, sem uso dos dados para treinar IA, e com tudo guardado no aparelho.
+- **Aceite obrigatório** no cadastro, com caixinha e links para ler os termos. O app registra a data, a
+  versão aceita e a idade declarada (18+ ou menor com autorização do responsável).
+- Quem já usava o app aceita uma vez ao abrir. Se os termos mudarem, o app pede o aceite de novo, e o
+  histórico de aceites fica guardado (e vai no backup).
+- **Seus dados** (Configurações): 📥 baixar os dados (backup) e 🗑️ apagar todos os dados do app no
+  aparelho (contas, veículos, registros, viagens e fotos).
+- A Política lista os **serviços de terceiros** que recebem algum dado ao usar o mapa, a busca, as rotas e
+  os radares, e as **licenças de código aberto** (Leaflet, MapLibre, OpenStreetMap/ODbL).
+- Avisos claros: não mexer no celular dirigindo, radares e limites podem estar desatualizados, estimativas e
+  dicas não substituem o mecânico, lojas e links são de terceiros (sem comissão), sem promessa de
+  funcionamento ininterrupto.
+
+> **Antes de publicar na loja:** preencha em `src/legal.js` (objeto `LEGAL`) o nome ou razão social, o
+> CNPJ (se houver), o endereço e o e-mail de contato de privacidade e denúncias. Enquanto estiverem vazios,
+> os termos dizem que esses dados "serão informados aqui". Recomenda-se a revisão por um advogado.
+
+## O que mudou na v9.0
 
 **🚘 Vários veículos: motos e carros**
 - Toque no veículo no topo da tela (ou em ☰ Menu → 🚘 Meus veículos) para **trocar** ou **adicionar** outro.

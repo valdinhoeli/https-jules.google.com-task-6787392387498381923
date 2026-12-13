@@ -30,7 +30,7 @@ const photo = (name, colors, w = 2400, h = 1600) => ({ name, mimeType: 'image/pn
   await p.goto(URL);
   await p.evaluate(() => { localStorage.clear(); indexedDB.deleteDatabase('mg5_photos'); }); await p.reload();
   await p.click('.auth-tab:nth-child(2)');
-  await p.fill('#regName', 'Ana'); await p.fill('#regEmail', 'ana@x.com'); await p.fill('#regPass', 'segredo1');
+  await p.fill('#regName', 'Ana'); await p.fill('#regEmail', 'ana@x.com'); await p.fill('#regPass', 'segredo1'); await p.check('input[name=regAge][value=adult]'); await p.check('#regTerms');
   await p.click('#registerForm button[type=submit]');
   await p.waitForTimeout(150);
   await p.evaluate(() => { Object.assign(APP.settings, { model: 'Honda CG 160 Fan', year: 2020, currentKm: 12000 }); persist(); });

@@ -33,7 +33,7 @@ function png(w, h, [r, g, b]) {
   await p.goto(URL);
   await p.evaluate(() => localStorage.clear()); await p.reload();
   await p.click('.auth-tab:nth-child(2)');
-  await p.fill('#regName', 'Ana'); await p.fill('#regEmail', 'ana@x.com'); await p.fill('#regPass', 'segredo1');
+  await p.fill('#regName', 'Ana'); await p.fill('#regEmail', 'ana@x.com'); await p.fill('#regPass', 'segredo1'); await p.check('input[name=regAge][value=adult]'); await p.check('#regTerms');
   await p.click('#registerForm button[type=submit]');
   await p.waitForTimeout(150);
 

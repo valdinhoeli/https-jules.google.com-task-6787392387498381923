@@ -55,6 +55,18 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
   assert(!(await p.isVisible('#app')), 'senha errada bloqueia login');
   await p.fill('#loginPass', 'velha123'); await p.click('#loginForm button[type=submit]');
   assert(await p.isVisible('#app'), 'login com senha correta');
+  // quem já usava o app (sem aceite registrado) precisa aceitar os termos para continuar
+  await p.waitForTimeout(150);
+  const gate = await p.evaluate(() => ({ open: $('modalConsent').classList.contains('active'), txt: $('consentBody').textContent }));
+  assert(gate.open && gate.txt.includes('Termos') && gate.txt.includes('gratuito'), 'usuário antigo vê os termos e precisa aceitar');
+  await p.evaluate(() => document.querySelector('#modalConsent').click()); // tocar fora não fecha
+  assert(await p.evaluate(() => $('modalConsent').classList.contains('active')), 'tocar fora não fecha o aceite');
+  await p.click('#modalConsent button[type=submit]'); await p.waitForTimeout(100);
+  assert(await p.evaluate(() => $('modalConsent').classList.contains('active') && !APP.legal), 'sem marcar, não aceita');
+  await p.check('#consentForm input[name=cAge][value=adult]'); await p.check('#cTerms');
+  await p.click('#modalConsent button[type=submit]'); await p.waitForTimeout(100);
+  const lg = await p.evaluate(() => ({ open: $('modalConsent').classList.contains('active'), legal: APP.legal, ver: LEGAL.version, saved: JSON.parse(localStorage.getItem('mg5_state')).legal }));
+  assert(!lg.open && lg.legal.version === lg.ver && lg.legal.age === 'adult' && lg.legal.history[0].via === 'atualizacao' && lg.saved && lg.saved.acceptedAt === lg.legal.acceptedAt, 'aceite registrado com data, versão e idade');
   const uiText = await p.evaluate(() => [...document.querySelectorAll('.page, .drawer, .tabbar, .modal')].map(e => e.textContent).join(' '));
   assert(!/corrida|uber|ifood|mototax|entrega|MEI\b/i.test(uiText), 'nenhuma menção a corridas/apps/iFood/MEI na interface');
 

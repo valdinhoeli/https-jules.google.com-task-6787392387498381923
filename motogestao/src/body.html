@@ -4,7 +4,7 @@
     <div class="auth-logo">
       <span class="auth-logo-icon">🏍️</span>
       <h1>MotoGestão PRO</h1>
-      <p>Manutenção e gastos da sua moto</p>
+      <p>Manutenção e gastos das suas motos e carros</p>
       <p style="margin-top:6px">🔒 Seus dados ficam somente neste aparelho</p>
     </div>
     <div class="cred-info hidden" id="credBox">
@@ -26,8 +26,16 @@
       <div class="form-group"><label class="form-label">👤 Nome</label><input type="text" class="form-control" id="regName" required></div>
       <div class="form-group"><label class="form-label">📧 E-mail</label><input type="email" class="form-control" id="regEmail" required autocomplete="email"></div>
       <div class="form-group"><label class="form-label">🔒 Senha</label><input type="password" class="form-control" id="regPass" required minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres"></div>
+      <div class="legal-consent">
+        <div class="form-label">🎂 Idade</div>
+        <label class="radio"><input type="radio" name="regAge" value="adult" required> Tenho 18 anos ou mais</label>
+        <label class="radio"><input type="radio" name="regAge" value="minor"> Tenho menos de 18 e meu responsável legal leu os termos e autorizou</label>
+        <label class="checkbox"><input type="checkbox" id="regTerms" required> <span>Li e aceito os <a href="#" onclick="openLegal('terms');return false">Termos de Uso</a> e a <a href="#" onclick="openLegal('privacy');return false">Política de Privacidade</a></span></label>
+      </div>
       <button type="submit" class="btn btn-primary btn-block btn-lg">✅ Criar Conta</button>
+      <p class="hint text-center" style="margin:var(--sp-2) 0 0">Gratuito, sem anúncios e sem propaganda por e-mail.</p>
     </form>
+    <p class="auth-legal"><a href="#" onclick="openLegal('terms');return false">Termos de Uso</a> • <a href="#" onclick="openLegal('privacy');return false">Privacidade</a></p>
   </div>
 </div>
 
@@ -577,6 +585,10 @@
       <div id="repairsContent"></div>
     </section>
 
+    <section class="page" id="page-legal">
+      <div id="legalContent"></div>
+    </section>
+
     <section class="page" id="page-backup">
       <div class="page-header">
         <h1 class="page-title">💾 Backup</h1>
@@ -683,6 +695,15 @@
           <button type="submit" class="btn btn-secondary btn-block">👤 Atualizar Perfil</button>
         </form>
       </div>
+      <div class="card">
+        <div class="settings-section">🔒 Seus dados e privacidade</div>
+        <p class="hint" style="margin:0 0 var(--sp-3)">Seus dados ficam só neste aparelho. Você pode baixá-los ou apagar tudo quando quiser.</p>
+        <div class="legal-acts">
+          <button type="button" class="btn btn-secondary" onclick="navigateTo('legal')">📜 Termos e privacidade</button>
+          <button type="button" class="btn btn-secondary" onclick="downloadJSON()">📥 Baixar meus dados</button>
+          <button type="button" class="btn btn-danger" onclick="deleteAllMyData()">🗑️ Apagar todos os dados</button>
+        </div>
+      </div>
       <p class="text-center hint" style="margin-top:var(--sp-4)" id="appVersion"></p>
     </section>
 
@@ -707,7 +728,7 @@
   <div class="drawer-header">
     <div class="drawer-brand">
       <span class="drawer-brand-icon">🏍️</span>
-      <div><h2>MotoGestão PRO</h2><small>v9.0 • Manutenção e gastos</small></div>
+      <div><h2>MotoGestão PRO</h2><small>v9.1 • Manutenção e gastos</small></div>
     </div>
     <div class="drawer-user">
       <div class="drawer-user-greeting" id="drawerMoto">Olá!</div>
@@ -743,6 +764,7 @@
     <button class="drawer-nav-item" data-page="achievements" onclick="navigateTo('achievements');toggleDrawer()"><span class="drawer-nav-icon">🏆</span> Conquistas</button>
     <div class="drawer-section">Dados</div>
     <button class="drawer-nav-item" data-page="backup" onclick="navigateTo('backup');toggleDrawer()"><span class="drawer-nav-icon">💾</span> Backup</button>
+    <button class="drawer-nav-item" data-page="legal" onclick="navigateTo('legal');toggleDrawer()"><span class="drawer-nav-icon">📜</span> Termos e privacidade</button>
     <button class="drawer-nav-item" data-page="settings" onclick="navigateTo('settings');toggleDrawer()"><span class="drawer-nav-icon">⚙️</span> Configurações</button>
   </nav>
   <div class="drawer-footer">
@@ -1098,6 +1120,31 @@
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" onclick="openVehicles()">Cancelar</button>
         <button type="submit" class="btn btn-primary">💾 Adicionar e usar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalLegal">
+  <div class="modal legal-modal">
+    <div class="modal-header"><h3 class="modal-title">📜 Termos e privacidade</h3><button class="modal-close" onclick="closeModal('modalLegal')">✕</button></div>
+    <div id="legalModalBody" class="legal-scroll"></div>
+    <button type="button" class="btn btn-primary btn-block" style="margin-top:var(--sp-3)" onclick="closeModal('modalLegal')">Fechar</button>
+  </div>
+</div>
+
+<div class="modal-overlay modal-lock" id="modalConsent">
+  <div class="modal legal-modal">
+    <div class="modal-header"><h3 class="modal-title" id="consentTitle">📜 Termos de Uso e Privacidade</h3></div>
+    <p class="hint" style="margin:0 0 var(--sp-2)">Para continuar usando o app, leia e aceite. Resumo: o app é gratuito, seus dados ficam só no aparelho e não são vendidos nem usados para propaganda.</p>
+    <div id="consentBody" class="legal-scroll"></div>
+    <form id="consentForm" onsubmit="acceptConsent(event)" class="legal-consent">
+      <label class="radio"><input type="radio" name="cAge" value="adult" required> Tenho 18 anos ou mais</label>
+      <label class="radio"><input type="radio" name="cAge" value="minor"> Tenho menos de 18 e meu responsável legal autorizou</label>
+      <label class="checkbox"><input type="checkbox" id="cTerms" required> Li e aceito os Termos de Uso e a Política de Privacidade</label>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="declineConsent()">Sair</button>
+        <button type="submit" class="btn btn-primary">✅ Aceitar e continuar</button>
       </div>
     </form>
   </div>

@@ -22,7 +22,7 @@ const assert = (c, m) => { if (!c) { console.log('❌', m); process.exitCode = 1
   await p.goto('http://127.0.0.1:8765/index.html');
   await p.evaluate(() => localStorage.clear()); await p.reload();
   await p.click('.auth-tab:nth-child(2)');
-  await p.fill('#regName', 'Maria'); await p.fill('#regEmail', 'maria@x.com'); await p.fill('#regPass', 'segredo1');
+  await p.fill('#regName', 'Maria'); await p.fill('#regEmail', 'maria@x.com'); await p.fill('#regPass', 'segredo1'); await p.check('input[name=regAge][value=adult]'); await p.check('#regTerms');
   await p.click('#registerForm button[type=submit]');
   await p.waitForTimeout(50);
   const calls = () => p.evaluate(() => window.__calls.splice(0));

@@ -15,8 +15,8 @@ android {
         applicationId 'com.motogestao.pro'
         minSdk 24
         targetSdk 35
-        versionCode 21
-        versionName '9.0'
+        versionCode 22
+        versionName '9.1'
     }
 
     signingConfigs {

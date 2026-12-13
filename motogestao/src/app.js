@@ -1,7 +1,7 @@
 /* =====================================================
-   MotoGestão PRO v9.0 — manutenção e gastos de motos e carros
+   MotoGestão PRO v9.1 — manutenção e gastos de motos e carros
    ===================================================== */
-const APP_VERSION = '9.0';
+const APP_VERSION = '9.1';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -44,6 +44,7 @@ const APP = {
   vehicles: [],        // [{ id, kind: 'moto'|'carro', name }]
   activeVehicle: 0,    // id do veículo cujos dados estão nos campos acima
   garage: {},          // dados dos outros veículos (vehicles.js)
+  legal: null,         // aceite dos termos: { version, acceptedAt, age, history } (legal.js)
   folder: null
 };
 const TRANSIENT_KEYS = ['user', 'folder'];
@@ -243,6 +244,7 @@ function getStateData() {
 
 let folderSaveTimer = null;
 function persist() {
+  if (window.__wiped) return; // dados apagados pelo usuário: não grava de novo
   try {
     localStorage.setItem('mg5_state', JSON.stringify(getStateData()));
   } catch (e) {
@@ -525,7 +527,7 @@ function showApp() {
   const name = APP.user?.name || 'M';
   $('userName').textContent = name;
   $('drawerUserName').textContent = name;
-  setTimeout(() => { renderAll(); maybeAutoBackup(); syncReminders(); initRides(); }, 0);
+  setTimeout(() => { renderAll(); maybeAutoBackup(); syncReminders(); initRides(); legalGate(); }, 0);
 }
 
 function renderAll() {
@@ -552,7 +554,7 @@ function renderAll() {
 }
 
 /* =====================================================
-   AUTH (contas locais com senha criptografada - SHA-256 + salt)
+   AUTH (contas locais; senha guardada como hash SHA-256 com salt)
    ===================================================== */
 function getAccounts() {
   try { return JSON.parse(localStorage.getItem('mg5_accounts')) || {}; } catch (e) { return {}; }
@@ -639,11 +641,14 @@ function handleRegister(e) {
   const name = $('regName').value.trim();
   const email = $('regEmail').value.trim();
   const pass = $('regPass').value;
+  const age = (document.querySelector('#registerForm input[name="regAge"]:checked') || {}).value;
+  if (!$('regTerms').checked || !age) { showToast('Para criar a conta, aceite os termos e informe a sua idade', 'warning'); return; }
   if (pass.length < 6) { showToast('Senha deve ter 6+ caracteres', 'error'); return; }
   if (getAccounts()[email.toLowerCase()]) { showToast('E-mail já cadastrado. Faça login.', 'warning'); return; }
   const account = createAccount(name, email, pass);
   e.target.reset();
   loginAs(account, true);
+  recordConsent(age, 'cadastro'); // registra quando e o que foi aceito
   showToast('Conta criada! Cadastre sua moto em Configurações.', 'success');
   vibrate([50, 50, 50]);
 }
@@ -722,6 +727,7 @@ const PAGE_INFO = {
   pdf: { title: 'PDF', sub: 'Relatório' },
   achievements: { title: 'Conquistas', sub: 'Progresso' },
   backup: { title: 'Backup', sub: 'Dados' },
+  legal: { title: 'Termos e privacidade', sub: 'Seus direitos e seus dados' },
   shops: { title: 'Lojas de peças', sub: 'Comprar com segurança' },
   repairs: { title: 'Manual de reparos', sub: 'Faça você mesmo' },
   settings: { title: 'Configurações', sub: 'Moto e perfil' }
@@ -735,6 +741,7 @@ const PAGE_RENDERERS = {
   expert: renderExpert,
   sos: renderSos,
   shops: renderShops,
+  legal: () => { legalTab = 'terms'; renderLegal(); },
   repairs: renderRepairs,
   stations: renderStations,
   rides: renderRides,
@@ -5121,7 +5128,7 @@ function closeModal(id) {
 }
 
 document.addEventListener('click', e => {
-  if (e.target.classList && e.target.classList.contains('modal-overlay')) e.target.classList.remove('active');
+  if (e.target.classList && e.target.classList.contains('modal-overlay') && !e.target.classList.contains('modal-lock')) e.target.classList.remove('active');
 });
 
 function showToast(message, type = 'info') {
