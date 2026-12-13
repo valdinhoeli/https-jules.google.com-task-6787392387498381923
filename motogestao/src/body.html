@@ -20,6 +20,7 @@
       <div class="form-group"><label class="form-label">🔒 Senha</label><input type="password" class="form-control" id="loginPass" required autocomplete="current-password"></div>
       <label class="checkbox"><input type="checkbox" id="rememberMe" checked> Manter conectado</label>
       <button type="submit" class="btn btn-primary btn-block btn-lg">🚀 Entrar</button>
+      <button type="button" class="btn btn-secondary btn-block btn-lg bio-login hidden" id="bioLoginBtn" onclick="loginWithBio()">👆 Entrar com a digital</button>
       <button type="button" class="link-btn" onclick="openResetPassword()">Esqueci minha senha</button>
     </form>
     <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
@@ -36,6 +37,22 @@
       <p class="hint text-center" style="margin:var(--sp-2) 0 0">Gratuito, sem anúncios e sem propaganda por e-mail.</p>
     </form>
     <p class="auth-legal"><a href="#" onclick="openLegal('terms');return false">Termos de Uso</a> • <a href="#" onclick="openLegal('privacy');return false">Privacidade</a></p>
+  </div>
+</div>
+
+<!-- ===== BLOQUEIO PELA IMPRESSÃO DIGITAL ===== -->
+<div class="lock-screen hidden" id="lockScreen" role="dialog" aria-modal="true" aria-label="App bloqueado">
+  <div class="lock-card">
+    <div class="lock-logo">🏍️🔒</div>
+    <h2>MotoGestão PRO</h2>
+    <p>Olá, <b id="lockName"></b></p>
+    <button type="button" class="lock-finger" onclick="unlockBio()" aria-label="Desbloquear com a digital"><span>👆</span>Desbloquear</button>
+    <p class="lock-msg" id="lockMsg" role="status"></p>
+    <form id="lockPassBox" class="hidden" onsubmit="unlockWithPassword(event)">
+      <div class="form-group"><label class="form-label" for="lockPass">🔒 Senha da conta</label><input type="password" class="form-control" id="lockPass" autocomplete="current-password" required></div>
+      <button type="submit" class="btn btn-primary btn-block">Entrar com a senha</button>
+    </form>
+    <div class="lock-links"><button type="button" class="link-btn" onclick="showLockPassword('')">Usar senha</button> • <button type="button" class="link-btn" onclick="lockLogout()">Sair da conta</button></div>
   </div>
 </div>
 
@@ -717,6 +734,10 @@
           <p class="hint">Deixe as senhas em branco para alterar só o nome.</p>
           <button type="submit" class="btn btn-secondary btn-block">👤 Atualizar Perfil</button>
         </form>
+        <div class="bio-row android-only">
+          <label class="checkbox" style="margin:0"><input type="checkbox" id="setBio" onchange="toggleBio(this)"> 👆 Pedir a impressão digital para abrir o app</label>
+          <p class="hint" id="bioHint" style="margin:4px 0 0"></p>
+        </div>
       </div>
       <div class="card">
         <div class="settings-section">🔒 Seus dados e privacidade</div>
@@ -751,7 +772,7 @@
   <div class="drawer-header">
     <div class="drawer-brand">
       <span class="drawer-brand-icon">🏍️</span>
-      <div><h2>MotoGestão PRO</h2><small>v9.8 • Manutenção e gastos</small></div>
+      <div><h2>MotoGestão PRO</h2><small>v9.9 • Manutenção e gastos</small></div>
     </div>
     <div class="drawer-user">
       <div class="drawer-user-greeting" id="drawerMoto">Olá!</div>
@@ -1170,6 +1191,18 @@
         <button type="submit" class="btn btn-primary">✅ Aceitar e continuar</button>
       </div>
     </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalExit">
+  <div class="modal exit-modal">
+    <div class="modal-header"><h3 class="modal-title">🚪 Sair do MotoGestão?</h3></div>
+    <p style="margin:0 0 var(--sp-2)">Deseja mesmo sair do aplicativo?</p>
+    <p class="hint" id="exitNote" style="margin:0"></p>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('modalExit')">Ficar</button>
+      <button type="button" class="btn btn-danger" onclick="exitApp()">Sair</button>
+    </div>
   </div>
 </div>
 

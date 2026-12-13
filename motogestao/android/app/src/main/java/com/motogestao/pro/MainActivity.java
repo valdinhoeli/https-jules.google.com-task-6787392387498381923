@@ -52,6 +52,8 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.biometric.BiometricManager;
+import androidx.biometric.BiometricPrompt;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
@@ -835,6 +837,46 @@ public class MainActivity extends AppCompatActivity {
         else am.abandonAudioFocus(null);
     }
 
+    /* ---------- impressão digital (BiometricPrompt) ---------- */
+    private static final int BIO_AUTH = BiometricManager.Authenticators.BIOMETRIC_WEAK;
+
+    private String bioStatusNow() {
+        switch (BiometricManager.from(this).canAuthenticate(BIO_AUTH)) {
+            case BiometricManager.BIOMETRIC_SUCCESS: return "ok";
+            case BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED: return "unenrolled";
+            case BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE: return "none";
+            default: return "unavailable";
+        }
+    }
+
+    private void sendBioResult(String id, String res) {
+        webView.evaluateJavascript("window.__bioResult&&window.__bioResult(" + JSONObject.quote(id) + "," + JSONObject.quote(res) + ")", null);
+    }
+
+    private void startBioPrompt(String id, String title, String subtitle) {
+        BiometricPrompt prompt = new BiometricPrompt(this, ContextCompat.getMainExecutor(this), new BiometricPrompt.AuthenticationCallback() {
+            @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) { sendBioResult(id, "ok"); }
+            @Override public void onAuthenticationError(int code, CharSequence msg) {
+                String res;
+                if (code == BiometricPrompt.ERROR_NEGATIVE_BUTTON) res = "fallback";           // "Usar senha"
+                else if (code == BiometricPrompt.ERROR_USER_CANCELED || code == BiometricPrompt.ERROR_CANCELED) res = "cancel";
+                else if (code == BiometricPrompt.ERROR_LOCKOUT || code == BiometricPrompt.ERROR_LOCKOUT_PERMANENT) res = "lockout";
+                else res = "error";
+                sendBioResult(id, res);
+            }
+            // dedo não reconhecido: o próprio aviso do Android pede para tentar de novo
+            @Override public void onAuthenticationFailed() {}
+        });
+        BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
+                .setTitle(title == null || title.isEmpty() ? getString(R.string.app_name) : title)
+                .setSubtitle(subtitle == null ? "" : subtitle)
+                .setNegativeButtonText("Usar senha")
+                .setAllowedAuthenticators(BIO_AUTH)
+                .setConfirmationRequired(false)
+                .build();
+        prompt.authenticate(info);
+    }
+
     /** Métodos expostos ao JavaScript como window.AndroidBridge */
     public class Bridge {
 
@@ -942,6 +984,23 @@ public class MainActivity extends AppCompatActivity {
                 printWebView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
             });
         }
+
+        /** "ok", "unenrolled" (sem digital cadastrada), "none" (sem leitor) ou "unavailable" */
+        @JavascriptInterface
+        public String bioStatus() { return bioStatusNow(); }
+
+        /** Pede a digital; responde em window.__bioResult(id, "ok"|"fallback"|"cancel"|"lockout"|"error"|"unavailable") */
+        @JavascriptInterface
+        public void bioAuth(String id, String title, String subtitle) {
+            runOnUiThread(() -> {
+                if (!"ok".equals(bioStatusNow())) { sendBioResult(id, "unavailable"); return; }
+                try { startBioPrompt(id, title, subtitle); } catch (Exception e) { sendBioResult(id, "error"); }
+            });
+        }
+
+        /** Fecha o app (depois de a pessoa confirmar); a gravação da viagem continua no serviço */
+        @JavascriptInterface
+        public void exitApp() { runOnUiThread(() -> finish()); }
 
         /** Fala o texto em português (navegação por voz). flush = interrompe o que estiver falando. */
         @JavascriptInterface

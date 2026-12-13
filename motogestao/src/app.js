@@ -1,7 +1,7 @@
 /* =====================================================
-   MotoGestão PRO v9.8 — manutenção e gastos de motos e carros
+   MotoGestão PRO v9.9 — manutenção e gastos de motos e carros
    ===================================================== */
-const APP_VERSION = '9.8';
+const APP_VERSION = '9.9';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -369,6 +369,7 @@ function loadFromStorage() {
     if (user) {
       APP.user = JSON.parse(user);
       showApp();
+      lockApp(); // impressão digital ligada: pede a digital antes de mostrar os dados
     }
   } catch (e) {}
   applyTheme(APP.theme, false);
@@ -659,6 +660,7 @@ function handleRegister(e) {
 }
 
 function checkCredentials() {
+  updateBioLoginBtn();
   const email = localStorage.getItem('mg5_last_email');
   if (email) {
     $('credBox').classList.remove('hidden');
@@ -868,6 +870,7 @@ function setupKeyboardShortcuts() {
 function handleAndroidBack() {
   const openModals = document.querySelectorAll('.modal-overlay.active');
   if (openModals.length) { openModals[openModals.length - 1].classList.remove('active'); return true; }
+  if (lockActive()) return askExit() || true; // bloqueado pela digital: voltar só pergunta se quer sair
   if ($('drawer').classList.contains('active')) { toggleDrawer(); return true; }
   if ($('tmResults') && !$('tmResults').classList.contains('hidden')) { closeResults(); return true; }
   if (currentPage === 'rides') {
@@ -878,9 +881,9 @@ function handleAndroidBack() {
     // rota pesquisada e viagem não iniciada: voltar cancela a rota (navegando, só pelo ✕)
     if (tm.plan && !tripRecorder().status().active) { cancelRoute(); return true; }
   }
-  if (!APP.user) return false;
+  if (!APP.user) return askExit();
   if (currentPage !== 'dashboard') { navigateTo('dashboard'); return true; }
-  return false;
+  return askExit(); // no Painel: pergunta se deseja sair do app
 }
 window.handleAndroidBack = handleAndroidBack;
 window.APP = APP;
@@ -3188,6 +3191,7 @@ function loadSettingsForm() {
   if ($('setRadarAlert')) $('setRadarAlert').checked = s.radarAlert !== false;
   if ($('setVoiceNav')) $('setVoiceNav').checked = s.voiceNav !== false;
   if ($('setSpeedAlert')) $('setSpeedAlert').checked = s.speedAlert !== false;
+  renderBioSetting();
   set('setSpeedMax', +s.speedMax ? s.speedMax : '');
   if ($('setProfileHint') && !isCar()) { const pr = motoProfile(); $('setProfileHint').textContent = `Reconhecida como ${pr.cc} cc (${pr.ccFrom}) • ${MOTO_TYPES[pr.type]}. Usado na velocidade ideal e nas dicas do Especialista.`; }
   set('setFuel', s.fuelPrice);

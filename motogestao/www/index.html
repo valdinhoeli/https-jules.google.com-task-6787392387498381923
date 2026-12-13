@@ -1494,6 +1494,25 @@ body.land .gm.navigating .gm-side{top:120px}
 /* ---- navegação por voz ---- */
 .gm-voice{font-size:20px}
 .voice-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 4px}
+
+/* ---- impressão digital e sair ---- */
+.android-only{display:none}
+body.is-android .android-only{display:block}
+.bio-row{margin-top:var(--sp-3);padding-top:var(--sp-3);border-top:1px solid var(--divider)}
+.bio-login{margin-top:var(--sp-2)}
+.lock-screen{position:fixed;inset:0;z-index:5000;background:linear-gradient(160deg,var(--c-primary),var(--c-primary-dark));display:flex;align-items:center;justify-content:center;padding:24px;padding-top:calc(24px + var(--sat))}
+.lock-card{width:100%;max-width:360px;background:var(--surface);color:var(--text);border-radius:24px;padding:28px 22px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.lock-logo{font-size:40px}
+.lock-card h2{margin:6px 0 2px;font-size:20px}
+.lock-card p{margin:0 0 var(--sp-3);color:var(--text-2)}
+.lock-finger{display:inline-flex;flex-direction:column;align-items:center;gap:6px;border:0;background:var(--muted);color:var(--text);border-radius:22px;padding:18px 28px;font-size:15px;font-weight:700;cursor:pointer;margin:6px 0 4px}
+.lock-finger span{font-size:46px;line-height:1}
+.lock-finger:active{transform:scale(.96)}
+.lock-msg{min-height:20px;font-size:14px;color:var(--c-danger)!important}
+.lock-links{margin-top:var(--sp-3);font-size:14px;color:var(--text-3)}
+.lock-links .link-btn{display:inline;padding:4px}
+body.locked .app,body.locked .fab{visibility:hidden}
+.exit-modal{max-width:380px}
 </style>
 </head>
 <body>
@@ -1520,6 +1539,7 @@ body.land .gm.navigating .gm-side{top:120px}
       <div class="form-group"><label class="form-label">🔒 Senha</label><input type="password" class="form-control" id="loginPass" required autocomplete="current-password"></div>
       <label class="checkbox"><input type="checkbox" id="rememberMe" checked> Manter conectado</label>
       <button type="submit" class="btn btn-primary btn-block btn-lg">🚀 Entrar</button>
+      <button type="button" class="btn btn-secondary btn-block btn-lg bio-login hidden" id="bioLoginBtn" onclick="loginWithBio()">👆 Entrar com a digital</button>
       <button type="button" class="link-btn" onclick="openResetPassword()">Esqueci minha senha</button>
     </form>
     <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
@@ -1536,6 +1556,22 @@ body.land .gm.navigating .gm-side{top:120px}
       <p class="hint text-center" style="margin:var(--sp-2) 0 0">Gratuito, sem anúncios e sem propaganda por e-mail.</p>
     </form>
     <p class="auth-legal"><a href="#" onclick="openLegal('terms');return false">Termos de Uso</a> • <a href="#" onclick="openLegal('privacy');return false">Privacidade</a></p>
+  </div>
+</div>
+
+<!-- ===== BLOQUEIO PELA IMPRESSÃO DIGITAL ===== -->
+<div class="lock-screen hidden" id="lockScreen" role="dialog" aria-modal="true" aria-label="App bloqueado">
+  <div class="lock-card">
+    <div class="lock-logo">🏍️🔒</div>
+    <h2>MotoGestão PRO</h2>
+    <p>Olá, <b id="lockName"></b></p>
+    <button type="button" class="lock-finger" onclick="unlockBio()" aria-label="Desbloquear com a digital"><span>👆</span>Desbloquear</button>
+    <p class="lock-msg" id="lockMsg" role="status"></p>
+    <form id="lockPassBox" class="hidden" onsubmit="unlockWithPassword(event)">
+      <div class="form-group"><label class="form-label" for="lockPass">🔒 Senha da conta</label><input type="password" class="form-control" id="lockPass" autocomplete="current-password" required></div>
+      <button type="submit" class="btn btn-primary btn-block">Entrar com a senha</button>
+    </form>
+    <div class="lock-links"><button type="button" class="link-btn" onclick="showLockPassword('')">Usar senha</button> • <button type="button" class="link-btn" onclick="lockLogout()">Sair da conta</button></div>
   </div>
 </div>
 
@@ -2217,6 +2253,10 @@ body.land .gm.navigating .gm-side{top:120px}
           <p class="hint">Deixe as senhas em branco para alterar só o nome.</p>
           <button type="submit" class="btn btn-secondary btn-block">👤 Atualizar Perfil</button>
         </form>
+        <div class="bio-row android-only">
+          <label class="checkbox" style="margin:0"><input type="checkbox" id="setBio" onchange="toggleBio(this)"> 👆 Pedir a impressão digital para abrir o app</label>
+          <p class="hint" id="bioHint" style="margin:4px 0 0"></p>
+        </div>
       </div>
       <div class="card">
         <div class="settings-section">🔒 Seus dados e privacidade</div>
@@ -2251,7 +2291,7 @@ body.land .gm.navigating .gm-side{top:120px}
   <div class="drawer-header">
     <div class="drawer-brand">
       <span class="drawer-brand-icon">🏍️</span>
-      <div><h2>MotoGestão PRO</h2><small>v9.8 • Manutenção e gastos</small></div>
+      <div><h2>MotoGestão PRO</h2><small>v9.9 • Manutenção e gastos</small></div>
     </div>
     <div class="drawer-user">
       <div class="drawer-user-greeting" id="drawerMoto">Olá!</div>
@@ -2673,6 +2713,18 @@ body.land .gm.navigating .gm-side{top:120px}
   </div>
 </div>
 
+<div class="modal-overlay" id="modalExit">
+  <div class="modal exit-modal">
+    <div class="modal-header"><h3 class="modal-title">🚪 Sair do MotoGestão?</h3></div>
+    <p style="margin:0 0 var(--sp-2)">Deseja mesmo sair do aplicativo?</p>
+    <p class="hint" id="exitNote" style="margin:0"></p>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('modalExit')">Ficar</button>
+      <button type="button" class="btn btn-danger" onclick="exitApp()">Sair</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modalResetPass">
   <div class="modal">
     <div class="modal-header"><h3 class="modal-title">🔐 Redefinir Senha</h3><button class="modal-close" onclick="closeModal('modalResetPass')">✕</button></div>
@@ -2705,9 +2757,9 @@ body.land .gm.navigating .gm-side{top:120px}
 </script>
 <script>
 /* =====================================================
-   MotoGestão PRO v9.8 — manutenção e gastos de motos e carros
+   MotoGestão PRO v9.9 — manutenção e gastos de motos e carros
    ===================================================== */
-const APP_VERSION = '9.8';
+const APP_VERSION = '9.9';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -5071,7 +5123,7 @@ function termsHtml() {
   <h3>4. Preço, assinatura e reembolso</h3>
   <p>O app é gratuito: <b>não tem assinatura, renovação automática, compras dentro do app, anúncios nem taxas</b>. Se um dia houver plano pago, o preço, a renovação, o cancelamento (simples, pelo próprio app) e o reembolso (incluindo os 7 dias de arrependimento do Código de Defesa do Consumidor, art. 49) serão informados antes, e só será cobrado quem aceitar.</p>
   <h3>5. Conta e senha</h3>
-  <p>A conta existe <b>só neste aparelho</b>: não há cadastro em servidor. A senha é guardada como código (hash com "sal"), nunca em texto. Ela funciona como uma trava de acesso ao app neste aparelho: <b>não criptografa os dados</b> e pode ser redefinida por quem estiver com o aparelho desbloqueado. Use o bloqueio de tela do celular.</p>
+  <p>A conta existe <b>só neste aparelho</b>: não há cadastro em servidor. A senha é guardada como código (hash com "sal"), nunca em texto. Ela funciona como uma trava de acesso ao app neste aparelho: <b>não criptografa os dados</b> e pode ser redefinida por quem estiver com o aparelho desbloqueado. Use o bloqueio de tela do celular. A impressão digital (opcional) também só trava o acesso ao app neste aparelho.</p>
   <h3>6. Uso no trânsito</h3>
   <p><b>Não mexa no celular dirigindo.</b> Escolha o destino antes de sair e use suporte fixo. A sinalização e o Código de Trânsito valem sempre. Rotas, limites de velocidade e radares vêm de dados públicos do OpenStreetMap: podem estar errados, incompletos ou desatualizados e <b>não substituem as placas</b>.</p>
   <h3>7. Estimativas e dicas</h3>
@@ -5113,6 +5165,7 @@ function privacyHtml() {
     <li><b>Microfone:</b> só quando você toca em "Ouvir o motor". O som é analisado na hora, no aparelho, e <b>não é gravado nem enviado</b>.</li>
     <li><b>Câmera e galeria:</b> só quando você toca para tirar ou escolher uma foto.</li>
     <li><b>Notificações:</b> lembretes de manutenção e documentos.</li>
+    <li><b>Impressão digital (opcional):</b> quem confere a digital é o próprio Android; o app <b>não recebe nem guarda</b> a sua digital, só a resposta "confere" ou "não confere".</li>
   </ul>
   <p>Você pode negar ou tirar qualquer permissão nas configurações do Android: só a função que depende dela deixa de funcionar.</p>
   <h3>3. O que sai do aparelho (serviços de terceiros)</h3>
@@ -5745,6 +5798,150 @@ function speedAlertTick(spd, near) {
 }
 
 /* =====================================================
+   SAIR DO APP E IMPRESSÃO DIGITAL
+   - Botão "voltar" no Painel (ou na tela de entrada): pergunta se deseja sair.
+   - Impressão digital (só no app Android, leitor do próprio celular - BiometricPrompt):
+     * opcional, em Configurações → Perfil;
+     * ao abrir o app (e ao voltar depois de 5 min em segundo plano) pede a digital;
+     * na tela de entrada, botão "Entrar com a digital" para a última conta usada;
+     * "Usar senha" sempre funciona (a senha da conta).
+   A digital trava o acesso ao app neste aparelho; ela não criptografa os dados.
+   ===================================================== */
+const BIO_RELOCK_MS = 5 * 60000;
+const bioCb = {};
+let bioSeq = 0, bioHiddenAt = 0, bioLocked = false;
+window.__bioResult = (id, res) => { const f = bioCb[id]; delete bioCb[id]; if (f) f(res); };
+
+function bioSupported() { return !!(window.AndroidBridge && window.AndroidBridge.bioAuth && window.AndroidBridge.bioStatus); }
+function bioStatus() { if (!bioSupported()) return 'none'; try { return window.AndroidBridge.bioStatus(); } catch (e) { return 'none'; } }
+function bioAsk(title, sub) {
+  return new Promise(res => {
+    const id = 'b' + (++bioSeq);
+    bioCb[id] = res;
+    try { window.AndroidBridge.bioAuth(id, title, sub || ''); } catch (e) { delete bioCb[id]; res('error'); }
+  });
+}
+function bioEnabledFor(email) { const a = getAccounts()[String(email || '').toLowerCase()]; return !!(a && a.bio); }
+function setBioFor(email, on) {
+  const acc = getAccounts(), a = acc[String(email || '').toLowerCase()];
+  if (!a) return;
+  if (on) a.bio = true; else delete a.bio;
+  saveAccounts(acc);
+}
+const BIO_MSG = {
+  unenrolled: 'Cadastre uma impressão digital nas configurações do Android (Segurança) e tente de novo.',
+  none: 'Este celular não tem leitor de impressão digital.',
+  unavailable: 'O leitor de digital não está disponível agora.'
+};
+
+/* ---------- tela de bloqueio ---------- */
+function lockActive() { return bioLocked; }
+function lockApp() {
+  if (!APP.user || !bioSupported() || !bioEnabledFor(APP.user.email) || bioLocked) return false;
+  bioLocked = true;
+  $('lockName').textContent = APP.user.name || APP.user.email;
+  $('lockPassBox').classList.add('hidden');
+  $('lockMsg').textContent = '';
+  $('lockScreen').classList.remove('hidden');
+  document.body.classList.add('locked');
+  setTimeout(unlockBio, 250);
+  return true;
+}
+function unlockApp() {
+  bioLocked = false;
+  bioHiddenAt = 0;
+  $('lockScreen').classList.add('hidden');
+  document.body.classList.remove('locked');
+  $('lockPass').value = '';
+}
+async function unlockBio() {
+  if (!bioLocked) return;
+  $('lockMsg').textContent = '';
+  const st = bioStatus();
+  if (st !== 'ok') { showLockPassword(BIO_MSG[st] || BIO_MSG.unavailable); return; }
+  const res = await bioAsk('Desbloquear o MotoGestão', 'Use a sua impressão digital');
+  if (res === 'ok') { unlockApp(); vibrate(30); return; }
+  if (res === 'fallback') showLockPassword('');
+  else if (res === 'lockout') showLockPassword('Muitas tentativas com a digital. Use a senha da conta.');
+  else if (res === 'unavailable' || res === 'error') showLockPassword(BIO_MSG.unavailable);
+  else $('lockMsg').textContent = 'Toque em "Desbloquear" para tentar de novo.';
+}
+function showLockPassword(msg) {
+  $('lockPassBox').classList.remove('hidden');
+  $('lockMsg').textContent = msg || '';
+  setTimeout(() => $('lockPass').focus(), 50);
+}
+function unlockWithPassword(e) {
+  e.preventDefault();
+  const a = getAccounts()[String(APP.user && APP.user.email || '').toLowerCase()];
+  if (a && hashPassword($('lockPass').value, a.salt) === a.hash) { unlockApp(); return; }
+  $('lockMsg').textContent = 'Senha incorreta.';
+  vibrate(200);
+}
+function lockLogout() {
+  try { persist(); } catch (e) {}
+  localStorage.removeItem('mg5_user');
+  location.hash = '';
+  location.reload();
+}
+/* Voltou para o app depois de 5 min em segundo plano: pede a digital de novo */
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (!bioLocked) bioHiddenAt = Date.now(); return; }
+  if (bioHiddenAt && Date.now() - bioHiddenAt >= BIO_RELOCK_MS) lockApp();
+  bioHiddenAt = 0;
+});
+
+/* ---------- entrar com a digital (tela de entrada) ---------- */
+function updateBioLoginBtn() {
+  const btn = $('bioLoginBtn');
+  if (!btn) return;
+  const email = localStorage.getItem('mg5_last_email') || '';
+  btn.classList.toggle('hidden', !(email && bioSupported() && bioEnabledFor(email) && bioStatus() === 'ok'));
+}
+async function loginWithBio() {
+  const email = localStorage.getItem('mg5_last_email') || '', account = getAccounts()[email.toLowerCase()];
+  if (!account || !bioEnabledFor(email)) return;
+  const res = await bioAsk('Entrar no MotoGestão', email);
+  if (res === 'ok') { loginAs(account, true); showToast('Bem-vindo, ' + account.name + '!', 'success'); vibrate([50, 50, 50]); }
+  else if (res === 'fallback' || res === 'lockout') { $('loginEmail').value = email; $('loginPass').focus(); if (res === 'lockout') showToast('Muitas tentativas com a digital: use a senha', 'warning'); }
+  else if (res === 'unavailable' || res === 'error') showToast(BIO_MSG.unavailable, 'warning');
+}
+
+/* ---------- Configurações ---------- */
+function renderBioSetting() {
+  const cb = $('setBio'), hint = $('bioHint');
+  if (!cb || !APP.user) return;
+  cb.checked = bioEnabledFor(APP.user.email);
+  const st = bioStatus();
+  if (hint) hint.textContent = st === 'ok' ? 'Ao abrir o app (e ao voltar depois de 5 minutos), pede a sua digital. "Usar senha" sempre funciona.' : (BIO_MSG[st] || BIO_MSG.unavailable);
+}
+async function toggleBio(cb) {
+  if (!APP.user) return;
+  if (!cb.checked) { setBioFor(APP.user.email, false); showToast('👆 Impressão digital desligada', 'info'); renderBioSetting(); return; }
+  const st = bioStatus();
+  if (st !== 'ok') { cb.checked = false; showToast(BIO_MSG[st] || BIO_MSG.unavailable, 'warning'); renderBioSetting(); return; }
+  const res = await bioAsk('Ativar a impressão digital', 'Confirme com a sua digital');
+  if (res === 'ok') { setBioFor(APP.user.email, true); showToast('👆 Pronto! O app vai pedir a sua digital ao abrir.', 'success'); }
+  else { cb.checked = false; if (res === 'lockout') showToast('Muitas tentativas. Tente de novo mais tarde.', 'warning'); }
+  renderBioSetting();
+}
+
+/* ---------- sair do app ---------- */
+function canExitApp() { return !!(window.AndroidBridge && window.AndroidBridge.exitApp); }
+function askExit() {
+  if (!canExitApp()) return false;
+  const rec = APP.user && tripRecorder().status().active;
+  $('exitNote').textContent = rec ? '🛰️ A viagem continua sendo gravada em segundo plano.' : '';
+  openModal('modalExit');
+  return true;
+}
+function exitApp() {
+  closeModal('modalExit');
+  try { if (APP.user) persist(); } catch (e) {}
+  if (canExitApp()) window.AndroidBridge.exitApp();
+}
+
+/* =====================================================
    STORAGE
    ===================================================== */
 function getStateData() {
@@ -5876,6 +6073,7 @@ function loadFromStorage() {
     if (user) {
       APP.user = JSON.parse(user);
       showApp();
+      lockApp(); // impressão digital ligada: pede a digital antes de mostrar os dados
     }
   } catch (e) {}
   applyTheme(APP.theme, false);
@@ -6166,6 +6364,7 @@ function handleRegister(e) {
 }
 
 function checkCredentials() {
+  updateBioLoginBtn();
   const email = localStorage.getItem('mg5_last_email');
   if (email) {
     $('credBox').classList.remove('hidden');
@@ -6375,6 +6574,7 @@ function setupKeyboardShortcuts() {
 function handleAndroidBack() {
   const openModals = document.querySelectorAll('.modal-overlay.active');
   if (openModals.length) { openModals[openModals.length - 1].classList.remove('active'); return true; }
+  if (lockActive()) return askExit() || true; // bloqueado pela digital: voltar só pergunta se quer sair
   if ($('drawer').classList.contains('active')) { toggleDrawer(); return true; }
   if ($('tmResults') && !$('tmResults').classList.contains('hidden')) { closeResults(); return true; }
   if (currentPage === 'rides') {
@@ -6385,9 +6585,9 @@ function handleAndroidBack() {
     // rota pesquisada e viagem não iniciada: voltar cancela a rota (navegando, só pelo ✕)
     if (tm.plan && !tripRecorder().status().active) { cancelRoute(); return true; }
   }
-  if (!APP.user) return false;
+  if (!APP.user) return askExit();
   if (currentPage !== 'dashboard') { navigateTo('dashboard'); return true; }
-  return false;
+  return askExit(); // no Painel: pergunta se deseja sair do app
 }
 window.handleAndroidBack = handleAndroidBack;
 window.APP = APP;
@@ -8695,6 +8895,7 @@ function loadSettingsForm() {
   if ($('setRadarAlert')) $('setRadarAlert').checked = s.radarAlert !== false;
   if ($('setVoiceNav')) $('setVoiceNav').checked = s.voiceNav !== false;
   if ($('setSpeedAlert')) $('setSpeedAlert').checked = s.speedAlert !== false;
+  renderBioSetting();
   set('setSpeedMax', +s.speedMax ? s.speedMax : '');
   if ($('setProfileHint') && !isCar()) { const pr = motoProfile(); $('setProfileHint').textContent = `Reconhecida como ${pr.cc} cc (${pr.ccFrom}) • ${MOTO_TYPES[pr.type]}. Usado na velocidade ideal e nas dicas do Especialista.`; }
   set('setFuel', s.fuelPrice);

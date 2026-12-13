@@ -1,4 +1,4 @@
-# 🏍️🚗 MotoGestão PRO v9.8
+# 🏍️🚗 MotoGestão PRO v9.9
 
 App para controlar a **manutenção e os gastos das suas motos e carros**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
@@ -6,13 +6,33 @@ Funciona offline e os dados ficam somente no aparelho. A internet só é usada n
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v9.8.apk`](dist/MotoGestaoPRO-v9.8.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v9.9.apk`](dist/MotoGestaoPRO-v9.9.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v9.8
+## 🆕 O que mudou na v9.9
+
+**🚪 Pergunta antes de sair**
+- No app Android, o botão **voltar** no Painel (ou na tela de entrada) pergunta "Sair do MotoGestão?", com
+  os botões **Ficar** e **Sair**. Nas outras telas, voltar continua levando ao Painel.
+- Se uma viagem estiver gravando, o app avisa que a gravação continua em segundo plano.
+
+**👆 Entrar com a impressão digital** (app Android)
+- **Como ligar:** em **Configurações → Perfil → Pedir a impressão digital para abrir o app**. O app pede a
+  digital uma vez para confirmar.
+- **Ao abrir o app,** e ao voltar depois de **5 minutos** em segundo plano, aparece a tela de bloqueio e o
+  leitor de digital do Android abre sozinho. Os dados ficam escondidos até desbloquear.
+- **Usar senha** sempre funciona (a senha da conta). Ele é usado também depois de muitas tentativas com a
+  digital ou se a digital foi apagada do celular. **Sair da conta** também fica na tela de bloqueio.
+- **Na tela de entrada:** botão **Entrar com a digital** para a última conta usada.
+- **Privacidade:** quem confere a digital é o próprio Android. O app não recebe nem guarda a digital, só a
+  resposta "confere" ou "não confere". A digital trava o acesso ao app neste aparelho; ela não criptografa
+  os dados.
+- Usa a biblioteca oficial de biometria do Android (androidx.biometric).
+
+## O que mudou na v9.8
 
 **🚨 Aviso por voz de excesso de velocidade**
 - Gravando a viagem, se você passar do limite por cerca de 3 segundos, o app fala "Atenção, velocidade acima

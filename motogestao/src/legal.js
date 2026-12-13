@@ -51,7 +51,7 @@ function termsHtml() {
   <h3>4. Preço, assinatura e reembolso</h3>
   <p>O app é gratuito: <b>não tem assinatura, renovação automática, compras dentro do app, anúncios nem taxas</b>. Se um dia houver plano pago, o preço, a renovação, o cancelamento (simples, pelo próprio app) e o reembolso (incluindo os 7 dias de arrependimento do Código de Defesa do Consumidor, art. 49) serão informados antes, e só será cobrado quem aceitar.</p>
   <h3>5. Conta e senha</h3>
-  <p>A conta existe <b>só neste aparelho</b>: não há cadastro em servidor. A senha é guardada como código (hash com "sal"), nunca em texto. Ela funciona como uma trava de acesso ao app neste aparelho: <b>não criptografa os dados</b> e pode ser redefinida por quem estiver com o aparelho desbloqueado. Use o bloqueio de tela do celular.</p>
+  <p>A conta existe <b>só neste aparelho</b>: não há cadastro em servidor. A senha é guardada como código (hash com "sal"), nunca em texto. Ela funciona como uma trava de acesso ao app neste aparelho: <b>não criptografa os dados</b> e pode ser redefinida por quem estiver com o aparelho desbloqueado. Use o bloqueio de tela do celular. A impressão digital (opcional) também só trava o acesso ao app neste aparelho.</p>
   <h3>6. Uso no trânsito</h3>
   <p><b>Não mexa no celular dirigindo.</b> Escolha o destino antes de sair e use suporte fixo. A sinalização e o Código de Trânsito valem sempre. Rotas, limites de velocidade e radares vêm de dados públicos do OpenStreetMap: podem estar errados, incompletos ou desatualizados e <b>não substituem as placas</b>.</p>
   <h3>7. Estimativas e dicas</h3>
@@ -93,6 +93,7 @@ function privacyHtml() {
     <li><b>Microfone:</b> só quando você toca em "Ouvir o motor". O som é analisado na hora, no aparelho, e <b>não é gravado nem enviado</b>.</li>
     <li><b>Câmera e galeria:</b> só quando você toca para tirar ou escolher uma foto.</li>
     <li><b>Notificações:</b> lembretes de manutenção e documentos.</li>
+    <li><b>Impressão digital (opcional):</b> quem confere a digital é o próprio Android; o app <b>não recebe nem guarda</b> a sua digital, só a resposta "confere" ou "não confere".</li>
   </ul>
   <p>Você pode negar ou tirar qualquer permissão nas configurações do Android: só a função que depende dela deixa de funcionar.</p>
   <h3>3. O que sai do aparelho (serviços de terceiros)</h3>
