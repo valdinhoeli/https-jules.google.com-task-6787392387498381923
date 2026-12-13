@@ -803,3 +803,11 @@ body.land .gm.navigating .gm-side{top:120px}
 .tt-how a{color:var(--c-primary);font-weight:600}
 .tt-ok{color:var(--c-success)!important}
 .tt-bad{color:var(--c-danger)!important}
+
+/* ---- símbolo do veículo e botão de cancelar a rota ---- */
+.gm-me .gm-veh{position:absolute;left:50%;top:50%;width:28px;height:44px;margin:-22px 0 0 -14px;display:flex;align-items:center;justify-content:center;transition:transform .45s ease;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
+.gm-me.veh .gm-me-dot,.gm-me.veh .gm-me-cone{display:none}
+.tm-route{position:relative}
+.gm-close{position:absolute;top:-2px;right:0;width:40px;height:40px;border-radius:50%;border:1px solid var(--border);background:var(--muted);color:var(--text);font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2;padding:0}
+.gm-close:active{transform:scale(.94)}
+.tm-route .gm-title,.tm-route .gm-eta{padding-right:48px}

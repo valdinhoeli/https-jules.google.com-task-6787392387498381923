@@ -1,7 +1,7 @@
 /* =====================================================
-   MotoGestão PRO v9.3 — manutenção e gastos de motos e carros
+   MotoGestão PRO v9.4 — manutenção e gastos de motos e carros
    ===================================================== */
-const APP_VERSION = '9.3';
+const APP_VERSION = '9.4';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -871,6 +871,9 @@ function handleAndroidBack() {
     if ($('gmLayers') && !$('gmLayers').classList.contains('hidden')) { closeLayerMenu(); return true; }
     if ($('gmSheet') && $('gmSheet').dataset.state === 'full') { setSheet('peek'); return true; }
     if (tm.tap) { clearTap(); return true; }
+    if (tm.rideView) { closeRideView(); return true; }
+    // rota pesquisada e viagem não iniciada: voltar cancela a rota (navegando, só pelo ✕)
+    if (tm.plan && !tripRecorder().status().active) { cancelRoute(); return true; }
   }
   if (!APP.user) return false;
   if (currentPage !== 'dashboard') { navigateTo('dashboard'); return true; }
@@ -3559,7 +3562,7 @@ function ensureRideTimer() {
   if (!rideTimer) rideTimer = setInterval(rideTick, 2000);
   rideTick();
 }
-function stopRideTimer() { clearInterval(rideTimer); rideTimer = null; updateRideBar({ active: false }); }
+function stopRideTimer() { clearInterval(rideTimer); rideTimer = null; updateRideBar({ active: false }); if (typeof tm !== 'undefined' && tm.me) updateMeMarker(); }
 function initRides() {
   const rec = tripRecorder();
   rec.resume();
@@ -3941,6 +3944,8 @@ function onMapFix(f, fromTrack) {
     tripAcceptFix(webTrip.st, { t: Date.now(), lat: f.lat, lng: f.lng, acc: f.acc || 0, spd: f.spd });
     webTrip.save();
   }
+  // direção pelo deslocamento (quando o GPS não informa): só com movimento real, para não girar parado
+  if (tm.pos && distanceM(tm.pos, f) > Math.max(8, Math.min(f.acc || 0, 30))) tm.movBrg = bearingTo(tm.pos, f);
   tm.pos = { lat: f.lat, lng: f.lng, acc: f.acc || 0, approx: !!f.approx, t: Date.now(), spd: f.spd != null && isFinite(f.spd) ? f.spd : null, brg: f.brg != null && isFinite(f.brg) ? f.brg : null };
   lastPosition = { lat: f.lat, lng: f.lng, acc: f.acc || 0 };
   if (tm.geoErr) { tm.geoErr = null; renderMapStatus(); }
@@ -3959,6 +3964,7 @@ function onMapFix(f, fromTrack) {
       if (box) box.classList.toggle('has-dir', dir);
       if (dir) meEl.querySelector('.gm-me-cone').style.transform = `rotate(${Math.round(f.brg)}deg)`;
     }
+    updateMeMarker();
     if (tm.follow) {
       if (!tm.centered) { centerMapOn(ll, Math.max(tm.map.getZoom(), 16), { animate: false }); tm.centered = true; }
       else centerMapOn(ll, null, { animate: true, duration: 0.5 });
@@ -4250,7 +4256,7 @@ function stepText(s) {
   const m = s.maneuver || {}, mod = TURN[m.modifier] || '', on = s.name ? wayIn(s.name) : '', by = s.name ? wayBy(s.name) : '';
   switch (m.type) {
     case 'depart': return `Saia${by || ' em frente'}`;
-    case 'arrive': return '🏁 Você chegou ao destino';
+    case 'arrive': return 'Você chegou ao destino';
     case 'turn': case 'end of road':
       if (m.modifier === 'uturn') return `Faça o retorno${on}`;
       if (m.modifier === 'straight') return `Siga em frente${by}`;
@@ -4424,15 +4430,66 @@ function showPlan(plan, fit) {
   drawPois();
   renderRoutePanel();
   renderTripCard();
+  updateMeMarker();
+}
+
+/* Símbolo do veículo (moto ou carro, visto de cima) no lugar do ponto azul enquanto há rota ou viagem
+   gravando. Gira para a direção: GPS > deslocamento > sentido da rota no ponto onde você está. */
+const VEH_SVG = {
+  moto: '<svg viewBox="0 0 26 46" width="24" height="42" aria-hidden="true"><rect x="10" y="1" width="6" height="12" rx="3" fill="#202124"/><rect x="10" y="33" width="6" height="12" rx="3" fill="#202124"/><path d="M3 14.5 H23" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M3 14.5 H23" stroke="#1558b0" stroke-width="2.6" stroke-linecap="round"/><rect x="7" y="9" width="12" height="27" rx="6" fill="#1a73e8" stroke="#fff" stroke-width="2.2"/><circle cx="13" cy="22" r="4.2" fill="#fff"/><circle cx="13" cy="22" r="2.4" fill="#1558b0"/></svg>',
+  carro: '<svg viewBox="0 0 30 48" width="28" height="44" aria-hidden="true"><rect x="0.5" y="9" width="4" height="8" rx="2" fill="#202124"/><rect x="25.5" y="9" width="4" height="8" rx="2" fill="#202124"/><rect x="0.5" y="31" width="4" height="8" rx="2" fill="#202124"/><rect x="25.5" y="31" width="4" height="8" rx="2" fill="#202124"/><rect x="3" y="1.5" width="24" height="45" rx="10" fill="#1a73e8" stroke="#fff" stroke-width="2.4"/><path d="M7.5 15 Q15 10.5 22.5 15 L21 21 H9 Z" fill="#d2e3fc"/><path d="M9 36 H21 L22 39.5 Q15 42.5 8 39.5 Z" fill="#d2e3fc"/><rect x="9" y="22" width="12" height="12" rx="3" fill="#1967d2"/></svg>'
+};
+function vehicleMarkerOn() { return !!tm.plan || !!tripRecorder().status().active; }
+function routeBearingAt(plan, pos) {
+  const c = plan && plan.coords;
+  if (!c || c.length < 2) return null;
+  const kx = 111320 * Math.cos(pos.lat * Math.PI / 180), ky = 110540;
+  let best = Infinity, bi = 0;
+  for (let i = 0; i < c.length - 1; i++) {
+    const ax = (c[i][1] - pos.lng) * kx, ay = (c[i][0] - pos.lat) * ky, dx = (c[i + 1][1] - c[i][1]) * kx, dy = (c[i + 1][0] - c[i][0]) * ky, l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0, px = ax + t * dx, py = ay + t * dy, d = px * px + py * py;
+    if (d < best) { best = d; bi = i; }
+  }
+  if (Math.sqrt(best) > 60) return null; // longe da rota: o sentido dela não vale
+  return bearingTo({ lat: c[bi][0], lng: c[bi][1] }, { lat: c[bi + 1][0], lng: c[bi + 1][1] });
+}
+function updateMeMarker() {
+  const el = tm.me && tm.me.getElement && tm.me.getElement(), box = el && el.querySelector('.gm-me');
+  if (!box) return;
+  const on = vehicleMarkerOn(), kind = vehicleKind();
+  box.classList.toggle('veh', on);
+  if (!on) return;
+  let v = box.querySelector('.gm-veh');
+  if (!v || v.dataset.kind !== kind) {
+    if (v) v.remove();
+    v = document.createElement('div');
+    v.className = 'gm-veh'; v.dataset.kind = kind; v.innerHTML = VEH_SVG[kind];
+    box.appendChild(v);
+  }
+  const p = tm.pos, moving = p && (p.spd == null || p.spd > 1);
+  const b = p && p.brg != null && moving ? p.brg : tm.movBrg != null ? tm.movBrg : p && tm.plan ? routeBearingAt(tm.plan, p) : null;
+  if (b != null) tm.vehBrg = b;
+  v.style.transform = `rotate(${Math.round(tm.vehBrg || 0)}deg)`;
+}
+
+/* Sair da rota planejada (botão ✕, "voltar" do Android ou Esc) */
+function cancelRoute() {
+  const nav = tm.plan && tripRecorder().status().active;
+  clearRoute(nav);
+  if ($('tmQuery') && $('tmQuery').value) clearSearch();
+  setSheet('peek');
+  showToast(nav ? '🧭 Rota cancelada. A viagem continua gravando.' : '🧭 Rota cancelada', 'info');
 }
 
 function clearRoute(silent) {
   tm.plan = null;
+  tm.movBrg = null;
   try { localStorage.removeItem(ROUTE_KEY); } catch (e) {}
   removeRouteLayers();
   drawPois();
   renderRoutePanel();
   renderTripCard();
+  updateMeMarker();
   if (!silent) setMapFollow(true);
 }
 function removeRouteLayers() {
@@ -4649,6 +4706,7 @@ function routeCost(m) {
 function renderRoutePanel() {
   const el = $('tmRoute');
   if (!el) return;
+  if (tm.me) updateMeMarker(); // moto/carro com rota ou viagem; ponto azul sem
   const p = tm.plan;
   const navigating = !!p && !!tripRecorder().status().active;
   const root = $('gmRoot'), navEl = $('gmNav');
@@ -4684,6 +4742,7 @@ function renderRoutePanel() {
     el.dataset.key = key;
     const cost = routeCost(p.dist);
     el.innerHTML = `
+      <button type="button" class="gm-close" onclick="cancelRoute()" aria-label="Cancelar rota" title="Cancelar rota">✕</button>
       <div class="gm-title">${dest}</div>
       ${p.dest.label ? `<div class="gm-sub">${escapeHtml(p.dest.label)}</div>` : ''}
       ${tm.ghost ? '<div class="gm-legend"><i class="lg-ghost"></i>percurso que você gravou <i class="lg-done"></i>trecho já feito</div>' : ''}
@@ -4694,7 +4753,6 @@ function renderRoutePanel() {
         <button type="button" class="btn btn-secondary" onclick="openSteps()">☰ Passo a passo</button>
         <button type="button" class="btn btn-secondary" onclick="openNav('google')">🧭 Google Maps</button>
         <button type="button" class="btn btn-secondary" onclick="openNav('waze')">Waze</button>
-        <button type="button" class="btn btn-ghost" onclick="clearRoute()" aria-label="Limpar rota">✕</button>
       </div>`;
     renderSteps(p);
     layoutSheet();
@@ -4722,10 +4780,12 @@ function renderRoutePanel() {
       ? `<div class="tm-next"><span class="tm-next-icon">🏁</span><div><small>Você chegou!</small><b>${dest}</b></div></div>`
       : `<div class="tm-next${off ? ' tm-off' : ''}"><span class="tm-next-icon" id="tmNextIcon"></span><div><small id="tmNextSub"></small><b id="tmNextText"></b></div></div>`;
     el.innerHTML = arrived ? `
+      <button type="button" class="gm-close" onclick="cancelRoute()" aria-label="Limpar rota" title="Limpar rota">✕</button>
       <div class="gm-title">Você chegou! 🏁</div>
       <div class="gm-sub">${dest}</div>
       <div class="gm-actions"><button type="button" class="btn btn-danger" onclick="stopRide()">⏹️ Encerrar viagem</button><button type="button" class="btn btn-ghost" onclick="clearRoute(true)">Limpar rota</button></div>`
       : `
+      <button type="button" class="gm-close" onclick="cancelRoute()" aria-label="Cancelar rota" title="Cancelar rota (a viagem continua gravando)">✕</button>
       <div class="gm-eta"><b id="tmEtaMin"></b> • <span id="tmRemainKm"></span> • chegada <span id="tmEta"></span></div>
       <div class="gm-sub">Faltam <span id="tmRemain"></span> até 🏁 ${dest}</div>
       ${trafficLine(p)}
@@ -4734,7 +4794,6 @@ function renderRoutePanel() {
         <button type="button" class="btn btn-secondary" onclick="openTripPlan()">🛣️ Paradas</button>
         <button type="button" class="btn btn-secondary" onclick="openNav('google')">🧭 Google Maps</button>
         <button type="button" class="btn btn-secondary" onclick="openNav('waze')">Waze</button>
-        <button type="button" class="btn btn-ghost" onclick="clearRoute(true)" aria-label="Limpar rota">✕</button>
       </div>`;
     layoutSheet();
   }

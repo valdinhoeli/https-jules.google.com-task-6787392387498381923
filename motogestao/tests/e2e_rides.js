@@ -395,7 +395,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert(await p.evaluate(() => !!tm.tapMark && $('tmRoute').textContent.includes('Local marcado')), 'toque no mapa marca o ponto com um alfinete');
   await p.click('#tmRoute button[onclick="routeToTap()"]'); await p.waitForTimeout(200);
   assert(routeReq[routeReq.length - 1].includes(';-46.628000,-23.531000') && (await p.textContent('#tmRoute')).includes('Rua Teste'), 'toque no mapa traça a rota até o ponto (com o nome da rua)');
-  await p.click('#tmRoute .btn-ghost'); await p.waitForTimeout(50);
+  await p.click('#tmRoute .gm-close'); await p.waitForTimeout(50);
   assert(await p.evaluate(() => !tm.plan && $('tmRoute').classList.contains('hidden')), 'limpar rota');
   // ---- navegar de novo por uma viagem salva
   const rid = await p.evaluate(() => {

@@ -1,4 +1,4 @@
-# 🏍️🚗 MotoGestão PRO v9.3
+# 🏍️🚗 MotoGestão PRO v9.4
 
 App para controlar a **manutenção e os gastos das suas motos e carros**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
@@ -6,13 +6,30 @@ Funciona offline e os dados ficam somente no aparelho. A internet só é usada n
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v9.3.apk`](dist/MotoGestaoPRO-v9.3.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v9.4.apk`](dist/MotoGestaoPRO-v9.4.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v9.3
+## 🆕 O que mudou na v9.4
+
+**🏍️🚗 Símbolo do veículo na navegação**
+- Com uma rota no mapa ou uma viagem gravando, a sua posição aparece como uma **moto** ou um **carro**
+  (vista de cima, conforme o veículo em uso), no lugar do ponto azul.
+- O símbolo **gira para a direção** em que você está indo: pela bússola do GPS, pelo deslocamento ou, parado,
+  pelo sentido da rota.
+- Sem rota e sem viagem, volta o ponto azul.
+
+**🧭 Correção: sair da rota pesquisada**
+- Depois de pesquisar um destino (mesmo sem iniciar a viagem), o botão **✕ Cancelar rota** fica sempre
+  visível no canto do painel. Antes ele ficava escondido no fim da fileira de botões.
+- Cancelar apaga a rota guardada (ela não volta ao reabrir o app) e limpa a pesquisa.
+- O botão **voltar** do Android (ou Esc) também cancela a rota pesquisada que não foi iniciada.
+- Navegando, o ✕ cancela só a rota e a viagem continua gravando. O voltar não cancela a navegação por
+  engano.
+
+## O que mudou na v9.3
 
 **🚦 Trânsito ao vivo com a TomTom (opcional e grátis)**
 - Em **Configurações → Trânsito ao vivo (TomTom)**, cole a sua chave grátis da TomTom (crie a conta em
