@@ -308,6 +308,7 @@
 
         <!-- camadas -->
         <div class="gm-side">
+          <button type="button" class="gm-fab gm-voice hidden" id="gmVoiceBtn" onclick="toggleVoice()" aria-label="Desligar a voz" aria-pressed="true">🔊</button>
           <button type="button" class="gm-fab" id="gmLayerBtn" onclick="toggleLayerMenu()" aria-label="Tipo de mapa"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m11.99 18.54-7.37-5.73L3 14.07l9 7 9-7-1.63-1.27-7.38 5.74zM12 16l7.36-5.73L21 9l-9-7-9 7 1.63 1.27L12 16z"/></svg></button>
           <div class="gm-layers hidden" id="gmLayers">
             <div class="gm-layers-title">Tipo de mapa</div>
@@ -679,6 +680,8 @@
           <label class="checkbox"><input type="checkbox" id="setTripOdo"> 🛰️ Somar os km das viagens gravadas ao odômetro</label>
           <div class="form-group"><label class="form-label">💼 Modo trabalho: marcar o percurso acima de (km/h)</label><input type="number" inputmode="numeric" class="form-control" id="setWorkSpeed" min="3" max="60" step="1"></div>
           <label class="checkbox"><input type="checkbox" id="setRadarAlert"> 📷 Avisar radares e lombadas eletrônicas no caminho</label>
+          <div class="voice-row"><label class="checkbox" style="margin:0"><input type="checkbox" id="setVoiceNav"> 🔊 Navegação por voz em português</label><button type="button" class="btn btn-sm btn-secondary" onclick="testVoice()">▶️ Testar</button></div>
+          <p class="hint" id="voiceStatus" style="margin:0 0 var(--sp-2)"></p>
           <label class="checkbox" style="margin:0"><input type="checkbox" id="setAutoNight"> 🌙 Tema escuro automático à noite (18h–6h)</label>
         </div>
         <div class="card">
@@ -745,7 +748,7 @@
   <div class="drawer-header">
     <div class="drawer-brand">
       <span class="drawer-brand-icon">🏍️</span>
-      <div><h2>MotoGestão PRO</h2><small>v9.6 • Manutenção e gastos</small></div>
+      <div><h2>MotoGestão PRO</h2><small>v9.7 • Manutenção e gastos</small></div>
     </div>
     <div class="drawer-user">
       <div class="drawer-user-greeting" id="drawerMoto">Olá!</div>

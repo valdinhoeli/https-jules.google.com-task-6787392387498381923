@@ -813,3 +813,7 @@ body.land .gm.navigating .gm-side{top:120px}
 .tm-route .gm-title,.tm-route .gm-eta{padding-right:48px}
 
 .tm-more .tm-r-main{color:var(--blue)}
+
+/* ---- navegação por voz ---- */
+.gm-voice{font-size:20px}
+.voice-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 4px}

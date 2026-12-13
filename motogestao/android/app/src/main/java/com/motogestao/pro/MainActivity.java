@@ -17,6 +17,11 @@ import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
@@ -69,6 +74,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * MotoGestão PRO - app Android.
@@ -82,6 +88,12 @@ public class MainActivity extends AppCompatActivity {
     private static final String START_URL = "https://" + HOST + "/assets/index.html";
 
     private WebView webView;
+    // Navegação por voz: leitor de voz do Android em português do Brasil
+    private TextToSpeech tts;
+    private int ttsState = 0; // 0 iniciando, 1 pronto, -1 sem voz em português, -2 sem leitor de voz
+    private String ttsPending;
+    private boolean ttsPendingFlush = true;
+    private AudioFocusRequest focusRequest;
     private FrameLayout root;
     private WebView printWebView;
     private ValueCallback<Uri[]> filePathCallback;
@@ -402,6 +414,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (tts != null) { tts.stop(); tts.shutdown(); tts = null; }
         stopLocationUpdates();
         stopLocationWatch();
         if (webView != null) {
@@ -767,6 +780,61 @@ public class MainActivity extends AppCompatActivity {
         return n.isEmpty() ? "arquivo" : n;
     }
 
+    /* ---------- voz (TextToSpeech) ---------- */
+    private void ensureTts() {
+        if (tts != null) return;
+        ttsState = 0;
+        tts = new TextToSpeech(this, status -> runOnUiThread(() -> {
+            if (status != TextToSpeech.SUCCESS || tts == null) { ttsState = -2; return; }
+            int r = tts.setLanguage(new Locale("pt", "BR"));
+            if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+                r = tts.setLanguage(new Locale("pt"));
+            }
+            ttsState = (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) ? -1 : 1;
+            tts.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override public void onStart(String id) {}
+                @Override public void onDone(String id) { if (tts != null && !tts.isSpeaking()) releaseAudioFocus(); }
+                @Override public void onError(String id) { releaseAudioFocus(); }
+            });
+            if (ttsState == 1 && ttsPending != null) { speakNow(ttsPending, ttsPendingFlush); ttsPending = null; }
+        }));
+    }
+
+    private void speakNow(String text, boolean flush) {
+        if (tts == null || ttsState != 1) return;
+        requestAudioFocus(); // abaixa a música enquanto fala
+        Bundle params = new Bundle();
+        params.putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_MUSIC);
+        tts.speak(text, flush ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, params, "mg" + System.nanoTime());
+    }
+
+    private void requestAudioFocus() {
+        AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        if (am == null) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (focusRequest == null) {
+                focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                        .setAudioAttributes(new AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                        .build();
+            }
+            am.requestAudioFocus(focusRequest);
+        } else {
+            am.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
+        }
+    }
+
+    private void releaseAudioFocus() {
+        AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        if (am == null) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) { if (focusRequest != null) am.abandonAudioFocusRequest(focusRequest); }
+        else am.abandonAudioFocus(null);
+    }
+
     /** Métodos expostos ao JavaScript como window.AndroidBridge */
     public class Bridge {
 
@@ -872,6 +940,47 @@ public class MainActivity extends AppCompatActivity {
                     }
                 });
                 printWebView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
+            });
+        }
+
+        /** Fala o texto em português (navegação por voz). flush = interrompe o que estiver falando. */
+        @JavascriptInterface
+        public void speak(String text, boolean flush) {
+            if (text == null || text.trim().isEmpty()) return;
+            runOnUiThread(() -> {
+                ensureTts();
+                if (ttsState == 1) speakNow(text, flush);
+                else if (ttsState == 0) { ttsPending = text; ttsPendingFlush = flush; }
+            });
+        }
+
+        @JavascriptInterface
+        public void stopSpeaking() { runOnUiThread(() -> { if (tts != null) tts.stop(); releaseAudioFocus(); }); }
+
+        /** "ok", "init", "missing" (sem voz em português) ou "none" (sem leitor de voz) */
+        @JavascriptInterface
+        public String ttsStatus() {
+            runOnUiThread(MainActivity.this::ensureTts);
+            return ttsState == 1 ? "ok" : ttsState == 0 ? "init" : ttsState == -1 ? "missing" : "none";
+        }
+
+        /** Abre as configurações de "Conversão de texto em voz" para instalar a voz em português */
+        @JavascriptInterface
+        public void openTtsSettings() {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent("com.android.settings.TTS_SETTINGS");
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                } catch (ActivityNotFoundException e) {
+                    try {
+                        Intent i = new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA);
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                    } catch (ActivityNotFoundException e2) {
+                        Toast.makeText(MainActivity.this, "Abra Configurações > Idioma > Conversão de texto em voz", Toast.LENGTH_LONG).show();
+                    }
+                }
             });
         }
 

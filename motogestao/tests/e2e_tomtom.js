@@ -72,9 +72,9 @@ const J = body => ({ status: 200, contentType: 'application/json', headers: { 'a
 
   // ---- chave: testar e salvar
   assert(await p.evaluate(() => $('page-settings').textContent.includes('developer.tomtom.com') && $('page-settings').textContent.includes('não pede cartão')), 'Configurações explicam como conseguir a chave grátis');
-  await p.fill('#setTomtomKey', 'ruim'); await p.click('#page-settings button >> text=Testar'); await p.waitForTimeout(300);
+  await p.fill('#setTomtomKey', 'ruim'); await p.click('#page-settings .input-row button >> text=Testar'); await p.waitForTimeout(300);
   assert((await p.textContent('#ttStatus')).includes('recusou'), 'testar chave errada avisa que foi recusada');
-  await p.fill('#setTomtomKey', '  chave-ok-123  '); await p.click('#page-settings button >> text=Testar'); await p.waitForTimeout(300);
+  await p.fill('#setTomtomKey', '  chave-ok-123  '); await p.click('#page-settings .input-row button >> text=Testar'); await p.waitForTimeout(300);
   assert((await p.textContent('#ttStatus')).includes('Chave funcionando') && tt.flow.length === 2 && tt.flow[1].includes('key=chave-ok-123'), 'testar chave certa confirma');
   await p.click('#page-settings form button[type=submit]'); await p.waitForTimeout(150);
   assert(await p.evaluate(() => APP.settings.tomtomKey === 'chave-ok-123' && JSON.parse(localStorage.getItem('mg5_state')).settings.tomtomKey === 'chave-ok-123'), 'chave salva (sem espaços)');

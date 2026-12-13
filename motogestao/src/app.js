@@ -1,7 +1,7 @@
 /* =====================================================
-   MotoGestão PRO v9.6 — manutenção e gastos de motos e carros
+   MotoGestão PRO v9.7 — manutenção e gastos de motos e carros
    ===================================================== */
-const APP_VERSION = '9.6';
+const APP_VERSION = '9.7';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -14,6 +14,7 @@ const DEFAULT_SETTINGS = {
   tripOdometer: true,
   workMinSpeed: 10,   // modo trabalho: marca o percurso acima desta velocidade (km/h)
   radarAlert: true,
+  voiceNav: true,     // navegação por voz em português
   tomtomKey: ''       // chave (API key) grátis da TomTom: trânsito ao vivo e rota com trânsito (opcional)
 };
 
@@ -3145,6 +3146,7 @@ function saveSettings(e) {
     fuelSys: $('setFuelSys') ? $('setFuelSys').value : '',
     workMinSpeed: Math.max(3, Math.min(60, num('setWorkSpeed') || DEFAULT_SETTINGS.workMinSpeed)),
     radarAlert: $('setRadarAlert').checked,
+    voiceNav: $('setVoiceNav') ? $('setVoiceNav').checked : s.voiceNav !== false,
     tank: num('setTank'),
     fuelPrice: num('setFuel'),
     consumption: num('setCons') || DEFAULT_SETTINGS.consumption,
@@ -3180,6 +3182,7 @@ function loadSettingsForm() {
   set('setWorkSpeed', s.workMinSpeed);
   set('setTomtomKey', s.tomtomKey || '');
   if ($('setRadarAlert')) $('setRadarAlert').checked = s.radarAlert !== false;
+  if ($('setVoiceNav')) $('setVoiceNav').checked = s.voiceNav !== false;
   if ($('setProfileHint') && !isCar()) { const pr = motoProfile(); $('setProfileHint').textContent = `Reconhecida como ${pr.cc} cc (${pr.ccFrom}) • ${MOTO_TYPES[pr.type]}. Usado na velocidade ideal e nas dicas do Especialista.`; }
   set('setFuel', s.fuelPrice);
   set('setCons', s.consumption);
@@ -4777,6 +4780,9 @@ function renderRoutePanel() {
   if (tm.me) updateMeMarker(); // moto/carro com rota ou viagem; ponto azul sem
   const p = tm.plan;
   const navigating = !!p && !!tripRecorder().status().active;
+  navScreenOn(navigating); // tela ligada enquanto navega (voz e mapa)
+  renderVoiceBtn();
+  if (!navigating && voice.plan != null) voiceReset();
   const root = $('gmRoot'), navEl = $('gmNav');
   if (!navigating) { if (navEl) { navEl.classList.add('hidden'); navEl.innerHTML = ''; navEl.dataset.key = ''; } if (root) root.classList.remove('navigating'); }
   if (tm.rideView && !navigating) { renderSteps(null); renderRideViewPanel(el); return; }
@@ -4867,6 +4873,7 @@ function renderRoutePanel() {
       </div>`;
     layoutSheet();
   }
+  voiceTick(p, prog, arrived ? null : (p.steps.find(s => s.at > prog.along + 8) || p.steps[p.steps.length - 1]), off, arrived);
   if (arrived) return;
   const next = p.steps.find(s => s.at > prog.along + 8) || p.steps[p.steps.length - 1];
   const left = p.dur * (prog.remain / (prog.total || 1));
@@ -5108,6 +5115,7 @@ function updateRadarAlert(near, spd) {
   el.classList.remove('hidden');
   el.classList.toggle('over', !!over);
   el.innerHTML = `<span class="gm-alert-icon">📸</span><div><b>${over ? 'Reduza! ' : ''}Radar em ${fmtRouteDist(near.d)}</b><small>${r.max ? `Limite ${r.max} km/h` : 'Lombada eletrônica / fiscalização'}${r.name ? ' • ' + escapeHtml(r.name) : ''}</small></div>${r.max ? `<span class="gm-limit-sign">${r.max}</span>` : ''}`;
+  voiceRadar(r, near.d, over);
   if (tm.radarShown !== key) {
     if (!tm.radarShown || !tm.radarShown.startsWith(r.id)) vibrate(over ? [300, 120, 300] : [120, 80, 120]);
     else if (over) vibrate([300, 120, 300]);

@@ -1,4 +1,4 @@
-# 🏍️🚗 MotoGestão PRO v9.6
+# 🏍️🚗 MotoGestão PRO v9.7
 
 App para controlar a **manutenção e os gastos das suas motos e carros**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
@@ -6,13 +6,30 @@ Funciona offline e os dados ficam somente no aparelho. A internet só é usada n
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v9.6.apk`](dist/MotoGestaoPRO-v9.6.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v9.7.apk`](dist/MotoGestaoPRO-v9.7.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v9.6
+## 🆕 O que mudou na v9.7
+
+**🔊 Navegação por voz em português**
+- Com uma rota e a viagem iniciada, o app fala as instruções:
+  - "Iniciando a rota até Recife. Chegada em cerca de 1 hora e 50 minutos." e "Siga por 2 quilômetros.";
+  - antes de cada manobra, um aviso de longe ("Em 400 metros, vire à direita na Avenida Boa Viagem.") e
+    outro perto ("Vire à direita na Avenida Boa Viagem."). Quanto mais rápido, mais cedo vêm os avisos;
+  - "Você saiu da rota", "Rota recalculada", radar ("Radar em 300 metros. Limite de 60 quilômetros por
+    hora.", "Reduza!") e "Você chegou ao destino";
+  - cada aviso é falado uma vez só. A atualização do trânsito não repete o começo da rota.
+- **No Android:** usa o leitor de voz do próprio celular em português do Brasil e abaixa a música enquanto
+  fala. Se faltar a voz em português, o app avisa e o botão **Instalar voz** abre as configurações de voz.
+- **No navegador:** usa a voz pt-BR do navegador.
+- **Botão 🔊/🔇 no mapa** liga e desliga a voz. Também está em **Configurações → Navegação por voz**, com o
+  botão **▶️ Testar**.
+- **Durante a navegação a tela fica ligada:** a voz depende do app aberto na tela.
+
+## O que mudou na v9.6
 
 **⌨️ Sugestões enquanto você digita (autocompletar)**
 - A partir de 3 letras, a busca já mostra sugestões ("rec" → 🏙️ Recife, 🛣️ Rua Recife, 🚆 estação...),
