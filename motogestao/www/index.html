@@ -1488,6 +1488,8 @@ body.land .gm.navigating .gm-side{top:120px}
 .gm-close{position:absolute;top:-2px;right:0;width:40px;height:40px;border-radius:50%;border:1px solid var(--border);background:var(--muted);color:var(--text);font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2;padding:0}
 .gm-close:active{transform:scale(.94)}
 .tm-route .gm-title,.tm-route .gm-eta{padding-right:48px}
+
+.tm-more .tm-r-main{color:var(--blue)}
 </style>
 </head>
 <body>
@@ -2239,7 +2241,7 @@ body.land .gm.navigating .gm-side{top:120px}
   <div class="drawer-header">
     <div class="drawer-brand">
       <span class="drawer-brand-icon">🏍️</span>
-      <div><h2>MotoGestão PRO</h2><small>v9.5 • Manutenção e gastos</small></div>
+      <div><h2>MotoGestão PRO</h2><small>v9.6 • Manutenção e gastos</small></div>
     </div>
     <div class="drawer-user">
       <div class="drawer-user-greeting" id="drawerMoto">Olá!</div>
@@ -2693,9 +2695,9 @@ body.land .gm.navigating .gm-side{top:120px}
 </script>
 <script>
 /* =====================================================
-   MotoGestão PRO v9.5 — manutenção e gastos de motos e carros
+   MotoGestão PRO v9.6 — manutenção e gastos de motos e carros
    ===================================================== */
-const APP_VERSION = '9.5';
+const APP_VERSION = '9.6';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -5010,7 +5012,7 @@ ${repairsForKind().map(r => `<div class="repair"><h2>${r.icon} ${e(r.title)}<spa
    Ao mudar o texto de forma relevante, troque LEGAL.version: o app pede o aceite de novo.
    ===================================================== */
 const LEGAL = {
-  version: '2026-12-13.2',  // .2: TomTom (trânsito, opcional) na lista de serviços
+  version: '2026-12-13.3',  // .2: TomTom (trânsito, opcional); .3: Photon (sugestões da busca)
   // Preencha antes de publicar (aparecem nos termos e na política):
   owner: '',    // nome ou razão social do responsável pelo app
   cnpj: '',     // CNPJ (ou deixe vazio se for pessoa física)
@@ -5021,12 +5023,13 @@ const LEGAL_THIRD = [
   ['Mapa (fundo)', 'OpenFreeMap', 'tiles.openfreemap.org', 'Seu IP e a área do mapa que você está vendo.', 'https://openfreemap.org'],
   ['Mapa (satélite e reserva)', 'Esri / ArcGIS', 'server.arcgisonline.com', 'Seu IP e a área do mapa que você está vendo.', 'https://www.esri.com/en-us/privacy/overview'],
   ['Mapinha da viagem', 'OpenStreetMap', 'tile.openstreetmap.org', 'Seu IP e a área do percurso.', 'https://osmfoundation.org/wiki/Privacy_Policy'],
+  ['Sugestões enquanto você digita na busca', 'Photon (komoot)', 'photon.komoot.io', 'O texto digitado (a partir de 3 letras), sua posição aproximada (cerca de 1 km) e seu IP.', 'https://www.komoot.com/privacy'],
   ['Busca de endereço', 'Nominatim / OpenStreetMap', 'nominatim.openstreetmap.org', 'O texto que você busca e seu IP.', 'https://osmfoundation.org/wiki/Privacy_Policy'],
   ['Cálculo de rota', 'FOSSGIS (OSRM)', 'routing.openstreetmap.de', 'Origem, destino, pontos de passagem e seu IP.', 'https://www.fossgis.de'],
-  ['Trânsito ao vivo e rota com trânsito (só se você cadastrar a sua chave)', 'TomTom', 'api.tomtom.com', 'A área do mapa que você vê, origem, destino, pontos de passagem, a sua chave e seu IP.', 'https://www.tomtom.com/legal/'],
+  ['Trânsito ao vivo, rota com trânsito e sugestões da busca (só se você cadastrar a sua chave)', 'TomTom', 'api.tomtom.com', 'A área do mapa que você vê, origem, destino, pontos de passagem, o texto da busca, sua posição aproximada, a sua chave e seu IP.', 'https://www.tomtom.com/legal/'],
   ['Postos, radares e paradas no caminho', 'Overpass API (e servidores reserva)', 'overpass-api.de, maps.mail.ru, overpass.private.coffee', 'A área ao redor da rota e seu IP.', 'https://overpass-api.de']
 ];
-const LEGAL_LINKS = 'Google (Maps, busca e Shopping), Waze, YouTube, Mercado Livre, Amazon, Magazine Luiza, Loja do Mecânico, Honda, Yamaha e Reclame Aqui';
+const LEGAL_LINKS = 'Google (Maps, busca e Shopping), Waze, OsmAnd, YouTube, Mercado Livre, Amazon, Magazine Luiza, Loja do Mecânico, Honda, Yamaha e Reclame Aqui';
 const LEGAL_LICENSES = [
   ['Leaflet 1.9.4', 'BSD 2-Clause', 'https://github.com/Leaflet/Leaflet/blob/main/LICENSE'],
   ['MapLibre GL JS', 'BSD 3-Clause', 'https://github.com/maplibre/maplibre-gl-js/blob/main/LICENSE.txt'],
@@ -5336,6 +5339,130 @@ async function testTomtomKey() {
     else if (res.status === 429) { st.textContent = '⚠️ A chave funciona, mas o limite grátis do dia acabou.'; st.className = 'hint tt-bad'; }
     else { st.textContent = '⚠️ A TomTom respondeu com erro ' + res.status + '. Tente de novo mais tarde.'; st.className = 'hint tt-bad'; }
   } catch (e) { st.textContent = '📶 Sem conexão com a TomTom agora. Confira a internet.'; st.className = 'hint tt-bad'; }
+}
+
+/* =====================================================
+   AUTOCOMPLETAR DA BUSCA (sugestões enquanto você digita)
+   - Photon (komoot, dados do OpenStreetMap): grátis, feito para "busca enquanto digita".
+     O servidor público pede uso moderado: só pedimos quando a pessoa para de digitar
+     (450 ms), a partir de 3 letras, no máximo 1 por segundo, e guardamos as respostas.
+   - Com a chave da TomTom: sugestões da TomTom (typeahead); se falhar, volta para o Photon.
+   - O Nominatim NÃO é usado aqui: a política dele proíbe autocompletar. Ele continua na busca
+     completa (Enter / "Buscar").
+   ===================================================== */
+const PHOTON_URL = 'https://photon.komoot.io/api/';
+const AC_MIN = 3, AC_DELAY = 450, AC_GAP = 1000;
+const BR_BBOX = '-74,-34,-28.6,5.3';
+const acCache = new Map();
+let acTimer = 0, acSeq = 0, acLast = 0, acCtl = null;
+
+function acCancel() {
+  clearTimeout(acTimer);
+  acSeq++;
+  if (acCtl) { try { acCtl.abort(); } catch (e) {} acCtl = null; }
+}
+/* Chamada a cada letra digitada: espera a pessoa parar de digitar */
+function acSchedule(q) {
+  acCancel();
+  q = String(q || '').trim();
+  if (q.length < AC_MIN) { if (tm.acShown) closeResults(); return; }
+  const seq = acSeq;
+  acTimer = setTimeout(() => acRun(q, seq), AC_DELAY);
+}
+const acPosKey = () => tm.pos ? tm.pos.lat.toFixed(2) + ',' + tm.pos.lng.toFixed(2) : '-';
+async function acRun(q, seq) {
+  if (navigator.onLine === false) return;
+  const useTT = typeof ttUsable === 'function' && ttUsable();
+  const key = (useTT ? 'tt|' : 'ph|') + normTxt(q) + '|' + acPosKey();
+  let res = acCache.get(key);
+  if (!res) {
+    const wait = acLast + AC_GAP - Date.now();
+    if (wait > 0) await sleep(wait);
+    if (seq !== acSeq) return;
+    acLast = Date.now();
+    try {
+      res = useTT ? await acTomTom(q).catch(() => null) : null;
+      if (!res) res = await acPhoton(q);
+    } catch (e) { return; } // sem sugestão: a busca completa (Enter) continua funcionando
+    acCache.set(key, res);
+    if (acCache.size > 40) acCache.delete(acCache.keys().next().value);
+  }
+  if (seq !== acSeq || $('tmQuery').value.trim() !== q) return;
+  renderSearchResults(q, res.list, false, res.src);
+  tm.acShown = true;
+}
+async function acFetchJson(url) {
+  acCtl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const t = setTimeout(() => acCtl && acCtl.abort(), 8000);
+  try {
+    const r = await fetch(url, acCtl ? { signal: acCtl.signal } : {});
+    if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+/* Posição só aproximada (~1 km) para priorizar o que está perto, sem mandar o ponto exato */
+function acBias() {
+  if (!tm.pos) return { lat: null, lng: null, br: true };
+  return { lat: +tm.pos.lat.toFixed(2), lng: +tm.pos.lng.toFixed(2), br: inBrazil(tm.pos) };
+}
+
+/* ---------- Photon ---------- */
+async function acPhoton(q) {
+  const b = acBias();
+  const url = `${PHOTON_URL}?q=${encodeURIComponent(q)}&limit=8${b.lat != null ? `&lat=${b.lat}&lon=${b.lng}&location_bias_scale=0.3` : ''}${b.br ? '&bbox=' + BR_BBOX : ''}`;
+  const j = await acFetchJson(url);
+  const fs = (j && j.features) || [];
+  return { src: 'photon', list: fs.map((f, i) => photonToPlace(f, i, fs.length)).filter(Boolean) };
+}
+/* Resultado do Photon no mesmo formato do Nominatim (para usar a mesma nota, ícone e endereço) */
+function photonToPlace(f, i, n) {
+  const p = f.properties || {}, c = f.geometry && f.geometry.coordinates;
+  if (!c || !isFinite(c[0]) || !isFinite(c[1])) return null;
+  const t = p.type || '';
+  const at = t === 'city' ? 'city' : t === 'state' ? 'state' : t === 'district' || t === 'locality' ? 'suburb' : t === 'street' ? 'road' : '';
+  return {
+    osm_type: p.osm_type || 'ph', osm_id: p.osm_id || i, lat: String(c[1]), lon: String(c[0]),
+    name: p.name || (p.street ? p.street + (p.housenumber ? ', ' + p.housenumber : '') : ''),
+    category: t === 'street' ? 'highway' : p.osm_key || '', type: p.osm_value || '', addresstype: at,
+    place_rank: t === 'state' ? 8 : t === 'city' ? 16 : 30,
+    importance: Math.max(0.05, 0.6 * (1 - i / Math.max(1, n))), // a ordem do Photon já considera a relevância
+    address: { road: p.street || (t === 'street' ? p.name : ''), house_number: p.housenumber, suburb: p.district || p.locality, city: p.city || (t === 'city' ? p.name : ''), state: p.state, country: p.country }
+  };
+}
+
+/* ---------- TomTom (com a chave do usuário) ---------- */
+async function acTomTom(q) {
+  const b = acBias();
+  const url = `${TT_BASE}/search/2/search/${encodeURIComponent(q)}.json?key=${encodeURIComponent(ttKey())}&typeahead=true&limit=8&language=pt-BR${b.br ? '&countrySet=BR' : ''}${b.lat != null ? `&lat=${b.lat}&lon=${b.lng}` : ''}`;
+  let j;
+  try { j = await acFetchJson(url); } catch (e) { if (e.status) ttMark(e.status); throw e; }
+  const rs = (j && j.results) || [];
+  return { src: 'tomtom', list: rs.map((r, i) => ttToPlace(r, i, rs.length)).filter(Boolean) };
+}
+function ttToPlace(r, i, n) {
+  const a = r.address || {}, poi = r.poi || {}, cats = (poi.categories || []).join(' ').toLowerCase(), pos = r.position || {};
+  if (!isFinite(pos.lat) || !isFinite(pos.lon)) return null;
+  let name = '', category = '', type = '', at = '';
+  if (r.type === 'Geography') {
+    at = r.entityType === 'Municipality' ? 'city' : r.entityType === 'CountrySubdivision' ? 'state' : /MunicipalitySubdivision|Neighbourhood/.test(r.entityType || '') ? 'suburb' : '';
+    name = at === 'state' ? (a.countrySubdivisionName || a.countrySubdivision) : at === 'suburb' ? (a.municipalitySubdivision || a.freeformAddress) : (a.municipality || a.freeformAddress);
+    category = 'place'; type = at;
+  } else if (r.type === 'POI') {
+    name = poi.name;
+    if (/petrol|gas station|fuel/.test(cats)) { category = 'amenity'; type = 'fuel'; }
+    else if (/hospital|clinic/.test(cats)) { category = 'amenity'; type = 'hospital'; }
+    else if (/airport/.test(cats)) category = 'aeroway';
+    else if (/shop|market|mall|store/.test(cats)) category = 'shop';
+    else if (/tourist|museum|monument/.test(cats)) category = 'tourism';
+    else category = 'poi';
+  } else if (r.type === 'Street' || r.type === 'Cross Street') { name = a.streetName || a.freeformAddress; category = 'highway'; }
+  else { name = [a.streetName, a.streetNumber].filter(Boolean).join(', ') || a.freeformAddress; category = 'building'; }
+  if (!name) return null;
+  return {
+    osm_type: 'tt', osm_id: r.id || i, lat: String(pos.lat), lon: String(pos.lon), name, category, type, addresstype: at,
+    place_rank: at === 'state' ? 8 : at === 'city' ? 16 : 30, importance: Math.max(0.05, 0.6 * (1 - i / Math.max(1, n))),
+    address: { road: a.streetName, house_number: a.streetNumber, suburb: a.municipalitySubdivision, city: a.municipality, state: a.countrySubdivisionName || a.countrySubdivision, country: a.country }
+  };
 }
 
 /* =====================================================
@@ -9324,6 +9451,7 @@ function placeKind(r) {
   if (c === 'amenity' && ['hospital', 'clinic', 'doctors'].includes(t)) return { icon: '🏥', name: 'Saúde' };
   if (c === 'amenity' && ['bus_station'].includes(t)) return { icon: '🚌', name: 'Rodoviária' };
   if (c === 'aeroway') return { icon: '✈️', name: 'Aeroporto' };
+  if (c === 'railway' && /station|halt|stop/.test(t)) return { icon: '🚆', name: 'Estação' };
   if (c === 'shop') return { icon: '🛒', name: 'Comércio' };
   if (c === 'tourism' || c === 'historic') return { icon: '📸', name: 'Turismo' };
   if (c === 'leisure') return { icon: '🌳', name: 'Lazer' };
@@ -9357,6 +9485,7 @@ async function searchPlace(e) {
   if (e) e.preventDefault();
   const q = $('tmQuery').value.trim();
   if (q.length < 3) { showToast('Digite pelo menos 3 letras do destino', 'warning'); return; }
+  acCancel(); tm.acShown = false; // a busca completa substitui as sugestões
   $('tmQuery').blur();
   closeLayerMenu();
   setSheet('peek');
@@ -9378,7 +9507,7 @@ async function searchPlace(e) {
   if (!raw.length && failed) { box.innerHTML = `<div class="tm-result muted">${netErrorMsg('buscar')}</div>`; return; }
   renderSearchResults(q, raw, false);
 }
-function renderSearchResults(q, raw, partial) {
+function renderSearchResults(q, raw, partial, src = 'nominatim') {
   const box = $('tmResults');
   const list = raw.map(r => { const n = placeName(r), x = { ...n, lat: +r.lat, lng: +r.lon }; x.d = tm.pos && isFinite(x.lat) ? distanceM(tm.pos, x) : null; x.score = placeScore(r, q, x.d); return x; })
     .filter(r => isFinite(r.lat) && isFinite(r.lng))
@@ -9393,9 +9522,12 @@ function renderSearchResults(q, raw, partial) {
         <span class="tm-r-ico">${r.icon || '📍'}</span>
         <span class="tm-r-txt"><span class="tm-r-main">${escapeHtml(r.main)}</span>
         <span class="tm-r-sub">${escapeHtml(r.sub)}${r.d != null ? ` • a ${fmtDist(r.d)}` : ''}</span></span>
-      </button>`).join('') + (partial ? '<div class="tm-result muted">🔍 Procurando também em outras cidades...</div>' : '<div class="tm-result-foot">Busca: © OpenStreetMap (Nominatim)</div>')
-    : '<div class="tm-result muted">Nada encontrado. Tente com o nome da cidade, ex.: "Rua XV de Novembro, Curitiba"</div>';
+      </button>`).join('') + (src !== 'nominatim' ? acMoreRow(q) + `<div class="tm-result-foot">Sugestões: ${src === 'tomtom' ? '© TomTom' : '© OpenStreetMap (Photon)'}</div>`
+      : partial ? '<div class="tm-result muted">🔍 Procurando também em outras cidades...</div>' : '<div class="tm-result-foot">Busca: © OpenStreetMap (Nominatim)</div>')
+    : src !== 'nominatim' ? acMoreRow(q) : '<div class="tm-result muted">Nada encontrado. Tente com o nome da cidade, ex.: "Rua XV de Novembro, Curitiba"</div>';
 }
+/* Linha "Buscar ..." no fim das sugestões: busca completa (mais resultados, endereços com número) */
+function acMoreRow(q) { return `<button type="button" class="tm-result tm-more" onclick="searchPlace()"><span class="tm-r-ico">🔍</span><span class="tm-r-txt"><span class="tm-r-main">Buscar “${escapeHtml(q)}”</span><span class="tm-r-sub">Busca completa, com mais resultados</span></span></button>`; }
 function pickResult(i) {
   const r = tm.results[i];
   if (!r) return;
@@ -9404,9 +9536,13 @@ function pickResult(i) {
 }
 function closeResults() {
   tm.searchSeq = (tm.searchSeq || 0) + 1; // a busca que ainda estava em andamento não reabre a lista
+  acCancel(); tm.acShown = false;
   const b = $('tmResults'); if (b) { b.classList.add('hidden'); b.innerHTML = ''; }
 }
-function onSearchInput() { const c = $('tmClear'); if (c) c.classList.toggle('hidden', !$('tmQuery').value); }
+function onSearchInput() {
+  const c = $('tmClear'); if (c) c.classList.toggle('hidden', !$('tmQuery').value);
+  acSchedule($('tmQuery').value); // sugestões enquanto digita (autocomplete.js)
+}
 function clearSearch() { $('tmQuery').value = ''; onSearchInput(); closeResults(); }
 
 /* ---------- rota ---------- */
@@ -9916,6 +10052,7 @@ function renderRoutePanel() {
         <button type="button" class="btn btn-secondary" onclick="openSteps()">☰ Passo a passo</button>
         <button type="button" class="btn btn-secondary" onclick="openNav('google')">🧭 Google Maps</button>
         <button type="button" class="btn btn-secondary" onclick="openNav('waze')">Waze</button>
+        <button type="button" class="btn btn-secondary" onclick="openNav('osmand')">OsmAnd</button>
       </div>`;
     renderSteps(p);
     layoutSheet();
@@ -9957,6 +10094,7 @@ function renderRoutePanel() {
         <button type="button" class="btn btn-secondary" onclick="openTripPlan()">🛣️ Paradas</button>
         <button type="button" class="btn btn-secondary" onclick="openNav('google')">🧭 Google Maps</button>
         <button type="button" class="btn btn-secondary" onclick="openNav('waze')">Waze</button>
+        <button type="button" class="btn btn-secondary" onclick="openNav('osmand')">OsmAnd</button>
       </div>`;
     layoutSheet();
   }
@@ -10072,9 +10210,19 @@ function openNav(app) {
   const p = tm.plan;
   if (!p) return;
   const { lat, lng } = p.dest;
+  if (app === 'osmand') { openOsmAnd(lat, lng, p.dest.name); return; }
   openExternal(app === 'waze'
     ? `https://waze.com/ul?ll=${lat.toFixed(6)},${lng.toFixed(6)}&navigate=yes`
     : `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}&travelmode=driving&dir_action=navigate`);
+}
+
+/* OsmAnd (mapas offline do OpenStreetMap): no Android abre o destino direto no app OsmAnd se estiver
+   instalado (senão o Android oferece os apps de mapa); no navegador, o link do OsmAnd */
+function openOsmAnd(lat, lng, name) {
+  const la = lat.toFixed(6), lo = lng.toFixed(6);
+  const geo = `geo:${la},${lo}?q=${la},${lo}(${encodeURIComponent(String(name || 'Destino').replace(/[()]/g, ''))})`;
+  if (window.AndroidBridge && window.AndroidBridge.openInApp) { window.AndroidBridge.openInApp(geo, 'net.osmand.plus,net.osmand'); return; }
+  openExternal(`https://osmand.net/map?pin=${la},${lo}#16/${la}/${lo}`);
 }
 
 /* =====================================================

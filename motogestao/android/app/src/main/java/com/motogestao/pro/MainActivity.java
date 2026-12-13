@@ -913,6 +913,24 @@ public class MainActivity extends AppCompatActivity {
             runOnUiThread(() -> openExternal(url));
         }
 
+        /** Abre o link num app específico (ex.: OsmAnd), tentando os pacotes na ordem; senão, o Android escolhe. */
+        @JavascriptInterface
+        public void openInApp(String url, String packages) {
+            runOnUiThread(() -> {
+                for (String pkg : (packages == null ? "" : packages).split(",")) {
+                    if (pkg.trim().isEmpty()) continue;
+                    try {
+                        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                        i.setPackage(pkg.trim());
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                        return;
+                    } catch (ActivityNotFoundException e) { /* app não instalado: tenta o próximo */ }
+                }
+                openExternal(url);
+            });
+        }
+
         @JavascriptInterface
         public void setTheme(String theme) {
             runOnUiThread(() -> applyNativeTheme(theme));

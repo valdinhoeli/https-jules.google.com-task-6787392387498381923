@@ -811,3 +811,5 @@ body.land .gm.navigating .gm-side{top:120px}
 .gm-close{position:absolute;top:-2px;right:0;width:40px;height:40px;border-radius:50%;border:1px solid var(--border);background:var(--muted);color:var(--text);font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2;padding:0}
 .gm-close:active{transform:scale(.94)}
 .tm-route .gm-title,.tm-route .gm-eta{padding-right:48px}
+
+.tm-more .tm-r-main{color:var(--blue)}

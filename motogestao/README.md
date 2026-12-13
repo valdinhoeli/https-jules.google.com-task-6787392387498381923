@@ -1,4 +1,4 @@
-# 🏍️🚗 MotoGestão PRO v9.5
+# 🏍️🚗 MotoGestão PRO v9.6
 
 App para controlar a **manutenção e os gastos das suas motos e carros**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
@@ -6,13 +6,37 @@ Funciona offline e os dados ficam somente no aparelho. A internet só é usada n
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v9.5.apk`](dist/MotoGestaoPRO-v9.5.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v9.6.apk`](dist/MotoGestaoPRO-v9.6.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v9.5
+## 🆕 O que mudou na v9.6
+
+**⌨️ Sugestões enquanto você digita (autocompletar)**
+- A partir de 3 letras, a busca já mostra sugestões ("rec" → 🏙️ Recife, 🛣️ Rua Recife, 🚆 estação...),
+  com ícone, endereço e distância. Toque numa sugestão para traçar a rota.
+- No fim da lista, **🔍 Buscar "…"** faz a busca completa (mais resultados). O **Enter** também faz.
+- **Fontes:**
+  - **Photon** (komoot, dados do OpenStreetMap): grátis, feito para buscar enquanto digita;
+  - com a chave da TomTom: sugestões da **TomTom**, que costuma ter mais lojas e postos. Se a chave falhar,
+    volta para o Photon.
+- **Uso moderado dos servidores grátis:** só pede quando você para de digitar (0,45 s), a partir de 3
+  letras, no máximo 1 pedido por segundo, e guarda as respostas (voltar a um texto já digitado não pede de
+  novo). Manda só a posição aproximada (~1 km).
+- O Nominatim (busca completa) **não** é usado para autocompletar, porque a política de uso dele proíbe.
+
+**🗺️ Botão OsmAnd**
+- Na rota, ao lado de Google Maps e Waze: abre o destino no **OsmAnd** (mapas offline do OpenStreetMap). No
+  Android, abre direto no app (OsmAnd+ ou grátis). Se não houver, o Android oferece os apps de mapa.
+- O OsmAnd não tem um serviço de busca na internet para outros apps. A integração possível é abrir o app
+  instalado no celular.
+
+**Privacidade:** a Política lista o Photon (texto digitado e posição aproximada), e o app pede o aceite dos
+termos de novo.
+
+## O que mudou na v9.5
 
 **🔍 Busca de destino melhor**
 - **Correção:** quem está em Caruaru e pesquisa "recife" agora vê **Recife (a capital)** em 1º. Antes, a busca

@@ -1,7 +1,7 @@
 /* =====================================================
-   MotoGestão PRO v9.5 — manutenção e gastos de motos e carros
+   MotoGestão PRO v9.6 — manutenção e gastos de motos e carros
    ===================================================== */
-const APP_VERSION = '9.5';
+const APP_VERSION = '9.6';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -4220,6 +4220,7 @@ function placeKind(r) {
   if (c === 'amenity' && ['hospital', 'clinic', 'doctors'].includes(t)) return { icon: '🏥', name: 'Saúde' };
   if (c === 'amenity' && ['bus_station'].includes(t)) return { icon: '🚌', name: 'Rodoviária' };
   if (c === 'aeroway') return { icon: '✈️', name: 'Aeroporto' };
+  if (c === 'railway' && /station|halt|stop/.test(t)) return { icon: '🚆', name: 'Estação' };
   if (c === 'shop') return { icon: '🛒', name: 'Comércio' };
   if (c === 'tourism' || c === 'historic') return { icon: '📸', name: 'Turismo' };
   if (c === 'leisure') return { icon: '🌳', name: 'Lazer' };
@@ -4253,6 +4254,7 @@ async function searchPlace(e) {
   if (e) e.preventDefault();
   const q = $('tmQuery').value.trim();
   if (q.length < 3) { showToast('Digite pelo menos 3 letras do destino', 'warning'); return; }
+  acCancel(); tm.acShown = false; // a busca completa substitui as sugestões
   $('tmQuery').blur();
   closeLayerMenu();
   setSheet('peek');
@@ -4274,7 +4276,7 @@ async function searchPlace(e) {
   if (!raw.length && failed) { box.innerHTML = `<div class="tm-result muted">${netErrorMsg('buscar')}</div>`; return; }
   renderSearchResults(q, raw, false);
 }
-function renderSearchResults(q, raw, partial) {
+function renderSearchResults(q, raw, partial, src = 'nominatim') {
   const box = $('tmResults');
   const list = raw.map(r => { const n = placeName(r), x = { ...n, lat: +r.lat, lng: +r.lon }; x.d = tm.pos && isFinite(x.lat) ? distanceM(tm.pos, x) : null; x.score = placeScore(r, q, x.d); return x; })
     .filter(r => isFinite(r.lat) && isFinite(r.lng))
@@ -4289,9 +4291,12 @@ function renderSearchResults(q, raw, partial) {
         <span class="tm-r-ico">${r.icon || '📍'}</span>
         <span class="tm-r-txt"><span class="tm-r-main">${escapeHtml(r.main)}</span>
         <span class="tm-r-sub">${escapeHtml(r.sub)}${r.d != null ? ` • a ${fmtDist(r.d)}` : ''}</span></span>
-      </button>`).join('') + (partial ? '<div class="tm-result muted">🔍 Procurando também em outras cidades...</div>' : '<div class="tm-result-foot">Busca: © OpenStreetMap (Nominatim)</div>')
-    : '<div class="tm-result muted">Nada encontrado. Tente com o nome da cidade, ex.: "Rua XV de Novembro, Curitiba"</div>';
+      </button>`).join('') + (src !== 'nominatim' ? acMoreRow(q) + `<div class="tm-result-foot">Sugestões: ${src === 'tomtom' ? '© TomTom' : '© OpenStreetMap (Photon)'}</div>`
+      : partial ? '<div class="tm-result muted">🔍 Procurando também em outras cidades...</div>' : '<div class="tm-result-foot">Busca: © OpenStreetMap (Nominatim)</div>')
+    : src !== 'nominatim' ? acMoreRow(q) : '<div class="tm-result muted">Nada encontrado. Tente com o nome da cidade, ex.: "Rua XV de Novembro, Curitiba"</div>';
 }
+/* Linha "Buscar ..." no fim das sugestões: busca completa (mais resultados, endereços com número) */
+function acMoreRow(q) { return `<button type="button" class="tm-result tm-more" onclick="searchPlace()"><span class="tm-r-ico">🔍</span><span class="tm-r-txt"><span class="tm-r-main">Buscar “${escapeHtml(q)}”</span><span class="tm-r-sub">Busca completa, com mais resultados</span></span></button>`; }
 function pickResult(i) {
   const r = tm.results[i];
   if (!r) return;
@@ -4300,9 +4305,13 @@ function pickResult(i) {
 }
 function closeResults() {
   tm.searchSeq = (tm.searchSeq || 0) + 1; // a busca que ainda estava em andamento não reabre a lista
+  acCancel(); tm.acShown = false;
   const b = $('tmResults'); if (b) { b.classList.add('hidden'); b.innerHTML = ''; }
 }
-function onSearchInput() { const c = $('tmClear'); if (c) c.classList.toggle('hidden', !$('tmQuery').value); }
+function onSearchInput() {
+  const c = $('tmClear'); if (c) c.classList.toggle('hidden', !$('tmQuery').value);
+  acSchedule($('tmQuery').value); // sugestões enquanto digita (autocomplete.js)
+}
 function clearSearch() { $('tmQuery').value = ''; onSearchInput(); closeResults(); }
 
 /* ---------- rota ---------- */
@@ -4812,6 +4821,7 @@ function renderRoutePanel() {
         <button type="button" class="btn btn-secondary" onclick="openSteps()">☰ Passo a passo</button>
         <button type="button" class="btn btn-secondary" onclick="openNav('google')">🧭 Google Maps</button>
         <button type="button" class="btn btn-secondary" onclick="openNav('waze')">Waze</button>
+        <button type="button" class="btn btn-secondary" onclick="openNav('osmand')">OsmAnd</button>
       </div>`;
     renderSteps(p);
     layoutSheet();
@@ -4853,6 +4863,7 @@ function renderRoutePanel() {
         <button type="button" class="btn btn-secondary" onclick="openTripPlan()">🛣️ Paradas</button>
         <button type="button" class="btn btn-secondary" onclick="openNav('google')">🧭 Google Maps</button>
         <button type="button" class="btn btn-secondary" onclick="openNav('waze')">Waze</button>
+        <button type="button" class="btn btn-secondary" onclick="openNav('osmand')">OsmAnd</button>
       </div>`;
     layoutSheet();
   }
@@ -4968,9 +4979,19 @@ function openNav(app) {
   const p = tm.plan;
   if (!p) return;
   const { lat, lng } = p.dest;
+  if (app === 'osmand') { openOsmAnd(lat, lng, p.dest.name); return; }
   openExternal(app === 'waze'
     ? `https://waze.com/ul?ll=${lat.toFixed(6)},${lng.toFixed(6)}&navigate=yes`
     : `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}&travelmode=driving&dir_action=navigate`);
+}
+
+/* OsmAnd (mapas offline do OpenStreetMap): no Android abre o destino direto no app OsmAnd se estiver
+   instalado (senão o Android oferece os apps de mapa); no navegador, o link do OsmAnd */
+function openOsmAnd(lat, lng, name) {
+  const la = lat.toFixed(6), lo = lng.toFixed(6);
+  const geo = `geo:${la},${lo}?q=${la},${lo}(${encodeURIComponent(String(name || 'Destino').replace(/[()]/g, ''))})`;
+  if (window.AndroidBridge && window.AndroidBridge.openInApp) { window.AndroidBridge.openInApp(geo, 'net.osmand.plus,net.osmand'); return; }
+  openExternal(`https://osmand.net/map?pin=${la},${lo}#16/${la}/${lo}`);
 }
 
 /* =====================================================

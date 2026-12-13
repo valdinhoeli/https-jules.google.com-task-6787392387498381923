@@ -5,7 +5,7 @@
    Ao mudar o texto de forma relevante, troque LEGAL.version: o app pede o aceite de novo.
    ===================================================== */
 const LEGAL = {
-  version: '2026-12-13.2',  // .2: TomTom (trânsito, opcional) na lista de serviços
+  version: '2026-12-13.3',  // .2: TomTom (trânsito, opcional); .3: Photon (sugestões da busca)
   // Preencha antes de publicar (aparecem nos termos e na política):
   owner: '',    // nome ou razão social do responsável pelo app
   cnpj: '',     // CNPJ (ou deixe vazio se for pessoa física)
@@ -16,12 +16,13 @@ const LEGAL_THIRD = [
   ['Mapa (fundo)', 'OpenFreeMap', 'tiles.openfreemap.org', 'Seu IP e a área do mapa que você está vendo.', 'https://openfreemap.org'],
   ['Mapa (satélite e reserva)', 'Esri / ArcGIS', 'server.arcgisonline.com', 'Seu IP e a área do mapa que você está vendo.', 'https://www.esri.com/en-us/privacy/overview'],
   ['Mapinha da viagem', 'OpenStreetMap', 'tile.openstreetmap.org', 'Seu IP e a área do percurso.', 'https://osmfoundation.org/wiki/Privacy_Policy'],
+  ['Sugestões enquanto você digita na busca', 'Photon (komoot)', 'photon.komoot.io', 'O texto digitado (a partir de 3 letras), sua posição aproximada (cerca de 1 km) e seu IP.', 'https://www.komoot.com/privacy'],
   ['Busca de endereço', 'Nominatim / OpenStreetMap', 'nominatim.openstreetmap.org', 'O texto que você busca e seu IP.', 'https://osmfoundation.org/wiki/Privacy_Policy'],
   ['Cálculo de rota', 'FOSSGIS (OSRM)', 'routing.openstreetmap.de', 'Origem, destino, pontos de passagem e seu IP.', 'https://www.fossgis.de'],
-  ['Trânsito ao vivo e rota com trânsito (só se você cadastrar a sua chave)', 'TomTom', 'api.tomtom.com', 'A área do mapa que você vê, origem, destino, pontos de passagem, a sua chave e seu IP.', 'https://www.tomtom.com/legal/'],
+  ['Trânsito ao vivo, rota com trânsito e sugestões da busca (só se você cadastrar a sua chave)', 'TomTom', 'api.tomtom.com', 'A área do mapa que você vê, origem, destino, pontos de passagem, o texto da busca, sua posição aproximada, a sua chave e seu IP.', 'https://www.tomtom.com/legal/'],
   ['Postos, radares e paradas no caminho', 'Overpass API (e servidores reserva)', 'overpass-api.de, maps.mail.ru, overpass.private.coffee', 'A área ao redor da rota e seu IP.', 'https://overpass-api.de']
 ];
-const LEGAL_LINKS = 'Google (Maps, busca e Shopping), Waze, YouTube, Mercado Livre, Amazon, Magazine Luiza, Loja do Mecânico, Honda, Yamaha e Reclame Aqui';
+const LEGAL_LINKS = 'Google (Maps, busca e Shopping), Waze, OsmAnd, YouTube, Mercado Livre, Amazon, Magazine Luiza, Loja do Mecânico, Honda, Yamaha e Reclame Aqui';
 const LEGAL_LICENSES = [
   ['Leaflet 1.9.4', 'BSD 2-Clause', 'https://github.com/Leaflet/Leaflet/blob/main/LICENSE'],
   ['MapLibre GL JS', 'BSD 3-Clause', 'https://github.com/maplibre/maplibre-gl-js/blob/main/LICENSE.txt'],
