@@ -1,7 +1,7 @@
 /* =====================================================
-   MotoGestão PRO v9.2 — manutenção e gastos de motos e carros
+   MotoGestão PRO v9.3 — manutenção e gastos de motos e carros
    ===================================================== */
-const APP_VERSION = '9.2';
+const APP_VERSION = '9.3';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -13,7 +13,8 @@ const DEFAULT_SETTINGS = {
   reminders: true,
   tripOdometer: true,
   workMinSpeed: 10,   // modo trabalho: marca o percurso acima desta velocidade (km/h)
-  radarAlert: true
+  radarAlert: true,
+  tomtomKey: ''       // chave (API key) grátis da TomTom: trânsito ao vivo e rota com trânsito (opcional)
 };
 
 const APP = {
@@ -3146,8 +3147,11 @@ function saveSettings(e) {
     consumption: num('setCons') || DEFAULT_SETTINGS.consumption,
     monthlyBudget: num('setBudget'),
     reminders: $('setReminders').checked,
-    tripOdometer: $('setTripOdo').checked
+    tripOdometer: $('setTripOdo').checked,
+    tomtomKey: ($('setTomtomKey') ? $('setTomtomKey').value : s.tomtomKey || '').trim()
   });
+  ttFail = { until: 0, why: '' };
+  applyTraffic();
   APP.autoNight = $('setAutoNight').checked;
   persist();
   renderAll();
@@ -3171,6 +3175,7 @@ function loadSettingsForm() {
   set('setBikeType', s.bikeType || '');
   set('setFuelSys', s.fuelSys || '');
   set('setWorkSpeed', s.workMinSpeed);
+  set('setTomtomKey', s.tomtomKey || '');
   if ($('setRadarAlert')) $('setRadarAlert').checked = s.radarAlert !== false;
   if ($('setProfileHint') && !isCar()) { const pr = motoProfile(); $('setProfileHint').textContent = `Reconhecida como ${pr.cc} cc (${pr.ccFrom}) • ${MOTO_TYPES[pr.type]}. Usado na velocidade ideal e nas dicas do Especialista.`; }
   set('setFuel', s.fuelPrice);
@@ -4021,6 +4026,7 @@ function setMapLayer(name, quiet) {
   if (!tm.map) return;
   removeBaseLayers();
   resetAttribution();
+  applyTraffic(); // trânsito por cima (estilo escuro no mapa escuro)
   if (cfg.style && webglOk()) {
     loadMapLibre().then(ok => {
       if (seq !== tm.layerSeq || !tm.map) return;
@@ -4358,21 +4364,12 @@ async function calcRoute(d, from, fit) {
   try {
     // viagem salva refeita: passa pelos pontos do caminho que ainda estão à frente
     const vias = d.vias ? viasAhead(d.vias, from) : [];
-    const ll = p => `${(p.lng != null ? p.lng : p[1]).toFixed(6)},${(p.lat != null ? p.lat : p[0]).toFixed(6)}`;
-    const url = `${ROUTE_URL}${[from, ...vias, d].map(ll).join(';')}?overview=full&geometries=polyline&steps=true&alternatives=false${vias.length ? '&continue_straight=true' : ''}`;
-    const r = await fetchJson(url);
-    if (!r || r.code !== 'Ok' || !r.routes || !r.routes.length) { const e = new Error(r && r.code || 'NoRoute'); e.noRoute = true; throw e; }
-    const route = r.routes[0], legs = route.legs && route.legs.length ? route.legs : [{ steps: [] }];
-    const wpName = r.waypoints && r.waypoints.length && r.waypoints[r.waypoints.length - 1].name;
-    const dest = { ...d, name: d.fromTap && wpName ? wpName : d.name };
-    // junta os trechos: a chegada/saída nos pontos intermediários não é manobra de verdade
-    const steps = [];
-    legs.forEach((leg, li) => (leg.steps || []).forEach(s => {
-      const t = (s.maneuver || {}).type;
-      if ((t === 'arrive' && li < legs.length - 1) || (t === 'depart' && li > 0)) { if (steps.length && s.distance) steps[steps.length - 1].dist += s.distance; return; }
-      steps.push({ text: stepText(s), icon: stepIcon(s), lat: s.maneuver.location[1], lng: s.maneuver.location[0], dist: s.distance });
-    }));
-    const plan = preparePlan({ dest, geometry: route.geometry, dist: route.distance, dur: route.duration, at: Date.now(), steps });
+    // com a chave da TomTom: rota com trânsito; sem ela (ou se falhar): rota grátis do OSRM
+    let r = null;
+    if (ttUsable()) { try { r = await ttRoute(d, from, vias); } catch (e) { r = null; } }
+    if (!r) r = await osrmRoute(d, from, vias);
+    const dest = { ...d, name: d.fromTap && r.wpName ? r.wpName : d.name };
+    const plan = preparePlan({ dest, geometry: r.geometry, dist: r.dist, dur: r.dur, at: Date.now(), steps: r.steps, src: r.src || 'osrm', traffic: r.traffic || null });
     const old = tm.plan;
     if (old && old.pois && !old.pois.err && Math.abs(old.dest.lat - dest.lat) < 1e-5 && Math.abs(old.dest.lng - dest.lng) < 1e-5) {
       // recálculo para o mesmo destino: reaproveita os postos/radares já buscados (posição na rota nova)
@@ -4387,6 +4384,24 @@ async function calcRoute(d, from, fit) {
     if (!tm.plan && panel) { panel.dataset.key = ''; renderRoutePanel(); }
     showToast(err && err.noRoute ? '🧭 Não há rota de carro/moto até esse lugar' : netErrorMsg('calcular a rota'), 'error');
   } finally { tm.busy = false; }
+}
+
+/* Rota grátis (OSRM do FOSSGIS, dados do OpenStreetMap) */
+async function osrmRoute(d, from, vias) {
+  const ll = p => `${(p.lng != null ? p.lng : p[1]).toFixed(6)},${(p.lat != null ? p.lat : p[0]).toFixed(6)}`;
+  const url = `${ROUTE_URL}${[from, ...vias, d].map(ll).join(';')}?overview=full&geometries=polyline&steps=true&alternatives=false${vias.length ? '&continue_straight=true' : ''}`;
+  const r = await fetchJson(url);
+  if (!r || r.code !== 'Ok' || !r.routes || !r.routes.length) { const e = new Error(r && r.code || 'NoRoute'); e.noRoute = true; throw e; }
+  const route = r.routes[0], legs = route.legs && route.legs.length ? route.legs : [{ steps: [] }];
+  const wpName = r.waypoints && r.waypoints.length && r.waypoints[r.waypoints.length - 1].name;
+  // junta os trechos: a chegada/saída nos pontos intermediários não é manobra de verdade
+  const steps = [];
+  legs.forEach((leg, li) => (leg.steps || []).forEach(s => {
+    const t = (s.maneuver || {}).type;
+    if ((t === 'arrive' && li < legs.length - 1) || (t === 'depart' && li > 0)) { if (steps.length && s.distance) steps[steps.length - 1].dist += s.distance; return; }
+    steps.push({ text: stepText(s), icon: stepIcon(s), lat: s.maneuver.location[1], lng: s.maneuver.location[0], dist: s.distance });
+  }));
+  return { geometry: route.geometry, dist: route.distance, dur: route.duration, steps, wpName, src: 'osrm' };
 }
 
 function showPlan(plan, fit) {
@@ -4673,6 +4688,7 @@ function renderRoutePanel() {
       ${p.dest.label ? `<div class="gm-sub">${escapeHtml(p.dest.label)}</div>` : ''}
       ${tm.ghost ? '<div class="gm-legend"><i class="lg-ghost"></i>percurso que você gravou <i class="lg-done"></i>trecho já feito</div>' : ''}
       <div class="gm-eta"><b>${fmtDur(p.dur)}</b> (${fmtRouteDist(p.dist)})${cost ? ` • ⛽ ~${fmt(cost)}` : ''}</div>
+      ${trafficLine(p)}
       <div class="gm-actions">
         <button type="button" class="btn btn-primary" id="tmTripBtn" onclick="openTripPlan()">🛣️ Paradas e radares${p.pois && !p.pois.err ? ` (${p.pois.list.length})` : tm.poiBusy === p.at ? ' …' : ''}</button>
         <button type="button" class="btn btn-secondary" onclick="openSteps()">☰ Passo a passo</button>
@@ -4695,6 +4711,8 @@ function renderRoutePanel() {
   if (off) { if (!tm.offSince) tm.offSince = Date.now(); } else tm.offSince = 0;
   // fora da rota por mais de 20 s: recalcula sozinho (no máximo 1 vez por minuto)
   if (off && Date.now() - tm.offSince > 20000 && Date.now() - tm.lastCalc > 60000 && !tm.busy) calcRoute(p.dest, tm.pos, false);
+  // rota com trânsito: atualiza o trânsito e a chegada a cada 10 minutos
+  else if (!off && p.src === 'tomtom' && ttUsable() && Date.now() - tm.lastCalc > 600000 && !tm.busy) calcRoute(p.dest, tm.pos, false);
   const key = `nav:${p.at}:${arrived ? 'a' : off ? 'o' : 'n'}`;
   if (el.dataset.key !== key) {
     el.dataset.key = key;
@@ -4710,6 +4728,7 @@ function renderRoutePanel() {
       : `
       <div class="gm-eta"><b id="tmEtaMin"></b> • <span id="tmRemainKm"></span> • chegada <span id="tmEta"></span></div>
       <div class="gm-sub">Faltam <span id="tmRemain"></span> até 🏁 ${dest}</div>
+      ${trafficLine(p)}
       <div class="gm-actions">
         ${off ? '<button type="button" class="btn btn-primary" onclick="recalcRoute()">🔄 Recalcular</button>' : ''}
         <button type="button" class="btn btn-secondary" onclick="openTripPlan()">🛣️ Paradas</button>
@@ -4741,7 +4760,7 @@ function renderSteps(p) {
   el.classList.toggle('hidden', !p);
   el.innerHTML = p ? `<h4>Passo a passo (${p.steps.length})</h4>
     ${p.steps.map(s => `<div class="tm-step"><span>${s.icon}</span><div>${escapeHtml(s.text)}${s.dist ? `<small>${fmtRouteDist(s.dist)}</small>` : ''}</div></div>`).join('')}
-    <p class="hint" style="margin:var(--sp-2) 0 0">Tempo estimado para carro. Rota: OSRM / © OpenStreetMap.</p>` : '';
+    <p class="hint" style="margin:var(--sp-2) 0 0">${p.src === 'tomtom' ? 'Rota e tempo com o trânsito de agora: TomTom.' : 'Tempo estimado para carro. Rota: OSRM / © OpenStreetMap.'}</p>` : '';
 }
 function openSteps() { setSheet('full'); const m = $('gmMore'), st = $('tmSteps'); if (m && st) m.scrollTop = Math.max(0, st.offsetTop - m.offsetTop - 8); }
 

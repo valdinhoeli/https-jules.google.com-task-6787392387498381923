@@ -316,6 +316,7 @@
               <button type="button" data-layer="escuro" onclick="setMapLayer('escuro')"><span class="gm-thumb gm-thumb-escuro"></span>Escuro</button>
               <button type="button" data-layer="satelite" onclick="setMapLayer('satelite')"><span class="gm-thumb gm-thumb-satelite"></span>Satélite</button>
             </div>
+            <button type="button" class="gm-traffic-btn" id="gmTrafficBtn" onclick="toggleTraffic()" aria-pressed="false"><span>🚦 Trânsito ao vivo</span><span class="tt-sw" aria-hidden="true"></span></button>
           </div>
         </div>
         <!-- ver tudo / minha localização -->
@@ -680,6 +681,22 @@
           <label class="checkbox"><input type="checkbox" id="setRadarAlert"> 📷 Avisar radares e lombadas eletrônicas no caminho</label>
           <label class="checkbox" style="margin:0"><input type="checkbox" id="setAutoNight"> 🌙 Tema escuro automático à noite (18h–6h)</label>
         </div>
+        <div class="card">
+          <div class="settings-section">🚦 Trânsito ao vivo (TomTom)</div>
+          <p class="hint" style="margin:0 0 var(--sp-3)">Opcional e grátis: com a sua chave da TomTom, o mapa mostra o trânsito e as rotas desviam dos congestionamentos, com a chegada calculada pelo trânsito de agora. Sem chave, o app usa as rotas grátis do OpenStreetMap.</p>
+          <div class="form-group"><label class="form-label" for="setTomtomKey">Chave da API (API key)</label>
+            <div class="input-row"><input type="text" class="form-control" id="setTomtomKey" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="Cole aqui a sua chave"><button type="button" class="btn btn-secondary" onclick="testTomtomKey()">Testar</button></div>
+          </div>
+          <p class="hint" id="ttStatus" style="margin:0 0 var(--sp-2)"></p>
+          <details class="tt-how"><summary>Como conseguir a chave grátis</summary>
+            <ol>
+              <li>Crie uma conta grátis em <a href="#" onclick="openExternal('https://developer.tomtom.com');return false">developer.tomtom.com</a> (não pede cartão).</li>
+              <li>No painel de desenvolvedor, copie a sua chave (API key).</li>
+              <li>Cole aqui, toque em <b>Testar</b> e depois em <b>Salvar Configurações</b>.</li>
+            </ol>
+            <p>A franquia grátis tem limite diário. Se acabar, o app volta sozinho para a rota grátis. Ao usar a chave, a TomTom recebe a área do mapa vista, a origem, o destino e o seu IP (veja a Política de Privacidade). A chave vai junto no arquivo de backup: não compartilhe o backup.</p>
+          </details>
+        </div>
         <button type="submit" class="btn btn-primary btn-block btn-lg mb-4">💾 Salvar Configurações</button>
       </form>
       <div class="card">
@@ -728,7 +745,7 @@
   <div class="drawer-header">
     <div class="drawer-brand">
       <span class="drawer-brand-icon">🏍️</span>
-      <div><h2>MotoGestão PRO</h2><small>v9.2 • Manutenção e gastos</small></div>
+      <div><h2>MotoGestão PRO</h2><small>v9.3 • Manutenção e gastos</small></div>
     </div>
     <div class="drawer-user">
       <div class="drawer-user-greeting" id="drawerMoto">Olá!</div>

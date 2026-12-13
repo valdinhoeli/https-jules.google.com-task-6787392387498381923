@@ -5,7 +5,7 @@
    Ao mudar o texto de forma relevante, troque LEGAL.version: o app pede o aceite de novo.
    ===================================================== */
 const LEGAL = {
-  version: '2026-12-13',
+  version: '2026-12-13.2',  // .2: TomTom (trânsito, opcional) na lista de serviços
   // Preencha antes de publicar (aparecem nos termos e na política):
   owner: '',    // nome ou razão social do responsável pelo app
   cnpj: '',     // CNPJ (ou deixe vazio se for pessoa física)
@@ -18,6 +18,7 @@ const LEGAL_THIRD = [
   ['Mapinha da viagem', 'OpenStreetMap', 'tile.openstreetmap.org', 'Seu IP e a área do percurso.', 'https://osmfoundation.org/wiki/Privacy_Policy'],
   ['Busca de endereço', 'Nominatim / OpenStreetMap', 'nominatim.openstreetmap.org', 'O texto que você busca e seu IP.', 'https://osmfoundation.org/wiki/Privacy_Policy'],
   ['Cálculo de rota', 'FOSSGIS (OSRM)', 'routing.openstreetmap.de', 'Origem, destino, pontos de passagem e seu IP.', 'https://www.fossgis.de'],
+  ['Trânsito ao vivo e rota com trânsito (só se você cadastrar a sua chave)', 'TomTom', 'api.tomtom.com', 'A área do mapa que você vê, origem, destino, pontos de passagem, a sua chave e seu IP.', 'https://www.tomtom.com/legal/'],
   ['Postos, radares e paradas no caminho', 'Overpass API (e servidores reserva)', 'overpass-api.de, maps.mail.ru, overpass.private.coffee', 'A área ao redor da rota e seu IP.', 'https://overpass-api.de']
 ];
 const LEGAL_LINKS = 'Google (Maps, busca e Shopping), Waze, YouTube, Mercado Livre, Amazon, Magazine Luiza, Loja do Mecânico, Honda, Yamaha e Reclame Aqui';
@@ -27,7 +28,8 @@ const LEGAL_LICENSES = [
   ['MapLibre GL Leaflet', 'ISC', 'https://github.com/maplibre/maplibre-gl-leaflet'],
   ['Dados do mapa, endereços, rotas e radares', '© colaboradores do OpenStreetMap, licença ODbL', 'https://www.openstreetmap.org/copyright'],
   ['Estilo do mapa', 'OpenFreeMap / OpenMapTiles', 'https://openfreemap.org'],
-  ['Imagens de satélite', '© Esri e fornecedores', 'https://www.esri.com']
+  ['Imagens de satélite', '© Esri e fornecedores', 'https://www.esri.com'],
+  ['Trânsito e rotas com trânsito (opcional)', '© TomTom', 'https://developer.tomtom.com']
 ];
 
 function legalContact() {
@@ -35,7 +37,7 @@ function legalContact() {
   return (parts.length ? `<p><b>Responsável:</b> ${parts.join(' • ')}</p>` : '<p><b>Responsável:</b> os dados do responsável pelo app serão informados aqui.</p>')
     + (L.email ? `<p><b>Contato (privacidade, suporte e denúncias):</b> <a href="mailto:${escapeHtml(L.email)}">${escapeHtml(L.email)}</a></p>` : '<p><b>Contato:</b> o e-mail oficial de privacidade, suporte e denúncias será informado aqui.</p>');
 }
-function legalDate() { const [y, m, d] = LEGAL.version.split('-'); return `${d}/${m}/${y}`; }
+function legalDate() { return legalDateOf(LEGAL.version); }
 
 function termsHtml() {
   return `
@@ -56,7 +58,7 @@ function termsHtml() {
   <h3>8. Lojas e links de outros sites</h3>
   <p>O app tem links para sites de terceiros (${LEGAL_LINKS}). O app <b>não vende produtos, não recebe comissão</b> e não é responsável por compras, preços, prazos ou conteúdo desses sites. As lojas citadas não têm selo nem garantia do app: confira a reputação antes de comprar.</p>
   <h3>9. Funcionamento</h3>
-  <p>O app funciona sem internet para os registros. Mapa, busca de endereço, rotas, radares e links precisam de internet e de serviços gratuitos de terceiros, que podem ficar fora do ar ou limitar o uso. <b>Não prometemos funcionamento sem interrupção.</b></p>
+  <p>O app funciona sem internet para os registros. Mapa, busca de endereço, rotas, radares e links precisam de internet e de serviços gratuitos de terceiros, que podem ficar fora do ar ou limitar o uso. O trânsito ao vivo é opcional e usa a sua própria chave grátis da TomTom, com o limite de uso definido pela TomTom. <b>Não prometemos funcionamento sem interrupção.</b></p>
   <h3>10. Seus dados e o backup</h3>
   <p>Os dados são seus e ficam no aparelho. Não temos cópia deles. Se você apagar o app, limpar os dados ou trocar de celular sem fazer o backup, os dados se perdem. Faça backups (Menu → Backup).</p>
   <h3>11. Conteúdo e direitos autorais</h3>
@@ -152,7 +154,7 @@ function renderLegal() {
       </div>
     </div>`;
 }
-function legalDateOf(v) { const p = String(v || '').split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : String(v || ''); }
+function legalDateOf(v) { const p = String(v || '').slice(0, 10).split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : String(v || ''); }
 /* Termos abertos de qualquer lugar, inclusive da tela de cadastro (antes de entrar) */
 function openLegal(tab) {
   legalTab = tab || 'terms';

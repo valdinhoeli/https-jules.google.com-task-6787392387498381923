@@ -1,4 +1,4 @@
-# 🏍️🚗 MotoGestão PRO v9.2
+# 🏍️🚗 MotoGestão PRO v9.3
 
 App para controlar a **manutenção e os gastos das suas motos e carros**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
@@ -6,13 +6,30 @@ Funciona offline e os dados ficam somente no aparelho. A internet só é usada n
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v9.2.apk`](dist/MotoGestaoPRO-v9.2.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v9.3.apk`](dist/MotoGestaoPRO-v9.3.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v9.2
+## 🆕 O que mudou na v9.3
+
+**🚦 Trânsito ao vivo com a TomTom (opcional e grátis)**
+- Em **Configurações → Trânsito ao vivo (TomTom)**, cole a sua chave grátis da TomTom (crie a conta em
+  developer.tomtom.com, sem cartão), toque em **Testar** e salve.
+- **Mapa:** no botão de tipo de mapa, ligue **🚦 Trânsito ao vivo**. As ruas ficam verdes (livre),
+  amarelas/laranja (lento) ou vermelhas (parado). No mapa escuro, o trânsito usa as cores escuras.
+- **Rotas com trânsito:** a rota desvia dos congestionamentos e o painel mostra o tempo com o trânsito de
+  agora e o atraso ("🚦 +7 min de trânsito"). O passo a passo vem em português. Moto e carro usam o modo
+  certo, e "navegar de novo" passa pelos pontos do percurso gravado.
+- **Navegando:** o trânsito e a hora de chegada são atualizados a cada 10 minutos.
+- **Sempre funciona:** sem chave, com a chave recusada, com o limite grátis do dia atingido ou com a TomTom
+  fora do ar, o app avisa e usa a rota grátis (OSRM/OpenStreetMap).
+- Mapa, radares, postos e busca continuam grátis pelo OpenStreetMap.
+- A Política de Privacidade lista a TomTom (só para quem cadastrar a chave). Por isso o app pede o aceite
+  dos termos de novo.
+
+## O que mudou na v9.2
 
 **📺 Tela deitada: central multimídia Android do carro, tela de guidão da moto e tablet**
 - Na tela Android do carro ou da moto, instale o mesmo APK, como no celular. Com a tela deitada (a partir de

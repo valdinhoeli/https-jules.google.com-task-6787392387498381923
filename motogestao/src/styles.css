@@ -785,3 +785,21 @@ body.land .gm-handle{display:none}
 body.land .gm-peek{padding-top:14px}
 body.land .gm-sheet .gm-more,body.land .gm-sheet[data-state=peek] .gm-more{flex:none;overflow:visible}
 body.land .gm.navigating .gm-side{top:120px}
+
+/* ---- TomTom: trânsito ---- */
+.gm-traffic-btn{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:12px;padding:10px 4px 2px;border:0;border-top:1px solid var(--divider);background:none;color:var(--text);font-size:14px;font-weight:600;cursor:pointer}
+.tt-sw{position:relative;width:40px;height:22px;border-radius:11px;background:var(--border);transition:background .2s;flex-shrink:0}
+.tt-sw::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.gm-traffic-btn.active .tt-sw{background:#34a853}
+.gm-traffic-btn.active .tt-sw::after{transform:translateX(18px)}
+.gm-traffic{margin-top:4px;font-size:13px;font-weight:600}
+.gm-traffic.warn{color:#e37400}
+.gm-traffic.ok{color:#188038}
+[data-theme=dark] .gm-traffic.ok,[data-theme=night] .gm-traffic.ok{color:#81c995}
+[data-theme=dark] .gm-traffic.warn,[data-theme=night] .gm-traffic.warn{color:#fdd663}
+.tt-how{font-size:13px;color:var(--text-2);line-height:1.5}
+.tt-how summary{cursor:pointer;font-weight:600;color:var(--c-primary)}
+.tt-how ol{margin:6px 0;padding-left:20px}
+.tt-how a{color:var(--c-primary);font-weight:600}
+.tt-ok{color:var(--c-success)!important}
+.tt-bad{color:var(--c-danger)!important}

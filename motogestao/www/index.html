@@ -1462,6 +1462,24 @@ body.land .gm-handle{display:none}
 body.land .gm-peek{padding-top:14px}
 body.land .gm-sheet .gm-more,body.land .gm-sheet[data-state=peek] .gm-more{flex:none;overflow:visible}
 body.land .gm.navigating .gm-side{top:120px}
+
+/* ---- TomTom: trânsito ---- */
+.gm-traffic-btn{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:12px;padding:10px 4px 2px;border:0;border-top:1px solid var(--divider);background:none;color:var(--text);font-size:14px;font-weight:600;cursor:pointer}
+.tt-sw{position:relative;width:40px;height:22px;border-radius:11px;background:var(--border);transition:background .2s;flex-shrink:0}
+.tt-sw::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.gm-traffic-btn.active .tt-sw{background:#34a853}
+.gm-traffic-btn.active .tt-sw::after{transform:translateX(18px)}
+.gm-traffic{margin-top:4px;font-size:13px;font-weight:600}
+.gm-traffic.warn{color:#e37400}
+.gm-traffic.ok{color:#188038}
+[data-theme=dark] .gm-traffic.ok,[data-theme=night] .gm-traffic.ok{color:#81c995}
+[data-theme=dark] .gm-traffic.warn,[data-theme=night] .gm-traffic.warn{color:#fdd663}
+.tt-how{font-size:13px;color:var(--text-2);line-height:1.5}
+.tt-how summary{cursor:pointer;font-weight:600;color:var(--c-primary)}
+.tt-how ol{margin:6px 0;padding-left:20px}
+.tt-how a{color:var(--c-primary);font-weight:600}
+.tt-ok{color:var(--c-success)!important}
+.tt-bad{color:var(--c-danger)!important}
 </style>
 </head>
 <body>
@@ -1784,6 +1802,7 @@ body.land .gm.navigating .gm-side{top:120px}
               <button type="button" data-layer="escuro" onclick="setMapLayer('escuro')"><span class="gm-thumb gm-thumb-escuro"></span>Escuro</button>
               <button type="button" data-layer="satelite" onclick="setMapLayer('satelite')"><span class="gm-thumb gm-thumb-satelite"></span>Satélite</button>
             </div>
+            <button type="button" class="gm-traffic-btn" id="gmTrafficBtn" onclick="toggleTraffic()" aria-pressed="false"><span>🚦 Trânsito ao vivo</span><span class="tt-sw" aria-hidden="true"></span></button>
           </div>
         </div>
         <!-- ver tudo / minha localização -->
@@ -2148,6 +2167,22 @@ body.land .gm.navigating .gm-side{top:120px}
           <label class="checkbox"><input type="checkbox" id="setRadarAlert"> 📷 Avisar radares e lombadas eletrônicas no caminho</label>
           <label class="checkbox" style="margin:0"><input type="checkbox" id="setAutoNight"> 🌙 Tema escuro automático à noite (18h–6h)</label>
         </div>
+        <div class="card">
+          <div class="settings-section">🚦 Trânsito ao vivo (TomTom)</div>
+          <p class="hint" style="margin:0 0 var(--sp-3)">Opcional e grátis: com a sua chave da TomTom, o mapa mostra o trânsito e as rotas desviam dos congestionamentos, com a chegada calculada pelo trânsito de agora. Sem chave, o app usa as rotas grátis do OpenStreetMap.</p>
+          <div class="form-group"><label class="form-label" for="setTomtomKey">Chave da API (API key)</label>
+            <div class="input-row"><input type="text" class="form-control" id="setTomtomKey" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="Cole aqui a sua chave"><button type="button" class="btn btn-secondary" onclick="testTomtomKey()">Testar</button></div>
+          </div>
+          <p class="hint" id="ttStatus" style="margin:0 0 var(--sp-2)"></p>
+          <details class="tt-how"><summary>Como conseguir a chave grátis</summary>
+            <ol>
+              <li>Crie uma conta grátis em <a href="#" onclick="openExternal('https://developer.tomtom.com');return false">developer.tomtom.com</a> (não pede cartão).</li>
+              <li>No painel de desenvolvedor, copie a sua chave (API key).</li>
+              <li>Cole aqui, toque em <b>Testar</b> e depois em <b>Salvar Configurações</b>.</li>
+            </ol>
+            <p>A franquia grátis tem limite diário. Se acabar, o app volta sozinho para a rota grátis. Ao usar a chave, a TomTom recebe a área do mapa vista, a origem, o destino e o seu IP (veja a Política de Privacidade). A chave vai junto no arquivo de backup: não compartilhe o backup.</p>
+          </details>
+        </div>
         <button type="submit" class="btn btn-primary btn-block btn-lg mb-4">💾 Salvar Configurações</button>
       </form>
       <div class="card">
@@ -2196,7 +2231,7 @@ body.land .gm.navigating .gm-side{top:120px}
   <div class="drawer-header">
     <div class="drawer-brand">
       <span class="drawer-brand-icon">🏍️</span>
-      <div><h2>MotoGestão PRO</h2><small>v9.2 • Manutenção e gastos</small></div>
+      <div><h2>MotoGestão PRO</h2><small>v9.3 • Manutenção e gastos</small></div>
     </div>
     <div class="drawer-user">
       <div class="drawer-user-greeting" id="drawerMoto">Olá!</div>
@@ -2650,9 +2685,9 @@ body.land .gm.navigating .gm-side{top:120px}
 </script>
 <script>
 /* =====================================================
-   MotoGestão PRO v9.2 — manutenção e gastos de motos e carros
+   MotoGestão PRO v9.3 — manutenção e gastos de motos e carros
    ===================================================== */
-const APP_VERSION = '9.2';
+const APP_VERSION = '9.3';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -2664,7 +2699,8 @@ const DEFAULT_SETTINGS = {
   reminders: true,
   tripOdometer: true,
   workMinSpeed: 10,   // modo trabalho: marca o percurso acima desta velocidade (km/h)
-  radarAlert: true
+  radarAlert: true,
+  tomtomKey: ''       // chave (API key) grátis da TomTom: trânsito ao vivo e rota com trânsito (opcional)
 };
 
 const APP = {
@@ -4965,7 +5001,7 @@ ${repairsForKind().map(r => `<div class="repair"><h2>${r.icon} ${e(r.title)}<spa
    Ao mudar o texto de forma relevante, troque LEGAL.version: o app pede o aceite de novo.
    ===================================================== */
 const LEGAL = {
-  version: '2026-12-13',
+  version: '2026-12-13.2',  // .2: TomTom (trânsito, opcional) na lista de serviços
   // Preencha antes de publicar (aparecem nos termos e na política):
   owner: '',    // nome ou razão social do responsável pelo app
   cnpj: '',     // CNPJ (ou deixe vazio se for pessoa física)
@@ -4978,6 +5014,7 @@ const LEGAL_THIRD = [
   ['Mapinha da viagem', 'OpenStreetMap', 'tile.openstreetmap.org', 'Seu IP e a área do percurso.', 'https://osmfoundation.org/wiki/Privacy_Policy'],
   ['Busca de endereço', 'Nominatim / OpenStreetMap', 'nominatim.openstreetmap.org', 'O texto que você busca e seu IP.', 'https://osmfoundation.org/wiki/Privacy_Policy'],
   ['Cálculo de rota', 'FOSSGIS (OSRM)', 'routing.openstreetmap.de', 'Origem, destino, pontos de passagem e seu IP.', 'https://www.fossgis.de'],
+  ['Trânsito ao vivo e rota com trânsito (só se você cadastrar a sua chave)', 'TomTom', 'api.tomtom.com', 'A área do mapa que você vê, origem, destino, pontos de passagem, a sua chave e seu IP.', 'https://www.tomtom.com/legal/'],
   ['Postos, radares e paradas no caminho', 'Overpass API (e servidores reserva)', 'overpass-api.de, maps.mail.ru, overpass.private.coffee', 'A área ao redor da rota e seu IP.', 'https://overpass-api.de']
 ];
 const LEGAL_LINKS = 'Google (Maps, busca e Shopping), Waze, YouTube, Mercado Livre, Amazon, Magazine Luiza, Loja do Mecânico, Honda, Yamaha e Reclame Aqui';
@@ -4987,7 +5024,8 @@ const LEGAL_LICENSES = [
   ['MapLibre GL Leaflet', 'ISC', 'https://github.com/maplibre/maplibre-gl-leaflet'],
   ['Dados do mapa, endereços, rotas e radares', '© colaboradores do OpenStreetMap, licença ODbL', 'https://www.openstreetmap.org/copyright'],
   ['Estilo do mapa', 'OpenFreeMap / OpenMapTiles', 'https://openfreemap.org'],
-  ['Imagens de satélite', '© Esri e fornecedores', 'https://www.esri.com']
+  ['Imagens de satélite', '© Esri e fornecedores', 'https://www.esri.com'],
+  ['Trânsito e rotas com trânsito (opcional)', '© TomTom', 'https://developer.tomtom.com']
 ];
 
 function legalContact() {
@@ -4995,7 +5033,7 @@ function legalContact() {
   return (parts.length ? `<p><b>Responsável:</b> ${parts.join(' • ')}</p>` : '<p><b>Responsável:</b> os dados do responsável pelo app serão informados aqui.</p>')
     + (L.email ? `<p><b>Contato (privacidade, suporte e denúncias):</b> <a href="mailto:${escapeHtml(L.email)}">${escapeHtml(L.email)}</a></p>` : '<p><b>Contato:</b> o e-mail oficial de privacidade, suporte e denúncias será informado aqui.</p>');
 }
-function legalDate() { const [y, m, d] = LEGAL.version.split('-'); return `${d}/${m}/${y}`; }
+function legalDate() { return legalDateOf(LEGAL.version); }
 
 function termsHtml() {
   return `
@@ -5016,7 +5054,7 @@ function termsHtml() {
   <h3>8. Lojas e links de outros sites</h3>
   <p>O app tem links para sites de terceiros (${LEGAL_LINKS}). O app <b>não vende produtos, não recebe comissão</b> e não é responsável por compras, preços, prazos ou conteúdo desses sites. As lojas citadas não têm selo nem garantia do app: confira a reputação antes de comprar.</p>
   <h3>9. Funcionamento</h3>
-  <p>O app funciona sem internet para os registros. Mapa, busca de endereço, rotas, radares e links precisam de internet e de serviços gratuitos de terceiros, que podem ficar fora do ar ou limitar o uso. <b>Não prometemos funcionamento sem interrupção.</b></p>
+  <p>O app funciona sem internet para os registros. Mapa, busca de endereço, rotas, radares e links precisam de internet e de serviços gratuitos de terceiros, que podem ficar fora do ar ou limitar o uso. O trânsito ao vivo é opcional e usa a sua própria chave grátis da TomTom, com o limite de uso definido pela TomTom. <b>Não prometemos funcionamento sem interrupção.</b></p>
   <h3>10. Seus dados e o backup</h3>
   <p>Os dados são seus e ficam no aparelho. Não temos cópia deles. Se você apagar o app, limpar os dados ou trocar de celular sem fazer o backup, os dados se perdem. Faça backups (Menu → Backup).</p>
   <h3>11. Conteúdo e direitos autorais</h3>
@@ -5112,7 +5150,7 @@ function renderLegal() {
       </div>
     </div>`;
 }
-function legalDateOf(v) { const p = String(v || '').split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : String(v || ''); }
+function legalDateOf(v) { const p = String(v || '').slice(0, 10).split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : String(v || ''); }
 /* Termos abertos de qualquer lugar, inclusive da tela de cadastro (antes de entrar) */
 function openLegal(tab) {
   legalTab = tab || 'terms';
@@ -5166,6 +5204,129 @@ async function deleteAllMyData() {
   try { await new Promise(res => { const rq = indexedDB.deleteDatabase('mg5_photos'); rq.onsuccess = rq.onerror = rq.onblocked = () => res(); setTimeout(res, 1500); }); } catch (e) {}
   location.hash = '';
   location.reload();
+}
+
+/* =====================================================
+   TOMTOM: trânsito ao vivo e rota com trânsito (opcional)
+   Só funciona com a chave (API key) grátis do próprio usuário, em Configurações.
+   Sem chave, chave recusada ou limite do dia: o app usa a rota grátis (OSRM/OpenStreetMap).
+   ===================================================== */
+const TT_BASE = 'https://api.tomtom.com';
+const TRAFFIC_KEY = 'mg5_traffic';
+let ttFail = { until: 0, why: '' }; // pausa depois de chave recusada (403) ou limite (429)
+let ttTileErr = 0, ttTileOk = 0, ttTileWarned = false;
+
+function ttKey() { return String(APP.settings.tomtomKey || '').trim(); }
+function ttUsable() { return !!ttKey() && Date.now() > ttFail.until; }
+function ttMark(status) {
+  if (status === 401 || status === 403) { ttFail = { until: Date.now() + 10 * 60000, why: 'key' }; showToast('🚦 A TomTom recusou a chave: usando a rota grátis. Confira a chave em Configurações.', 'warning'); }
+  else if (status === 429) { ttFail = { until: Date.now() + 30 * 60000, why: 'limit' }; showToast('🚦 Limite grátis da TomTom atingido: usando a rota grátis por enquanto.', 'warning'); }
+}
+async function ttFetch(url, ms = 12000) {
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const t = ctl ? setTimeout(() => ctl.abort(), ms) : 0;
+  try { return await fetch(url, ctl ? { signal: ctl.signal } : {}); } finally { clearTimeout(t); }
+}
+
+/* ---------- camada de trânsito no mapa ---------- */
+function trafficWanted() { try { return localStorage.getItem(TRAFFIC_KEY) === '1'; } catch (e) { return false; } }
+function toggleTraffic() {
+  if (!ttKey()) {
+    closeLayerMenu();
+    showToast('🚦 Para ver o trânsito, cadastre a sua chave grátis da TomTom em Configurações', 'info');
+    navigateTo('settings');
+    setTimeout(() => { const el = $('setTomtomKey'); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } }, 150);
+    return;
+  }
+  const on = !trafficWanted();
+  try { if (on) localStorage.setItem(TRAFFIC_KEY, '1'); else localStorage.removeItem(TRAFFIC_KEY); } catch (e) {}
+  applyTraffic();
+  showToast(on ? '🚦 Trânsito ligado: verde livre, amarelo/laranja lento, vermelho parado' : '🚦 Trânsito desligado', 'info');
+}
+function applyTraffic() {
+  const on = trafficWanted() && !!ttKey(), btn = $('gmTrafficBtn');
+  if (btn) { btn.classList.toggle('active', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  if (typeof tm === 'undefined' || !tm.map) return;
+  if (tm.traffic) { tm.traffic.remove(); tm.traffic = null; }
+  if (!on) return;
+  if (!tm.map.getPane('gmTraffic')) { const pn = tm.map.createPane('gmTraffic'); pn.style.zIndex = 360; pn.style.pointerEvents = 'none'; }
+  const style = tm.layer === 'escuro' ? 'relative0-dark' : 'relative0';
+  ttTileErr = 0; ttTileOk = 0;
+  tm.traffic = L.tileLayer(`${TT_BASE}/traffic/map/4/tile/flow/${style}/{z}/{x}/{y}.png?key=${encodeURIComponent(ttKey())}&thickness=8&tileSize=256`, { pane: 'gmTraffic', maxZoom: 20, maxNativeZoom: 18, attribution: 'Trânsito © TomTom' })
+    .on('tileload', () => { ttTileOk++; })
+    .on('tileerror', () => {
+      ttTileErr++;
+      if (!ttTileOk && ttTileErr >= 3 && !ttTileWarned) { ttTileWarned = true; showToast('🚦 O trânsito não carregou (sem internet, chave inválida ou limite do dia)', 'warning'); }
+    })
+    .addTo(tm.map);
+}
+
+/* ---------- rota com trânsito ---------- */
+function ttIcon(m) {
+  m = m || '';
+  if (/^ARRIVE/.test(m)) return '🏁';
+  if (m === 'DEPART') return vehInfo().icon;
+  if (/ROUNDABOUT/.test(m)) return '🔄';
+  if (/UTURN/.test(m)) return '↩️';
+  if (/(SHARP|TURN)_LEFT/.test(m)) return '⬅️';
+  if (/(SHARP|TURN)_RIGHT/.test(m)) return '➡️';
+  if (/LEFT/.test(m)) return '↖️';
+  if (/RIGHT/.test(m)) return '↗️';
+  return '⬆️';
+}
+/* Rota da TomTom no mesmo formato da rota do OSRM (pontos codificados + passo a passo) */
+async function ttRoute(d, from, vias) {
+  const ll = p => `${(p.lat != null ? p.lat : p[0]).toFixed(6)},${(p.lng != null ? p.lng : p[1]).toFixed(6)}`;
+  const url = `${TT_BASE}/routing/1/calculateRoute/${[from, ...vias, d].map(ll).join(':')}/json?key=${encodeURIComponent(ttKey())}`
+    + `&traffic=true&routeType=fastest&travelMode=${isCar() ? 'car' : 'motorcycle'}&instructionsType=text&language=pt-BR&computeTravelTimeFor=all`;
+  const res = await ttFetch(url);
+  if (!res.ok) {
+    ttMark(res.status);
+    const e = new Error('tomtom ' + res.status);
+    e.noRoute = res.status === 400 || res.status === 404; // sem rota possível: a rota grátis também tenta
+    throw e;
+  }
+  const j = await res.json(), r = j && j.routes && j.routes[0];
+  if (!r || !r.legs) throw new Error('tomtom sem rota');
+  const pts = [];
+  r.legs.forEach(leg => (leg.points || []).forEach(p => pts.push([p.latitude, p.longitude])));
+  if (pts.length < 2) throw new Error('tomtom sem pontos');
+  // passo a passo: pontos de passagem não são manobras (a distância vai para a manobra anterior)
+  const ins = ((r.guidance && r.guidance.instructions) || []).filter(i => i && i.point);
+  const steps = [];
+  ins.forEach((it, i) => {
+    const dist = i + 1 < ins.length ? Math.max(0, ins[i + 1].routeOffsetInMeters - it.routeOffsetInMeters) : 0;
+    if (/^WAYPOINT/.test(it.maneuver || '')) { if (steps.length) steps[steps.length - 1].dist += dist; return; }
+    steps.push({ text: it.message || (/^ARRIVE/.test(it.maneuver || '') ? 'Você chegou ao destino' : 'Siga a rota'), icon: ttIcon(it.maneuver), lat: it.point.latitude, lng: it.point.longitude, dist });
+  });
+  const s = r.summary || {};
+  const street = [...ins].reverse().find(i => i.street && !/^ARRIVE/.test(i.maneuver || ''));
+  return {
+    geometry: encodeRoute(pts), dist: s.lengthInMeters || 0, dur: s.travelTimeInSeconds || 0, steps, src: 'tomtom',
+    wpName: street ? street.street : '',
+    traffic: { delay: s.trafficDelayInSeconds || 0, free: s.noTrafficTravelTimeInSeconds || null, at: Date.now() }
+  };
+}
+/* Texto do trânsito no painel da rota */
+function trafficLine(p) {
+  if (!p || !p.traffic) return '';
+  const d = p.traffic.delay || 0;
+  return d >= 60 ? `<div class="gm-traffic warn">🚦 +${fmtDur(d)} de trânsito no caminho</div>` : '<div class="gm-traffic ok">🚦 Trânsito livre no caminho</div>';
+}
+
+/* ---------- Configurações: testar a chave ---------- */
+async function testTomtomKey() {
+  const key = ($('setTomtomKey').value || '').trim(), st = $('ttStatus');
+  if (!key) { st.textContent = 'Cole a chave primeiro.'; return; }
+  st.textContent = '⏳ Testando...';
+  const at = typeof tm !== 'undefined' && tm.pos ? tm.pos : { lat: -23.5505, lng: -46.6333 };
+  try {
+    const res = await ttFetch(`${TT_BASE}/traffic/services/4/flowSegmentData/absolute/10/json?point=${at.lat.toFixed(5)},${at.lng.toFixed(5)}&unit=KMPH&key=${encodeURIComponent(key)}`, 10000);
+    if (res.ok || res.status === 400) { st.textContent = '✅ Chave funcionando. Toque em Salvar Configurações.'; st.className = 'hint tt-ok'; }
+    else if (res.status === 401 || res.status === 403) { st.textContent = '❌ A TomTom recusou essa chave. Confira se copiou a chave inteira.'; st.className = 'hint tt-bad'; }
+    else if (res.status === 429) { st.textContent = '⚠️ A chave funciona, mas o limite grátis do dia acabou.'; st.className = 'hint tt-bad'; }
+    else { st.textContent = '⚠️ A TomTom respondeu com erro ' + res.status + '. Tente de novo mais tarde.'; st.className = 'hint tt-bad'; }
+  } catch (e) { st.textContent = '📶 Sem conexão com a TomTom agora. Confira a internet.'; st.className = 'hint tt-bad'; }
 }
 
 /* =====================================================
@@ -8081,8 +8242,11 @@ function saveSettings(e) {
     consumption: num('setCons') || DEFAULT_SETTINGS.consumption,
     monthlyBudget: num('setBudget'),
     reminders: $('setReminders').checked,
-    tripOdometer: $('setTripOdo').checked
+    tripOdometer: $('setTripOdo').checked,
+    tomtomKey: ($('setTomtomKey') ? $('setTomtomKey').value : s.tomtomKey || '').trim()
   });
+  ttFail = { until: 0, why: '' };
+  applyTraffic();
   APP.autoNight = $('setAutoNight').checked;
   persist();
   renderAll();
@@ -8106,6 +8270,7 @@ function loadSettingsForm() {
   set('setBikeType', s.bikeType || '');
   set('setFuelSys', s.fuelSys || '');
   set('setWorkSpeed', s.workMinSpeed);
+  set('setTomtomKey', s.tomtomKey || '');
   if ($('setRadarAlert')) $('setRadarAlert').checked = s.radarAlert !== false;
   if ($('setProfileHint') && !isCar()) { const pr = motoProfile(); $('setProfileHint').textContent = `Reconhecida como ${pr.cc} cc (${pr.ccFrom}) • ${MOTO_TYPES[pr.type]}. Usado na velocidade ideal e nas dicas do Especialista.`; }
   set('setFuel', s.fuelPrice);
@@ -8956,6 +9121,7 @@ function setMapLayer(name, quiet) {
   if (!tm.map) return;
   removeBaseLayers();
   resetAttribution();
+  applyTraffic(); // trânsito por cima (estilo escuro no mapa escuro)
   if (cfg.style && webglOk()) {
     loadMapLibre().then(ok => {
       if (seq !== tm.layerSeq || !tm.map) return;
@@ -9293,21 +9459,12 @@ async function calcRoute(d, from, fit) {
   try {
     // viagem salva refeita: passa pelos pontos do caminho que ainda estão à frente
     const vias = d.vias ? viasAhead(d.vias, from) : [];
-    const ll = p => `${(p.lng != null ? p.lng : p[1]).toFixed(6)},${(p.lat != null ? p.lat : p[0]).toFixed(6)}`;
-    const url = `${ROUTE_URL}${[from, ...vias, d].map(ll).join(';')}?overview=full&geometries=polyline&steps=true&alternatives=false${vias.length ? '&continue_straight=true' : ''}`;
-    const r = await fetchJson(url);
-    if (!r || r.code !== 'Ok' || !r.routes || !r.routes.length) { const e = new Error(r && r.code || 'NoRoute'); e.noRoute = true; throw e; }
-    const route = r.routes[0], legs = route.legs && route.legs.length ? route.legs : [{ steps: [] }];
-    const wpName = r.waypoints && r.waypoints.length && r.waypoints[r.waypoints.length - 1].name;
-    const dest = { ...d, name: d.fromTap && wpName ? wpName : d.name };
-    // junta os trechos: a chegada/saída nos pontos intermediários não é manobra de verdade
-    const steps = [];
-    legs.forEach((leg, li) => (leg.steps || []).forEach(s => {
-      const t = (s.maneuver || {}).type;
-      if ((t === 'arrive' && li < legs.length - 1) || (t === 'depart' && li > 0)) { if (steps.length && s.distance) steps[steps.length - 1].dist += s.distance; return; }
-      steps.push({ text: stepText(s), icon: stepIcon(s), lat: s.maneuver.location[1], lng: s.maneuver.location[0], dist: s.distance });
-    }));
-    const plan = preparePlan({ dest, geometry: route.geometry, dist: route.distance, dur: route.duration, at: Date.now(), steps });
+    // com a chave da TomTom: rota com trânsito; sem ela (ou se falhar): rota grátis do OSRM
+    let r = null;
+    if (ttUsable()) { try { r = await ttRoute(d, from, vias); } catch (e) { r = null; } }
+    if (!r) r = await osrmRoute(d, from, vias);
+    const dest = { ...d, name: d.fromTap && r.wpName ? r.wpName : d.name };
+    const plan = preparePlan({ dest, geometry: r.geometry, dist: r.dist, dur: r.dur, at: Date.now(), steps: r.steps, src: r.src || 'osrm', traffic: r.traffic || null });
     const old = tm.plan;
     if (old && old.pois && !old.pois.err && Math.abs(old.dest.lat - dest.lat) < 1e-5 && Math.abs(old.dest.lng - dest.lng) < 1e-5) {
       // recálculo para o mesmo destino: reaproveita os postos/radares já buscados (posição na rota nova)
@@ -9322,6 +9479,24 @@ async function calcRoute(d, from, fit) {
     if (!tm.plan && panel) { panel.dataset.key = ''; renderRoutePanel(); }
     showToast(err && err.noRoute ? '🧭 Não há rota de carro/moto até esse lugar' : netErrorMsg('calcular a rota'), 'error');
   } finally { tm.busy = false; }
+}
+
+/* Rota grátis (OSRM do FOSSGIS, dados do OpenStreetMap) */
+async function osrmRoute(d, from, vias) {
+  const ll = p => `${(p.lng != null ? p.lng : p[1]).toFixed(6)},${(p.lat != null ? p.lat : p[0]).toFixed(6)}`;
+  const url = `${ROUTE_URL}${[from, ...vias, d].map(ll).join(';')}?overview=full&geometries=polyline&steps=true&alternatives=false${vias.length ? '&continue_straight=true' : ''}`;
+  const r = await fetchJson(url);
+  if (!r || r.code !== 'Ok' || !r.routes || !r.routes.length) { const e = new Error(r && r.code || 'NoRoute'); e.noRoute = true; throw e; }
+  const route = r.routes[0], legs = route.legs && route.legs.length ? route.legs : [{ steps: [] }];
+  const wpName = r.waypoints && r.waypoints.length && r.waypoints[r.waypoints.length - 1].name;
+  // junta os trechos: a chegada/saída nos pontos intermediários não é manobra de verdade
+  const steps = [];
+  legs.forEach((leg, li) => (leg.steps || []).forEach(s => {
+    const t = (s.maneuver || {}).type;
+    if ((t === 'arrive' && li < legs.length - 1) || (t === 'depart' && li > 0)) { if (steps.length && s.distance) steps[steps.length - 1].dist += s.distance; return; }
+    steps.push({ text: stepText(s), icon: stepIcon(s), lat: s.maneuver.location[1], lng: s.maneuver.location[0], dist: s.distance });
+  }));
+  return { geometry: route.geometry, dist: route.distance, dur: route.duration, steps, wpName, src: 'osrm' };
 }
 
 function showPlan(plan, fit) {
@@ -9608,6 +9783,7 @@ function renderRoutePanel() {
       ${p.dest.label ? `<div class="gm-sub">${escapeHtml(p.dest.label)}</div>` : ''}
       ${tm.ghost ? '<div class="gm-legend"><i class="lg-ghost"></i>percurso que você gravou <i class="lg-done"></i>trecho já feito</div>' : ''}
       <div class="gm-eta"><b>${fmtDur(p.dur)}</b> (${fmtRouteDist(p.dist)})${cost ? ` • ⛽ ~${fmt(cost)}` : ''}</div>
+      ${trafficLine(p)}
       <div class="gm-actions">
         <button type="button" class="btn btn-primary" id="tmTripBtn" onclick="openTripPlan()">🛣️ Paradas e radares${p.pois && !p.pois.err ? ` (${p.pois.list.length})` : tm.poiBusy === p.at ? ' …' : ''}</button>
         <button type="button" class="btn btn-secondary" onclick="openSteps()">☰ Passo a passo</button>
@@ -9630,6 +9806,8 @@ function renderRoutePanel() {
   if (off) { if (!tm.offSince) tm.offSince = Date.now(); } else tm.offSince = 0;
   // fora da rota por mais de 20 s: recalcula sozinho (no máximo 1 vez por minuto)
   if (off && Date.now() - tm.offSince > 20000 && Date.now() - tm.lastCalc > 60000 && !tm.busy) calcRoute(p.dest, tm.pos, false);
+  // rota com trânsito: atualiza o trânsito e a chegada a cada 10 minutos
+  else if (!off && p.src === 'tomtom' && ttUsable() && Date.now() - tm.lastCalc > 600000 && !tm.busy) calcRoute(p.dest, tm.pos, false);
   const key = `nav:${p.at}:${arrived ? 'a' : off ? 'o' : 'n'}`;
   if (el.dataset.key !== key) {
     el.dataset.key = key;
@@ -9645,6 +9823,7 @@ function renderRoutePanel() {
       : `
       <div class="gm-eta"><b id="tmEtaMin"></b> • <span id="tmRemainKm"></span> • chegada <span id="tmEta"></span></div>
       <div class="gm-sub">Faltam <span id="tmRemain"></span> até 🏁 ${dest}</div>
+      ${trafficLine(p)}
       <div class="gm-actions">
         ${off ? '<button type="button" class="btn btn-primary" onclick="recalcRoute()">🔄 Recalcular</button>' : ''}
         <button type="button" class="btn btn-secondary" onclick="openTripPlan()">🛣️ Paradas</button>
@@ -9676,7 +9855,7 @@ function renderSteps(p) {
   el.classList.toggle('hidden', !p);
   el.innerHTML = p ? `<h4>Passo a passo (${p.steps.length})</h4>
     ${p.steps.map(s => `<div class="tm-step"><span>${s.icon}</span><div>${escapeHtml(s.text)}${s.dist ? `<small>${fmtRouteDist(s.dist)}</small>` : ''}</div></div>`).join('')}
-    <p class="hint" style="margin:var(--sp-2) 0 0">Tempo estimado para carro. Rota: OSRM / © OpenStreetMap.</p>` : '';
+    <p class="hint" style="margin:var(--sp-2) 0 0">${p.src === 'tomtom' ? 'Rota e tempo com o trânsito de agora: TomTom.' : 'Tempo estimado para carro. Rota: OSRM / © OpenStreetMap.'}</p>` : '';
 }
 function openSteps() { setSheet('full'); const m = $('gmMore'), st = $('tmSteps'); if (m && st) m.scrollTop = Math.max(0, st.offsetTop - m.offsetTop - 8); }
 
