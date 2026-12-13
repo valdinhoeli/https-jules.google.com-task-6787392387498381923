@@ -753,3 +753,35 @@ body.kind-car .moto-only{display:none!important}
 .legal-scroll{overflow-y:auto;flex:1;min-height:120px;max-height:52vh;padding-right:4px;-webkit-overflow-scrolling:touch}
 .legal-scroll .legal-text{font-size:13px}
 #modalConsent .legal-scroll{max-height:38vh}
+
+/* ---- tela deitada (carro, guidão, tablet): barra lateral e painel do mapa ao lado ---- */
+body.land{--rail:88px}
+body.land .app{padding-left:calc(var(--rail) + env(safe-area-inset-left, 0px))}
+body.land .tabbar{top:0;bottom:0;left:0;right:auto;width:calc(var(--rail) + env(safe-area-inset-left, 0px));height:auto;flex-direction:column;justify-content:center;gap:6px;border-top:0;border-right:1px solid var(--divider);padding:calc(var(--sat) + 8px) 6px calc(var(--sab) + 8px) calc(6px + env(safe-area-inset-left, 0px))}
+body.land .tab-item{flex:0 0 auto;min-height:68px;font-size:11px;border-radius:14px}
+body.land .tab-item .tab-icon{font-size:24px}
+body.land .tab-item.active{background:var(--muted)}
+body.land .tab-item.active::before{top:50%;left:-6px;transform:translateY(-50%);width:4px;height:30px;border-radius:0 4px 4px 0}
+body.land .app-main{padding-bottom:calc(var(--sab) + var(--sp-4))}
+body.land.on-map .app-main{padding-bottom:0}
+body.land .fab{bottom:calc(var(--sab) + var(--sp-4))}
+body.land .page{max-width:1180px;margin:0 auto}
+body.land #page-dashboard.active{columns:2 340px;column-gap:var(--sp-4)}
+body.land #page-dashboard>*{break-inside:avoid;-webkit-column-break-inside:avoid;display:block}
+body.land #page-dashboard>.page-header{column-span:all}
+body.land #page-dashboard>.card.hidden,body.land #page-dashboard>.hidden{display:none}
+body.land .modal{max-height:94vh}
+/* mapa: painel à esquerda, mapa à direita */
+body.land .gm{--panel:clamp(300px,36vw,420px);--peek:0px}
+body.land .gm-map{left:var(--panel)}
+body.land .gm-top,body.land .gm-nav{left:calc(var(--panel) + 12px)}
+body.land .gm-alert{left:calc(var(--panel) + 12px)}
+body.land .gm-speed{left:calc(var(--panel) + 12px);bottom:14px}
+body.land .gm-fabs{bottom:14px}
+body.land .gm-side{top:74px}
+body.land .gm .leaflet-bottom{bottom:0}
+body.land .gm-sheet{top:0;bottom:0;left:0;right:auto;width:var(--panel);height:auto;border-radius:0;transform:none!important;box-shadow:2px 0 12px rgba(0,0,0,.18);transition:none;overflow-y:auto;-webkit-overflow-scrolling:touch}
+body.land .gm-handle{display:none}
+body.land .gm-peek{padding-top:14px}
+body.land .gm-sheet .gm-more,body.land .gm-sheet[data-state=peek] .gm-more{flex:none;overflow:visible}
+body.land .gm.navigating .gm-side{top:120px}

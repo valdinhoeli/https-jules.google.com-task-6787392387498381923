@@ -1,7 +1,7 @@
 /* =====================================================
-   MotoGestão PRO v9.1 — manutenção e gastos de motos e carros
+   MotoGestão PRO v9.2 — manutenção e gastos de motos e carros
    ===================================================== */
-const APP_VERSION = '9.1';
+const APP_VERSION = '9.2';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -482,6 +482,7 @@ function wearCostPerKm() {
    ===================================================== */
 document.addEventListener('DOMContentLoaded', () => {
   document.body.classList.toggle('is-android', IS_ANDROID);
+  setupOrientation();
   fillItemForms();
   loadFromStorage();
   initDateInputs();
@@ -4087,7 +4088,8 @@ function setMapFollow(on) {
 function mapInsets() {
   const root = $('gmRoot'), top = $(tm.plan && tripRecorder().status().active ? 'gmNav' : 'gmTop'), grab = $('gmGrab');
   const t = top && top.offsetHeight ? Math.min(top.offsetTop + top.offsetHeight, 140) : 0;
-  const b = grab && grab.offsetHeight ? Math.min(grab.offsetHeight, root ? root.clientHeight * 0.6 : 300) : 0;
+  // tela deitada: o painel fica ao lado do mapa (não cobre a parte de baixo)
+  const b = isLand() ? 0 : grab && grab.offsetHeight ? Math.min(grab.offsetHeight, root ? root.clientHeight * 0.6 : 300) : 0;
   return { top: t, bottom: b };
 }
 /* Centraliza o ponto na parte visível do mapa (entre a busca e o painel) */
@@ -4755,6 +4757,7 @@ function toggleSheet() { const sh = $('gmSheet'); if (sh) setSheet(sh.dataset.st
 /* altura da parte sempre visível: os botões do mapa ficam logo acima dela */
 function layoutSheet() {
   const root = $('gmRoot'), grab = $('gmGrab');
+  if (root && isLand()) { root.style.setProperty('--peek', '0px'); return; }
   if (!root || !grab || !grab.offsetHeight) return;
   const h = Math.min(grab.offsetHeight, root.clientHeight * 0.6);
   root.style.setProperty('--peek', Math.round(h) + 'px');
@@ -4768,6 +4771,7 @@ function setupSheet() {
   let y0 = null, t0 = 0, base = 0, moved = false, last = 0;
   const range = () => sh.offsetHeight - grab.offsetHeight;
   grab.addEventListener('pointerdown', e => {
+    if (isLand()) return; // tela deitada: painel lateral fixo, sem arrastar
     if (e.target.closest('button,a,input,select,textarea,summary')) return;
     y0 = e.clientY; last = y0; t0 = Date.now(); moved = false;
     base = sh.dataset.state === 'full' ? 0 : range();
@@ -4791,6 +4795,31 @@ function setupSheet() {
   };
   window.addEventListener('pointerup', end);
   window.addEventListener('pointercancel', end);
+}
+
+/* Tela deitada (central multimídia do carro, tela de guidão, tablet ou celular deitado):
+   menu vira uma barra lateral e o painel do mapa fica ao lado do mapa */
+const LAND_MQ = window.matchMedia ? window.matchMedia('(orientation: landscape) and (min-width: 640px)') : null;
+function isLand() { return !!(LAND_MQ && LAND_MQ.matches); }
+function applyOrientation() {
+  const land = isLand(), was = document.body.classList.contains('land');
+  document.body.classList.toggle('land', land);
+  if (land === was && document.body.dataset.orient) return;
+  document.body.dataset.orient = land ? 'land' : 'port';
+  const sh = $('gmSheet');
+  if (sh) sh.style.transform = '';
+  layoutSheet();
+  if (typeof tm !== 'undefined' && tm.map) setTimeout(() => {
+    tm.map.invalidateSize();
+    layoutSheet();
+    if (tm.follow && tm.pos) centerMapOn([tm.pos.lat, tm.pos.lng], null, { animate: false });
+  }, 80);
+}
+function setupOrientation() {
+  applyOrientation();
+  if (!LAND_MQ) return;
+  if (LAND_MQ.addEventListener) LAND_MQ.addEventListener('change', applyOrientation);
+  else if (LAND_MQ.addListener) LAND_MQ.addListener(applyOrientation);
 }
 
 function recalcRoute() {
@@ -5065,11 +5094,11 @@ function renderTripCard() {
     <h4>🛣️ Viagem até ${escapeHtml(p.dest.name)}</h4>
     <div class="st-grid">
       <div><span>Distância</span><b>${fmtRouteDist(total)}</b></div>
-      <div><span>Tempo de moto</span><b>~${fmtDur(rp.motoH)}</b></div>
+      <div><span>${prof.car ? 'Tempo estimado' : 'Tempo de moto'}</span><b>~${fmtDur(rp.motoH)}</b></div>
       <div><span>Combustível</span><b>${liters ? fmtNum(liters, 1) + ' L' : '—'}</b></div>
       <div><span>Custo</span><b>${liters && price ? fmt(liters * price) : '—'}</b></div>
     </div>
-    <p class="hint">🎯 Cruzeiro ideal para ${prof.cc} cc: ${ideal.min}–${ideal.max} km/h. Acima de ${ideal.top} km/h o consumo e o desgaste sobem.</p>
+    <p class="hint">🎯 Cruzeiro ideal para ${profName(prof)}: ${ideal.min}–${ideal.max} km/h. Acima de ${ideal.top} km/h o consumo e o desgaste sobem.</p>
     ${loading || (p.pois && p.pois.loading) ? `<p class="hint">🔎 Procurando ${p.pois ? 'postos e paradas' : 'postos, paradas e radares'} no caminho...</p>` : ''}
     ${p.pois && p.pois.partial ? '<p class="hint">📶 Parte dos dados não carregou. <button type="button" class="btn btn-sm btn-ghost" onclick="retryPois()">Tentar de novo</button></p>' : ''}
     ${p.pois && p.pois.err ? '<p class="hint">📶 Não foi possível buscar postos e radares agora. <button type="button" class="btn btn-sm btn-ghost" onclick="retryPois()">Tentar de novo</button></p>' : ''}
@@ -5078,17 +5107,19 @@ function renderTripCard() {
     <h5>☕ Paradas para descanso</h5>
     ${rp.stops.length ? rp.stops.map((s, i) => `<div class="tm-trip-row"><span>☕</span><div><b>Parada ${i + 1} • ${kmMark(s.at)}</b><small>${s.poi ? `${POI_KIND[s.poi.kind][0]} ${poiName(s.poi)} (${kmMark(s.poi.along)})` : 'Escolha um posto ou local seguro perto daqui'} • ~${fmtDur(rp.motoH * s.at / total)} de viagem</small></div></div>`).join('')
       : `<p>Viagem de ~${fmtDur(rp.motoH)}: sem parada obrigatória. Pare se sentir cansaço ou dor.</p>`}
-    <p class="hint">Pare 15 min a cada ~2 h (ou ~${fmtKm(rp.every / 1000)} km): beba água, alongue, confira pneus e corrente.</p>
+    <p class="hint">Pare 15 min a cada ~2 h (ou ~${fmtKm(rp.every / 1000)} km): beba água, alongue e confira os pneus${prof.car ? '' : ' e a corrente'}.</p>
     <h5>📸 Radares e lombadas eletrônicas (${radars.length})</h5>
     ${radars.length ? radars.slice(0, 30).map(o => `<div class="tm-trip-row"><span class="tm-trip-lim">${o.max || '📸'}</span><div><b>${kmMark(o.along)}${o.name ? ' • ' + escapeHtml(o.name) : ''}</b><small>${o.max ? `Limite ${o.max} km/h` : 'Limite não informado'}</small></div></div>`).join('') + (radars.length > 30 ? `<p class="hint">+${radars.length - 30} radares</p>` : '')
       : `<p class="hint">${p.pois ? 'Nenhum radar cadastrado no OpenStreetMap neste caminho. Respeite as placas.' : loading ? '...' : '—'}</p>`}
     <h5>🧑‍🔧 Antes de sair</h5>
     <ul class="ex-tips">
       ${due.map(r => `<li><b>${escapeHtml(r.item.icon)} ${escapeHtml(r.item.name)}</b>: ${r.st.status === 'danger' ? 'vencido' : escapeHtml(r.st.detail)}. Resolva antes da viagem.</li>`).join('')}
-      <li>${escapeHtml(specs[1][2])}</li>
+      ${prof.car ? `<li>Calibre os pneus a frio pela etiqueta da porta (com carro cheio, use a pressão de carga) e confira o estepe.</li>
+      <li>Confira óleo, água do radiador, luzes, freios, palhetas e o desgaste dos pneus.</li>
+      ${total > 150000 ? '<li>Leve documento, triângulo, macaco, chave de roda e carregador.</li>' : ''}` : `<li>${escapeHtml(specs[1][2])}</li>
       ${prof.type !== 'scooter' ? '<li>Corrente limpa, lubrificada e na folga certa.</li>' : ''}
       <li>Confira o nível do óleo, luzes, freios e o desgaste dos pneus.</li>
-      ${total > 150000 ? '<li>Leve capa de chuva, documento, câmara/kit de reparo e carregador.</li>' : ''}
+      ${total > 150000 ? '<li>Leve capa de chuva, documento, câmara/kit de reparo e carregador.</li>' : ''}`}
     </ul>
     <p class="hint">Postos, paradas e radares: © colaboradores do OpenStreetMap (podem estar incompletos).</p>`;
   if (c.radar + c.fuel + c.rest === 0 && !p.pois && !loading && navigator.onLine !== false) fetchRoutePois(p);

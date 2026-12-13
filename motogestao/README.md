@@ -1,4 +1,4 @@
-# 🏍️🚗 MotoGestão PRO v9.1
+# 🏍️🚗 MotoGestão PRO v9.2
 
 App para controlar a **manutenção e os gastos das suas motos e carros**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
@@ -6,13 +6,27 @@ Funciona offline e os dados ficam somente no aparelho. A internet só é usada n
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v9.1.apk`](dist/MotoGestaoPRO-v9.1.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v9.2.apk`](dist/MotoGestaoPRO-v9.2.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v9.1
+## 🆕 O que mudou na v9.2
+
+**📺 Tela deitada: central multimídia Android do carro, tela de guidão da moto e tablet**
+- Na tela Android do carro ou da moto, instale o mesmo APK, como no celular. Com a tela deitada (a partir de
+  640 px de largura), o app muda sozinho:
+  - o menu de baixo vira uma **barra lateral** à esquerda, com botões grandes;
+  - em **Viagens**, o painel (destino, rota, passo a passo, gravação, plano da viagem) fica **fixo à
+    esquerda** e o **mapa ocupa o resto**, com a busca, a próxima manobra, o velocímetro e os botões em
+    cima do mapa;
+  - o **Painel** aparece em 2 colunas e as outras telas usam uma largura confortável.
+- Se a tela girar para em pé, volta o layout de celular, sem perder a viagem nem a rota.
+- Testado em 1024×600, 1280×720, 800×480 (telas de guidão) e celular deitado.
+- O plano da viagem com carro mostra textos de carro (tempo estimado, estepe, sem corrente).
+
+## O que mudou na v9.1
 
 **📜 Termos de Uso e Política de Privacidade** (☰ Menu → Termos e privacidade, Configurações e tela de cadastro)
 - Escritos para o que o app faz hoje: gratuito, sem assinatura, sem anúncios, sem rastreadores, sem
