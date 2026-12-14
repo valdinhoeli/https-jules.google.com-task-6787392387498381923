@@ -1,6 +1,8 @@
 package com.exemplo.playermp3;
 
+import android.app.Activity;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
@@ -65,8 +67,14 @@ public class LyricsView extends View {
             }
 
             @Override
-            public boolean onSingleTapUp(MotionEvent e) {
+            public boolean onSingleTapConfirmed(MotionEvent e) {
                 performClick();
+                return true;
+            }
+
+            @Override
+            public boolean onDoubleTap(MotionEvent e) {
+                syncToLineAt(e.getY());
                 return true;
             }
 
@@ -139,6 +147,47 @@ public class LyricsView extends View {
         positionAt = SystemClock.uptimeMillis();
         playing = isPlaying;
         invalidate();
+    }
+
+    // ---------------------------------------------------------------- sincronia
+
+    /** Toque duplo num verso: esse verso passa a ser o que está tocando agora. */
+    private void syncToLineAt(float y) {
+        if (lyrics == null) return;
+        if (!lyrics.synced) {
+            Toast.makeText(getContext(),
+                    "Esta letra não tem marcação de tempo, por isso não acompanha a música.",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (wrappedWidth != getWidth() || Float.isNaN(scroll)) return;
+        int hit = -1;
+        for (int i = 0; i < lineTop.size(); i++) {
+            float top = lineTop.get(i) - scroll - gap / 2f;
+            if (y >= top && y < top + lineH.get(i) + gap) {
+                hit = i;
+                break;
+            }
+        }
+        if (hit < 0) return;
+        long delta = lyrics.lines.get(hit).time + 30 - now();
+        if (Math.abs(delta) < 100) return;
+        PlayerActivity a = findPlayer(getContext());
+        if (a == null) return;
+        position += delta;          // resposta imediata, antes do próximo ciclo do player
+        userScroll = 0f;
+        userScrollUntil = 0;
+        a.syncLyricsBy(delta);      // salva o ajuste para esta música
+        invalidate();
+    }
+
+    private static PlayerActivity findPlayer(Context c) {
+        while (c instanceof ContextWrapper) {
+            if (c instanceof PlayerActivity) return (PlayerActivity) c;
+            if (c instanceof Activity) return null;
+            c = ((ContextWrapper) c).getBaseContext();
+        }
+        return null;
     }
 
     // ---------------------------------------------------------------- tradução
@@ -365,6 +414,13 @@ public class LyricsView extends View {
             trPaint.setShadowLayer(3f, 1f, 1f, shadowColor);
             String s = "Traduzindo…";
             c.drawText(s, (w - trPaint.measureText(s)) / 2f, getPaddingTop() - tfm.ascent + 4f, trPaint);
+        }
+
+        if (!lyrics.synced) {
+            String s = "Letra sem marcação de tempo (não acompanha a música)";
+            trPaint.setColor(withAlpha(normalColor, 0.7f));
+            trPaint.setShadowLayer(3f, 1f, 1f, shadowColor);
+            c.drawText(s, (w - trPaint.measureText(s)) / 2f, h - getPaddingBottom() - tfm.descent - 4f, trPaint);
         }
 
         if (animating || (playing && cur >= 0)) postInvalidateOnAnimation();

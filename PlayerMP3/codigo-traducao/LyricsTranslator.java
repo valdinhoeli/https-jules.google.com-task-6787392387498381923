@@ -82,6 +82,15 @@ public final class LyricsTranslator {
     public static void addMenuItem(final Activity a, List<String> labels, List<Runnable> acts) {
         labels.add("Tradução da letra: " + nameOf(target(a)));
         acts.add(() -> showDialog(a));
+        labels.add("Como sincronizar a letra");
+        acts.add(() -> new AlertDialog.Builder(a, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("Sincronizar a letra")
+                .setMessage("Se a letra estiver adiantada ou atrasada, toque duas vezes no verso que "
+                        + "está sendo cantado agora. A letra se ajusta na hora e o ajuste fica salvo "
+                        + "para esta música.\n\nSe a letra for de outra versão da música, use "
+                        + "\"Buscar de novo na internet\".")
+                .setPositiveButton("OK", null)
+                .show());
     }
 
     static void showDialog(final Activity a) {

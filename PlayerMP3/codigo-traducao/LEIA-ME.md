@@ -15,3 +15,19 @@ Mudanças feitas sobre o APK original (`com.exemplo.playermp3`):
 
 Como usar: na tela do player, segure o dedo sobre a letra → "Tradução da letra" →
 escolha o idioma (ou "Desligada").
+
+## Versão 1.2 – karaokê acompanhando a música
+
+- `LyricsFetcher.java` (novo): substitui a busca antiga no LRCLIB. Antes, o app aceitava
+  qualquer gravação com até 15 s de diferença de duração e não conferia título nem artista,
+  então podia pegar a letra de outra versão (ao vivo, remix) ou de outra música com o mesmo
+  nome, e o karaokê ficava fora de tempo. Agora confere título e artista, escolhe a
+  gravação com a duração mais próxima, faz uma 2ª busca se não achar uma boa, limpa
+  "(Official Video)", número de faixa, "feat." e entende "Artista - Música" no nome do arquivo.
+- O cache de letras baixadas passou a ser `lyrics-cache2`, para as letras erradas da busca
+  antiga serem buscadas de novo.
+- Sincronia manual: toque duas vezes no verso que está sendo cantado e a letra se ajusta
+  na hora (o ajuste fica salvo por música). `PlayerActivity.syncLyricsBy(long)` foi
+  adicionado em smali para isso.
+- Letras sem marcação de tempo mostram um aviso, em vez de parecerem um karaokê travado.
+- O menu da letra ganhou "Como sincronizar a letra".
