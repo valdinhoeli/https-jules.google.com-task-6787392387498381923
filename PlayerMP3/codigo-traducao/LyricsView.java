@@ -35,7 +35,11 @@ public class LyricsView extends View {
     private final Paint trPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final GestureDetector gestures;
 
-    private Lyrics lyrics;
+    private Lyrics lyrics;          // letra exibida (pode ter tempos estimados)
+    private Lyrics source;          // letra como veio do arquivo/internet
+    private boolean estimated;      // tempos calculados pelo app
+    private String estKey;
+    private long estDuration = -1;
     private String message = "";
     private String[] trans;
     private boolean translating;
@@ -129,7 +133,11 @@ public class LyricsView extends View {
     }
 
     public void setLyrics(Lyrics l, String emptyMessage) {
-        lyrics = (l == null || l.isEmpty()) ? null : l;
+        source = (l == null || l.isEmpty()) ? null : l;
+        lyrics = source;
+        estimated = false;
+        estKey = null;
+        estDuration = -1;
         message = emptyMessage == null ? "" : emptyMessage;
         wrappedWidth = -1;
         scroll = Float.NaN;
@@ -149,6 +157,50 @@ public class LyricsView extends View {
         invalidate();
     }
 
+    // ---------------------------------------------------------------- tempos estimados
+
+    private long durationMs() {
+        PlayerActivity a = findPlayer(getContext());
+        return a == null ? 0 : a.lyricsDurationMs();
+    }
+
+    /** Letra sem tempos: calcula os tempos para o karaokê correr junto com a música. */
+    private void ensureEstimate() {
+        if (source == null || source.synced) return;
+        long d = durationMs();
+        if (d <= 0 || Math.abs(d - estDuration) < 1000) return;
+        rebuildEstimate(d);
+    }
+
+    private void rebuildEstimate(long d) {
+        if (estKey == null) estKey = LyricsTiming.key(source);
+        Lyrics e = LyricsTiming.estimate(getContext(), source, d, estKey);
+        estDuration = d;
+        if (e != null) {
+            lyrics = e;
+            estimated = true;
+            wrappedWidth = -1;
+        }
+    }
+
+    /** Para o menu: a letra estimada visível que tem versos fixados, ou null. */
+    static LyricsView withPins(Context c) {
+        synchronized (ALL) {
+            for (WeakReference<LyricsView> r : ALL) {
+                LyricsView v = r.get();
+                if (v != null && v.estimated && v.estKey != null && LyricsTiming.hasAnchors(c, v.estKey)) return v;
+            }
+        }
+        return null;
+    }
+
+    void clearPins() {
+        if (estKey == null) return;
+        LyricsTiming.clear(getContext(), estKey);
+        if (estDuration > 0) rebuildEstimate(estDuration);
+        invalidate();
+    }
+
     // ---------------------------------------------------------------- sincronia
 
     /** Toque duplo num verso: esse verso passa a ser o que está tocando agora. */
@@ -156,8 +208,8 @@ public class LyricsView extends View {
         if (lyrics == null) return;
         if (!lyrics.synced) {
             Toast.makeText(getContext(),
-                    "Esta letra não tem marcação de tempo, por isso não acompanha a música.",
-                    Toast.LENGTH_LONG).show();
+                    "A música ainda está carregando. Tente de novo em instantes.",
+                    Toast.LENGTH_SHORT).show();
             return;
         }
         if (wrappedWidth != getWidth() || Float.isNaN(scroll)) return;
@@ -170,6 +222,19 @@ public class LyricsView extends View {
             }
         }
         if (hit < 0) return;
+        if (estimated) {
+            // Fixa este verso no tempo atual; os outros se reorganizam em volta dele.
+            long t = now();
+            LyricsTiming.pin(getContext(), estKey, hit, t);
+            rebuildEstimate(estDuration);
+            userScroll = 0f;
+            userScrollUntil = 0;
+            Toast.makeText(getContext(), "Verso fixado em " + (t / 60000) + ":"
+                    + String.format(java.util.Locale.ROOT, "%02d", (t / 1000) % 60)
+                    + ". Fixe outros versos para acertar mais.", Toast.LENGTH_SHORT).show();
+            invalidate();
+            return;
+        }
         long delta = lyrics.lines.get(hit).time + 30 - now();
         if (Math.abs(delta) < 100) return;
         PlayerActivity a = findPlayer(getContext());
@@ -198,7 +263,7 @@ public class LyricsView extends View {
             return;
         }
         final int req = ++transRequest;
-        final Lyrics l = lyrics;
+        final Lyrics l = source;
         final Context app = getContext().getApplicationContext();
         final String lang = LyricsTranslator.target(app);
         trans = null;
@@ -321,6 +386,7 @@ public class LyricsView extends View {
             return;
         }
 
+        ensureEstimate();
         if (wrappedWidth != w) wrap(w);
 
         long t = now();
@@ -416,8 +482,11 @@ public class LyricsView extends View {
             c.drawText(s, (w - trPaint.measureText(s)) / 2f, getPaddingTop() - tfm.ascent + 4f, trPaint);
         }
 
-        if (!lyrics.synced) {
-            String s = "Letra sem marcação de tempo (não acompanha a música)";
+        if (estimated || !lyrics.synced) {
+            String s = estimated
+                    ? "Tempo estimado · toque 2x no verso cantado para acertar"
+                    : "Letra sem marcação de tempo";
+            if (trPaint.measureText(s) > w - 8) s = estimated ? "Tempo estimado · toque 2x p/ acertar" : "Letra sem tempo";
             trPaint.setColor(withAlpha(normalColor, 0.7f));
             trPaint.setShadowLayer(3f, 1f, 1f, shadowColor);
             c.drawText(s, (w - trPaint.measureText(s)) / 2f, h - getPaddingBottom() - tfm.descent - 4f, trPaint);

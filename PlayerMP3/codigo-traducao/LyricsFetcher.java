@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 public final class LyricsFetcher {
 
     private static final String API = "https://lrclib.net/api/search?";
-    private static final double MAX_DIFF = 15.0;   // segundos; além disso é outra gravação
+    private static final double MAX_DIFF = 45.0;   // segundos; acima disso é outra gravação
     private static final double GOOD_DIFF = 3.0;   // já é um bom resultado, não precisa buscar mais
 
     private static final Pattern TRACK_NO = Pattern.compile("^\\s*\\d{1,3}\\s*[-._)]\\s*");
@@ -105,7 +105,10 @@ public final class LyricsFetcher {
 
                 double d = o.optDouble("duration", 0);
                 double diff = (dur <= 0 || d <= 0) ? 5.0 : Math.abs(d - dur);
-                if (diff > MAX_DIFF) continue; // outra gravação: a letra não acompanharia
+                // Letra sincronizada: duração parecida (dá para acertar com toque duplo).
+                boolean syncedOk = artistOk ? diff <= MAX_DIFF : diff <= 3.0;
+                // Letra simples: o tempo é estimado pelo app, a duração importa pouco.
+                boolean plainOk = artistOk || diff <= 15.0;
 
                 double score = diff
                         + (artistOk ? 0 : 20)
@@ -114,12 +117,12 @@ public final class LyricsFetcher {
 
                 String synced = o.isNull("syncedLyrics") ? null : o.optString("syncedLyrics", null);
                 String plain = o.isNull("plainLyrics") ? null : o.optString("plainLyrics", null);
-                if (synced != null && !synced.trim().isEmpty() && score < best.syncedScore) {
+                if (syncedOk && synced != null && !synced.trim().isEmpty() && score < best.syncedScore) {
                     best.syncedScore = score;
                     best.syncedDiff = diff;
                     best.synced = synced;
                 }
-                if (plain != null && !plain.trim().isEmpty() && score < best.plainScore) {
+                if (plainOk && plain != null && !plain.trim().isEmpty() && score < best.plainScore) {
                     best.plainScore = score;
                     best.plain = plain;
                 }

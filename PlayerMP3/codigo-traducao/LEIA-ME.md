@@ -31,3 +31,16 @@ escolha o idioma (ou "Desligada").
   adicionado em smali para isso.
 - Letras sem marcação de tempo mostram um aviso, em vez de parecerem um karaokê travado.
 - O menu da letra ganhou "Como sincronizar a letra".
+
+## Versão 1.3 – letra corre mesmo sem marcação de tempo
+
+- `LyricsTiming.java` (novo): letras simples (embutidas no MP3, .lrc/.txt sem tempos ou
+  "plainLyrics" do LRCLIB) ficavam paradas. Agora o app calcula os tempos pela duração
+  da música e pelo tamanho de cada verso, e a letra corre como karaokê ("Tempo estimado").
+  Toque duplo num verso fixa aquele verso no tempo atual; os demais são interpolados
+  entre os versos fixados. Os versos fixados ficam salvos por letra.
+- Menu da letra: "Apagar versos fixados desta letra" (quando houver).
+- `PlayerActivity.lyricsDurationMs()` adicionado em smali (duração para a estimativa).
+- `LyricsFetcher`: aceita letra sincronizada com até 45 s de diferença de duração quando o
+  artista confere (antes caía para a letra simples, que ficava parada); a sincronia fina é
+  feita com toque duplo. Cache de letras baixadas passou para `lyrics-cache3`.
