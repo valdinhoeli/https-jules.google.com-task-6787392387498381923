@@ -1,4 +1,4 @@
-# 🏍️🚗 MotoGestão PRO v10.1
+# 🏍️🚗 MotoGestão PRO v10.2
 
 App para controlar a **manutenção e os gastos das suas motos e carros**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
@@ -6,13 +6,22 @@ Funciona offline e os dados ficam somente no aparelho. A internet só é usada n
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v10.1.apk`](dist/MotoGestaoPRO-v10.1.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v10.2.apk`](dist/MotoGestaoPRO-v10.2.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v10.1
+## 🆕 O que mudou na v10.2
+
+**Modo viagem com mapa de perto e botão "Centralizar"**, como nos apps de mapa:
+
+- **Mapa mais perto ao navegar:** ao iniciar a viagem com rota, o mapa chega perto da rua. O zoom acompanha a velocidade: bem perto parado ou devagar, um pouco mais longe até 60 km/h e até 90 km/h, e mais aberto acima disso. Só muda depois de duas leituras seguidas, para não ficar pulando.
+- **Mais estrada à frente:** o veículo fica um pouco atrás do centro, no lado oposto ao sentido em que você vai, para mostrar mais do caminho adiante. O mapa continua com o norte para cima e o símbolo do veículo gira.
+- **Botão "Centralizar":** se você arrastar o mapa ou der zoom com os dedos durante a viagem, o mapa para de seguir e aparece o botão "Centralizar", acima do painel. Um toque volta para você, de perto e olhando à frente. Os movimentos do próprio app não desligam o seguir.
+- Funciona no mapa maior e com a tela deitada (TFT/central multimídia). O botão some ao encerrar a viagem.
+
+## O que mudou na v10.1
 
 **🔧 Correção: botões do mapa um por cima do outro**
 - Navegando, em telas mais baixas ou com a letra do celular maior, o botão 🆘 ficava por cima do botão de

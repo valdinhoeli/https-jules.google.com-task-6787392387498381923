@@ -879,3 +879,8 @@ body.map-full .gm-sheet[data-state=full]{transform:translateY(calc(100% - var(--
 body.map-full .tm-route .gm-title{font-size:18px}
 body.land.map-full .gm{--panel:clamp(240px,28vw,320px)}
 body.land.map-full .gm-sheet{overflow:hidden}
+
+/* ---- modo viagem: botão Centralizar ---- */
+.gm-recenter{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--peek) + 18px);z-index:615;display:flex;align-items:center;gap:6px;height:44px;padding:0 18px 0 14px;border:0;border-radius:22px;background:var(--surface);color:var(--blue);font-size:15px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer;transition:bottom .28s;white-space:nowrap}
+.gm-recenter:active{transform:translateX(-50%) scale(.96)}
+body.land .gm-recenter{left:calc(var(--panel) + (100% - var(--panel)) / 2);bottom:18px}

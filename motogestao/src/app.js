@@ -1,7 +1,7 @@
 /* =====================================================
-   MotoGestão PRO v10.1 — manutenção e gastos de motos e carros
+   MotoGestão PRO v10.2 — manutenção e gastos de motos e carros
    ===================================================== */
-const APP_VERSION = '10.1';
+const APP_VERSION = '10.2';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -3725,6 +3725,7 @@ function renderRideLiveIdle() {
 }
 
 function renderRides() {
+  if (typeof renderRecenterBtn === 'function') renderRecenterBtn();
   if (!$('page-rides')) return;
   if (currentPage === 'rides') { try { ensureTripMap(); } catch (e) { console.warn('mapa', e); } }
   renderMapStatus();
@@ -3983,7 +3984,8 @@ function onMapFix(f, fromTrack) {
     }
     updateMeMarker();
     if (tm.follow) {
-      if (!tm.centered) { centerMapOn(ll, Math.max(tm.map.getZoom(), 16), { animate: false }); tm.centered = true; }
+      if (isNavigating()) { navCamera(ll, tm.centered); tm.centered = true; } // modo viagem: câmera de navegação
+      else if (!tm.centered) { centerMapOn(ll, Math.max(tm.map.getZoom(), 16), { animate: false }); tm.centered = true; }
       else centerMapOn(ll, null, { animate: true, duration: 0.5 });
     }
   }
@@ -4027,6 +4029,8 @@ function ensureTripMap() {
   try { saved = localStorage.getItem(LAYER_KEY); } catch (e) {}
   setMapLayer(MAP_LAYERS[saved] ? saved : 'padrao', true);
   tm.map.on('dragstart', () => { setMapFollow(false); closeLayerMenu(); });
+  // zoom com os dedos/duplo toque no modo viagem: para de seguir (aparece "Centralizar")
+  tm.map.on('zoomstart', () => { if (!tm.camMoving && tm.follow && (isNavigating() || tripRecorder().status().active)) setMapFollow(false); });
   tm.map.on('click', e => onMapTap(e.latlng));
   setupSheet();
   setMapFollow(true);
@@ -4109,9 +4113,55 @@ function setMapFollow(on) {
   tm.follow = on;
   const b = $('tmFollowBtn');
   if (b) b.classList.toggle('active', on);
-  if (on && tm.map && tm.pos) { centerMapOn([tm.pos.lat, tm.pos.lng], Math.max(tm.map.getZoom(), 16)); tm.centered = true; }
+  if (on && tm.map && tm.pos) {
+    if (isNavigating()) { tm.navZoom = null; navCamera([tm.pos.lat, tm.pos.lng], false); }
+    else centerMapOn([tm.pos.lat, tm.pos.lng], Math.max(tm.map.getZoom(), 16));
+    tm.centered = true;
+  }
   if (on && !tm.pos) showToast('📍 Aguardando sua localização...', 'info');
+  renderRecenterBtn();
 }
+
+/* ---------- câmera do modo viagem (como nos apps de mapa) ----------
+   Mais perto (zoom 18 parado/devagar, 17 até 60, 16 até 90, 15 acima) e com você um pouco atrás
+   do centro, mostrando mais da estrada à frente, no sentido em que você vai (o mapa fica com o norte
+   para cima; o símbolo do veículo gira). Arrastar ou dar zoom com os dedos para de seguir e mostra
+   o botão "Centralizar". */
+function isNavigating() { return !!tm.plan && !!tripRecorder().status().active; }
+function navZoomFor(kmh) { return kmh > 90 ? 15 : kmh > 60 ? 16 : kmh > 30 ? 17 : 18; }
+function camMove(fn) {
+  tm.camMoving = true;
+  clearTimeout(tm.camTimer);
+  try { fn(); } finally { tm.camTimer = setTimeout(() => { tm.camMoving = false; }, 900); }
+}
+function navCamera(ll, animate) {
+  if (!tm.map) return;
+  // zoom pela velocidade, só muda depois de 2 leituras seguidas pedindo o mesmo (não fica "pulando")
+  const want = navZoomFor(curSpeedKmh());
+  if (tm.navZoom == null) { tm.navZoom = want; tm.navZoomVotes = 0; }
+  else if (want !== tm.navZoom) { tm.navZoomVotes = (tm.navZoomVotes || 0) + 1; if (tm.navZoomVotes >= 2) { tm.navZoom = want; tm.navZoomVotes = 0; } }
+  else tm.navZoomVotes = 0;
+  const z = tm.navZoom, size = tm.map.getSize(), ins = mapInsets();
+  const visH = Math.max(80, size.y - ins.top - ins.bottom), visCy = ins.top + visH / 2;
+  // sentido: bússola do GPS > deslocamento > sentido da rota onde você está
+  const h = curHeading() != null ? curHeading() : tm.movBrg != null ? tm.movBrg : tm.plan ? routeBearingAt(tm.plan, { lat: ll[0], lng: ll[1] }) : null;
+  let vx = size.x / 2, vy = visCy;
+  if (h != null) {
+    const r = h * Math.PI / 180, dy = visH * 0.28, dx = size.x * 0.25;
+    vx -= Math.sin(r) * dx; vy += Math.cos(r) * dy; // o veículo fica do lado oposto ao sentido
+  }
+  const P = tm.map.project(L.latLng(ll), z);
+  const center = tm.map.unproject(P.add([size.x / 2 - vx, size.y / 2 - vy]), z);
+  camMove(() => tm.map.setView(center, z, animate ? { animate: true, duration: 0.5 } : { animate: false }));
+}
+/* Botão "Centralizar": no modo viagem, quando o mapa não está seguindo você */
+function renderRecenterBtn() {
+  const b = $('gmRecenter');
+  if (!b) return;
+  const show = !tm.follow && !!tm.pos && (isNavigating() || tripRecorder().status().active);
+  b.classList.toggle('hidden', !show);
+}
+function recenterNav() { setMapFollow(true); vibrate(20); }
 
 /* Partes do mapa cobertas pela busca (topo) e pelo painel inferior */
 function mapInsets() {
@@ -4126,7 +4176,7 @@ function centerMapOn(ll, zoom, opt) {
   const z = zoom == null ? tm.map.getZoom() : zoom, ins = mapInsets();
   const dy = (ins.bottom - ins.top) / 2;
   const c = dy ? tm.map.unproject(tm.map.project(L.latLng(ll), z).add([0, dy]), z) : L.latLng(ll);
-  if (zoom == null) tm.map.panTo(c, opt); else tm.map.setView(c, z, opt);
+  camMove(() => { if (zoom == null) tm.map.panTo(c, opt); else tm.map.setView(c, z, opt); });
 }
 
 /* Mostra tudo: rota planejada, percurso gravado e posição atual */
@@ -4142,7 +4192,7 @@ function fitTripMap() {
   setMapFollow(false);
   const ins = mapInsets();
   if (pts.length === 1) centerMapOn(pts[0], 16);
-  else tm.map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [40, ins.top + 20], paddingBottomRight: [70, ins.bottom + 20], maxZoom: 17 });
+  else camMove(() => tm.map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [40, ins.top + 20], paddingBottomRight: [70, ins.bottom + 20], maxZoom: 17 }));
 }
 
 /* Percurso da viagem em gravação (pontos [t, lat, lng, ...]) */
@@ -4827,6 +4877,7 @@ function renderRoutePanel() {
   const p = tm.plan;
   const navigating = !!p && !!tripRecorder().status().active;
   navScreenOn(navigating); // tela ligada enquanto navega (voz e mapa)
+  renderRecenterBtn();
   renderVoiceBtn();
   applyBigMap();
   if (!navigating && voice.plan != null) voiceReset();
