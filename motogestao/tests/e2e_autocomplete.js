@@ -76,6 +76,9 @@ PHOTON.recif = PHOTON.rec;
   // ---- escolher a sugestão traça a rota
   await p.click('#tmResults .tm-result >> nth=0'); await p.waitForTimeout(600);
   assert(await p.evaluate(() => tm.plan && tm.plan.dest.name === 'Recife' && $('tmResults').classList.contains('hidden')), 'tocar na sugestão traça a rota até Recife');
+  // rota de mais de 90 km: o checklist de segurança abre; fecha para seguir
+  await p.waitForTimeout(500); assert(await p.evaluate(() => $('modalSafety').classList.contains('active')), 'rota longa (Caruaru → Recife): abre o checklist de segurança');
+  await p.evaluate(() => closeModal('modalSafety'));
   // botão OsmAnd (no navegador abre o link do OsmAnd)
   await p.evaluate(() => { window.__opened = []; window.open = x => { window.__opened.push(x); }; });
   await p.click('#tmRoute .gm-actions button >> text=OsmAnd');

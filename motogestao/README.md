@@ -1,4 +1,4 @@
-# 🏍️🚗 MotoGestão PRO v9.9
+# 🏍️🚗 MotoGestão PRO v10.0
 
 App para controlar a **manutenção e os gastos das suas motos e carros**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
@@ -6,13 +6,35 @@ Funciona offline e os dados ficam somente no aparelho. A internet só é usada n
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v9.9.apk`](dist/MotoGestaoPRO-v9.9.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v10.0.apk`](dist/MotoGestaoPRO-v10.0.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v9.9
+## 🆕 O que mudou na v10.0
+
+**🛡️ Viagem acima de 90 km: dicas de segurança e prevenção**
+- Ao traçar uma rota com mais de **90 km**, abre o checklist **"Antes de pegar a estrada"** com:
+  - **Moto:** pneus (pressão com garupa e bagagem), freios, corrente, óleo, luzes e buzina, retrovisores,
+    bagagem presa, tanque e documentos;
+  - **Carro:** pneus e estepe, óleo e água, freios, luzes, palhetas, tanque e documentos;
+  - **Equipamentos:** capacete com selo do Inmetro e bem afivelado, jaqueta, luvas e botas, capa de chuva,
+    refletivo (moto); triângulo, macaco, cintos e cadeirinha (carro);
+  - **a validade dos seus equipamentos** cadastrados em Equipamentos: 🚨 vencido, ⚠️ vence em breve,
+    ✅ dentro da validade;
+  - **manutenções vencidas** ou que vencem durante a viagem, para resolver antes;
+  - **você:** sono, álcool (tolerância zero), paradas de descanso, água, celular carregado, previsão do
+    tempo e evitar estrada à noite.
+- **📤 Avisar alguém do trajeto:** manda pelo WhatsApp (ou outro app) o destino, a saída, a chegada prevista
+  e o link da rota.
+- O que você marcou fica salvo com a rota. No plano da viagem, o botão **🛡️ Checklist de segurança (x/y)**
+  reabre o checklist.
+- **Iniciar viagem** numa rota longa ainda não conferida mostra o checklist antes, com **Tudo certo,
+  iniciar** ou **Iniciar sem conferir**. O modo trabalho não pede o checklist.
+- O recálculo da rota e a atualização do trânsito não reabrem o checklist.
+
+## O que mudou na v9.9
 
 **🚪 Pergunta antes de sair**
 - No app Android, o botão **voltar** no Painel (ou na tela de entrada) pergunta "Sair do MotoGestão?", com

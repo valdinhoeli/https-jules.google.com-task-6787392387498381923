@@ -1,7 +1,7 @@
 /* =====================================================
-   MotoGestão PRO v9.9 — manutenção e gastos de motos e carros
+   MotoGestão PRO v10.0 — manutenção e gastos de motos e carros
    ===================================================== */
-const APP_VERSION = '9.9';
+const APP_VERSION = '10.0';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -3507,6 +3507,8 @@ async function startRide(opts = {}) {
   const st = rec.status();
   if (st.pending) { finishRide(); return; } // encerrada pela notificação: salva antes de começar outra
   if (st.active) { navigateTo('rides'); return; }
+  // rota acima de 90 km ainda não conferida: mostra o checklist de segurança antes
+  if (!opts.work && !opts.skipSafety && needsSafety()) { openSafety('start'); return; }
   const work = !!opts.work, minKmh = APP.settings.workMinSpeed || DEFAULT_SETTINGS.workMinSpeed;
   const btn = $(work ? 'tmWorkBtn' : 'tmStartBtn');
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Iniciando...'; }
@@ -4464,9 +4466,11 @@ async function calcRoute(d, from, fit) {
         .filter(o => o.off <= (o.kind === 'radar' ? 90 : o.kind === 'fuel' ? 400 : 600)).sort((a, b) => a.along - b.along);
       plan.pois = { ...old.pois, list };
     }
+    // mesmo destino (recálculo, trânsito): o checklist de segurança já conferido continua valendo
+    if (old && old.safety && Math.abs(old.dest.lat - dest.lat) < 1e-5 && Math.abs(old.dest.lng - dest.lng) < 1e-5) plan.safety = old.safety;
     savePlan(plan);
     showPlan(plan, fit);
-    if (fit) vibrate(30);
+    if (fit) { vibrate(30); maybeSafety(plan); } // viagem acima de 90 km: dicas de segurança
   } catch (err) {
     if (!tm.plan && panel) { panel.dataset.key = ''; renderRoutePanel(); }
     showToast(err && err.noRoute ? '🧭 Não há rota de carro/moto até esse lugar' : netErrorMsg('calcular a rota'), 'error');
@@ -4564,6 +4568,7 @@ function cancelRoute() {
 
 function clearRoute(silent) {
   tm.plan = null;
+  if ($('modalSafety') && $('modalSafety').classList.contains('active')) closeModal('modalSafety'); // checklist da rota que saiu
   tm.movBrg = null;
   try { localStorage.removeItem(ROUTE_KEY); } catch (e) {}
   removeRouteLayers();
@@ -5289,6 +5294,7 @@ function renderTripCard() {
     ${radars.length ? radars.slice(0, 30).map(o => `<div class="tm-trip-row"><span class="tm-trip-lim">${o.max || '📸'}</span><div><b>${kmMark(o.along)}${o.name ? ' • ' + escapeHtml(o.name) : ''}</b><small>${o.max ? `Limite ${o.max} km/h` : 'Limite não informado'}</small></div></div>`).join('') + (radars.length > 30 ? `<p class="hint">+${radars.length - 30} radares</p>` : '')
       : `<p class="hint">${p.pois ? 'Nenhum radar cadastrado no OpenStreetMap neste caminho. Respeite as placas.' : loading ? '...' : '—'}</p>`}
     <h5>🧑‍🔧 Antes de sair</h5>
+    ${isLongPlan(p) ? (() => { const sp = safetyProgress(p), done = safetyState(p).done; return `<button type="button" class="btn btn-block ${done ? 'btn-secondary' : 'btn-primary'} sf-open" onclick="openSafety()">🛡️ Checklist de segurança da viagem ${done ? '✅' : `(${sp.done}/${sp.total})`}</button>`; })() : ''}
     <ul class="ex-tips">
       ${due.map(r => `<li><b>${escapeHtml(r.item.icon)} ${escapeHtml(r.item.name)}</b>: ${r.st.status === 'danger' ? 'vencido' : escapeHtml(r.st.detail)}. Resolva antes da viagem.</li>`).join('')}
       ${prof.car ? `<li>Calibre os pneus a frio pela etiqueta da porta (com carro cheio, use a pressão de carga) e confira o estepe.</li>

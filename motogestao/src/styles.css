@@ -836,3 +836,28 @@ body.is-android .android-only{display:block}
 .lock-links .link-btn{display:inline;padding:4px}
 body.locked .app,body.locked .fab{visibility:hidden}
 .exit-modal{max-width:380px}
+
+/* ---- viagem longa: checklist de segurança ---- */
+.safety-modal{max-width:520px}
+.sf-head{padding:12px;border-radius:12px;background:var(--muted);margin-bottom:var(--sp-3);font-size:15px;line-height:1.4}
+.sf-head small{display:block;color:var(--text-2);font-size:13px;margin-top:4px}
+.sf-sec{margin-bottom:var(--sp-3)}
+.sf-sec h4{margin:0 0 6px;font-size:15px}
+.sf-item{display:flex;align-items:flex-start;gap:10px;padding:9px 2px;border-bottom:1px solid var(--divider);font-size:14px;line-height:1.4;cursor:pointer}
+.sf-item:last-of-type{border-bottom:0}
+.sf-item input{width:20px;height:20px;margin-top:1px;flex-shrink:0;accent-color:var(--c-success)}
+.sf-item input:checked+span{color:var(--text-2);text-decoration:line-through;text-decoration-color:var(--text-3)}
+.sf-epis,.sf-maint{display:grid;gap:6px;margin:0 0 8px}
+.sf-maint{margin-bottom:var(--sp-3)}
+.sf-maint b{font-size:14px}
+.sf-epi{padding:8px 10px;border-radius:10px;font-size:13px;font-weight:600}
+.sf-ok{background:rgba(16,185,129,.12);color:var(--c-success)}
+.sf-warning{background:rgba(245,158,11,.14);color:#b45309}
+.sf-danger{background:rgba(239,68,68,.13);color:var(--c-danger)}
+[data-theme=dark] .sf-warning,[data-theme=night] .sf-warning{color:#fbbf24}
+.sf-note{padding:8px 10px;border-radius:10px;background:var(--muted);font-size:13px;margin-bottom:8px}
+.sf-note a{color:var(--c-primary);font-weight:600}
+.sf-share{margin-top:8px}
+.sf-progress{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text-2)}
+.sf-progress .progress-bar{flex:1}
+.sf-open{margin:6px 0 8px;white-space:normal}
