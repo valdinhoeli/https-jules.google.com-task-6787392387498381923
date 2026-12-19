@@ -1561,6 +1561,11 @@ body.land.map-full .gm-sheet{overflow:hidden}
 .gm-recenter{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--peek) + 18px);z-index:615;display:flex;align-items:center;gap:6px;height:44px;padding:0 18px 0 14px;border:0;border-radius:22px;background:var(--surface);color:var(--blue);font-size:15px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer;transition:bottom .28s;white-space:nowrap}
 .gm-recenter:active{transform:translateX(-50%) scale(.96)}
 body.land .gm-recenter{left:calc(var(--panel) + (100% - var(--panel)) / 2);bottom:18px}
+
+/* ---- satélite: data da foto e créditos do Google ---- */
+.leaflet-control-attribution .sat-date{font-weight:600;color:#1a73e8}
+.leaflet-control-attribution .sat-date.old{color:#c5221f}
+.leaflet-control-attribution .gsat-logo{font-weight:700;font-family:Roboto,Arial,sans-serif;color:#5f6368}
 </style>
 </head>
 <body>
@@ -2288,6 +2293,23 @@ body.land .gm-recenter{left:calc(var(--panel) + (100% - var(--panel)) / 2);botto
             <p>A franquia grátis tem limite diário. Se acabar, o app volta sozinho para a rota grátis. Ao usar a chave, a TomTom recebe a área do mapa vista, a origem, o destino e o seu IP (veja a Política de Privacidade). A chave vai junto no arquivo de backup: não compartilhe o backup.</p>
           </details>
         </div>
+        <div class="card">
+          <div class="settings-section">🛰️ Foto de satélite</div>
+          <p class="hint" style="margin:0 0 var(--sp-3)">No mapa "Satélite", o app usa a foto grátis da Esri e mostra de quando ela é (embaixo do mapa, "Foto de mês/ano"). Em alguns lugares essa foto tem alguns anos. Com uma chave do Google, o satélite passa a usar a foto do Google, que costuma ser mais recente nas cidades.</p>
+          <div class="form-group"><label class="form-label" for="setGoogleKey">Chave do Google (Map Tiles API, opcional)</label>
+            <div class="input-row"><input type="text" class="form-control" id="setGoogleKey" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="Vazio = foto grátis da Esri"><button type="button" class="btn btn-secondary" onclick="testGoogleKey()">Testar</button></div>
+          </div>
+          <p class="hint" id="gsatStatus" style="margin:0 0 var(--sp-2)"></p>
+          <details class="tt-how"><summary>Como conseguir a chave do Google</summary>
+            <ol>
+              <li>Entre em <a href="#" onclick="openExternal('https://console.cloud.google.com/google/maps-apis/start');return false">console.cloud.google.com</a> com a sua conta Google e crie um projeto. O Google pede um cartão para ativar o faturamento.</li>
+              <li>Em "APIs e serviços", ative a <b>Map Tiles API</b>.</li>
+              <li>Em "Credenciais", crie uma chave de API. Para mais segurança, limite a chave só à Map Tiles API.</li>
+              <li>Cole aqui, toque em <b>Testar</b> e depois em <b>Salvar Configurações</b>.</li>
+            </ol>
+            <p>O Google dá uma cota grátis por mês para essas fotos; o uso de uma pessoa normalmente fica dentro dela, mas confira os preços e a cota atuais no site do Google, e se quiser coloque um limite diário no projeto. Se a chave falhar, o app volta sozinho para a foto da Esri. Ao usar a chave, o Google recebe a área do mapa vista, a sua chave e o seu IP (veja a Política de Privacidade). A chave vai junto no arquivo de backup: não compartilhe o backup.</p>
+          </details>
+        </div>
         <button type="submit" class="btn btn-primary btn-block btn-lg mb-4">💾 Salvar Configurações</button>
       </form>
       <div class="card">
@@ -2340,7 +2362,7 @@ body.land .gm-recenter{left:calc(var(--panel) + (100% - var(--panel)) / 2);botto
   <div class="drawer-header">
     <div class="drawer-brand">
       <span class="drawer-brand-icon">🏍️</span>
-      <div><h2>MotoGestão PRO</h2><small>v10.2 • Manutenção e gastos</small></div>
+      <div><h2>MotoGestão PRO</h2><small>v10.3 • Manutenção e gastos</small></div>
     </div>
     <div class="drawer-user">
       <div class="drawer-user-greeting" id="drawerMoto">Olá!</div>
@@ -2814,9 +2836,9 @@ body.land .gm-recenter{left:calc(var(--panel) + (100% - var(--panel)) / 2);botto
 </script>
 <script>
 /* =====================================================
-   MotoGestão PRO v10.2 — manutenção e gastos de motos e carros
+   MotoGestão PRO v10.3 — manutenção e gastos de motos e carros
    ===================================================== */
-const APP_VERSION = '10.2';
+const APP_VERSION = '10.3';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -2832,7 +2854,8 @@ const DEFAULT_SETTINGS = {
   voiceNav: true,     // navegação por voz em português
   speedAlert: true,   // aviso de excesso de velocidade (limite da via / radar)
   speedMax: 0,        // limite pessoal em km/h (0 = sem)
-  tomtomKey: ''       // chave (API key) grátis da TomTom: trânsito ao vivo e rota com trânsito (opcional)
+  tomtomKey: '',      // chave (API key) grátis da TomTom: trânsito ao vivo e rota com trânsito (opcional)
+  googleKey: ''       // chave do Google (Map Tiles API): foto de satélite do Google (opcional)
 };
 
 const APP = {
@@ -5144,6 +5167,7 @@ const LEGAL = {
 const LEGAL_THIRD = [
   ['Mapa (fundo)', 'OpenFreeMap', 'tiles.openfreemap.org', 'Seu IP e a área do mapa que você está vendo.', 'https://openfreemap.org'],
   ['Mapa (satélite e reserva)', 'Esri / ArcGIS', 'server.arcgisonline.com', 'Seu IP e a área do mapa que você está vendo.', 'https://www.esri.com/en-us/privacy/overview'],
+  ['Foto de satélite do Google (só se você cadastrar a sua chave)', 'Google (Map Tiles API)', 'tile.googleapis.com', 'A área do mapa que você vê, a sua chave e seu IP.', 'https://policies.google.com/privacy'],
   ['Mapinha da viagem', 'OpenStreetMap', 'tile.openstreetmap.org', 'Seu IP e a área do percurso.', 'https://osmfoundation.org/wiki/Privacy_Policy'],
   ['Sugestões enquanto você digita na busca', 'Photon (komoot)', 'photon.komoot.io', 'O texto digitado (a partir de 3 letras), sua posição aproximada (cerca de 1 km) e seu IP.', 'https://www.komoot.com/privacy'],
   ['Busca de endereço', 'Nominatim / OpenStreetMap', 'nominatim.openstreetmap.org', 'O texto que você busca e seu IP.', 'https://osmfoundation.org/wiki/Privacy_Policy'],
@@ -5226,7 +5250,7 @@ function privacyHtml() {
   </ul>
   <p>Você pode negar ou tirar qualquer permissão nas configurações do Android: só a função que depende dela deixa de funcionar.</p>
   <h3>3. O que sai do aparelho (serviços de terceiros)</h3>
-  <p>Só quando você usa a função, o app consulta estes serviços públicos e gratuitos, que recebem o mínimo necessário:</p>
+  <p>Só quando você usa a função, o app consulta estes serviços públicos (gratuitos, ou com a sua própria chave quando indicado), que recebem o mínimo necessário:</p>
   <div class="legal-table">${LEGAL_THIRD.map(([what, who, host, data, url]) => `<div><b>${what}</b><span>${who} (${host})</span><small>Recebe: ${data} <a href="#" onclick="openExternal('${url}');return false">Política</a></small></div>`).join('')}</div>
   <p>Esses serviços são usados nas condições públicas de cada um; o app não tem contrato com eles nem envia seu nome, e-mail, placa ou registros. Ao tocar em links de outros sites (${LEGAL_LINKS}) ou ao compartilhar um arquivo (WhatsApp, Drive, e-mail), valem as políticas de quem recebe.</p>
   <h3>4. Por quanto tempo</h3>
@@ -6167,6 +6191,197 @@ async function shareTripPlan() {
   if (window.AndroidBridge && window.AndroidBridge.shareText) { window.AndroidBridge.shareText(text); return; }
   if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   openExternal('https://wa.me/?text=' + encodeURIComponent(text));
+}
+
+/* =====================================================
+   SATÉLITE: data da foto e foto do Google (opcional)
+   - Esri (padrão, grátis): mostra de quando é a foto do lugar que você está vendo (consulta o
+     catálogo de imagens da Esri no centro do mapa, com zoom de rua, no máximo a cada 2,5 s).
+     Se a foto tiver mais de 2 anos, avisa e oferece usar a do Google.
+   - Google (só com a chave de quem usa o app, Map Tiles API): satélite com nomes de ruas,
+     normalmente mais recente nas cidades. A chave fica no aparelho; a sessão do Google (vale cerca
+     de 2 semanas) é guardada sem a chave. Créditos "Google Maps" + direitos das imagens no mapa.
+     Se o Google recusar, volta sozinho para a Esri.
+   ===================================================== */
+const GSAT_BASE = 'https://tile.googleapis.com';
+const GSAT_SESSION_KEY = 'mg5_gsat';
+const SAT_OLD_DAYS = 730;
+const SAT_MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const satInfo = { timer: null, last: 0, cell: '', seq: 0, text: '', old: false, gCell: '', gAttr: '', gBadKey: '', gRetried: false };
+
+function gsatKey() { return String(APP.settings.googleKey || '').trim(); }
+function satHash(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+function satUsesGoogle() { const k = gsatKey(); return !!k && satInfo.gBadKey !== satHash(k); }
+
+/* ---------- sessão do Google ---------- */
+function gsatCached(key) {
+  try {
+    const c = JSON.parse(localStorage.getItem(GSAT_SESSION_KEY) || 'null');
+    if (c && c.k === satHash(key) && c.s && +c.exp - 3600 > Date.now() / 1000) return c.s;
+  } catch (e) {}
+  return null;
+}
+function gsatClear() { try { localStorage.removeItem(GSAT_SESSION_KEY); } catch (e) {} }
+async function gsatCreate(key, ms = 10000) {
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const t = ctl ? setTimeout(() => ctl.abort(), ms) : null;
+  try {
+    const res = await fetch(`${GSAT_BASE}/v1/createSession?key=${encodeURIComponent(key)}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl ? ctl.signal : undefined,
+      // satélite com a camada de ruas e nomes por cima (igual ao "híbrido")
+      body: JSON.stringify({ mapType: 'satellite', language: 'pt-BR', region: 'BR', layerTypes: ['layerRoadmap'] })
+    });
+    if (!res.ok) { const e = new Error('google ' + res.status); e.status = res.status; throw e; }
+    const j = await res.json();
+    if (!j || !j.session) throw new Error('google sem sessão');
+    return j;
+  } finally { if (t) clearTimeout(t); }
+}
+async function gsatSession() {
+  const key = gsatKey();
+  const c = gsatCached(key);
+  if (c) return c;
+  const j = await gsatCreate(key);
+  try { localStorage.setItem(GSAT_SESSION_KEY, JSON.stringify({ k: satHash(key), s: j.session, exp: +j.expiry || Date.now() / 1000 + 86400 })); } catch (e) {}
+  return j.session;
+}
+function gsatErrMsg(e) {
+  const s = e && e.status;
+  if (s === 400 || s === 401 || s === 403) return 'O Google recusou a chave do satélite (confira se a "Map Tiles API" está ativada). Usando a foto da Esri.';
+  if (s === 429) return 'Limite do satélite do Google atingido por hoje. Usando a foto da Esri.';
+  return 'Sem conexão com o satélite do Google agora. Usando a foto da Esri.';
+}
+
+/* chamado por setMapLayer no tipo Satélite */
+function addSatelliteBase(seq, cfg) {
+  satInfo.text = ''; satInfo.old = false; satInfo.cell = ''; satInfo.gCell = ''; satInfo.gAttr = '';
+  if (!satUsesGoogle()) { addRasterBase(cfg.raster); satUpdateAttr(); satSchedule(300); return; }
+  const key = gsatKey();
+  gsatSession().then(session => {
+    if (seq !== tm.layerSeq || !tm.map) return;
+    tm.base = L.tileLayer(`${GSAT_BASE}/v1/2dtiles/{z}/{x}/{y}?session=${encodeURIComponent(session)}&key=${encodeURIComponent(key)}`, { maxZoom: 21, maxNativeZoom: 20, attribution: '' }).addTo(tm.map);
+    tm.base._gsat = true;
+    let errs = 0, oks = 0;
+    tm.base.on('tileload', () => { oks++; });
+    // muitas falhas seguidas com internet: sessão vencida ou chave bloqueada → renova uma vez
+    tm.base.on('tileerror', () => {
+      if (++errs < 6 || oks > 0 || seq !== tm.layerSeq || satInfo.gRetried || navigator.onLine === false) return;
+      satInfo.gRetried = true;
+      gsatClear();
+      setMapLayer('satelite', true);
+    });
+    satUpdateAttr();
+    satSchedule(200);
+  }).catch(e => {
+    if (seq !== tm.layerSeq || !tm.map) return;
+    if (e && (e.status === 400 || e.status === 401 || e.status === 403)) satInfo.gBadKey = satHash(key);
+    showToast('🛰️ ' + gsatErrMsg(e), 'warning');
+    addRasterBase(cfg.raster);
+    satUpdateAttr();
+    satSchedule(300);
+  });
+}
+
+/* ---------- créditos e data da foto ---------- */
+function satUpdateAttr() {
+  if (!tm.map || !tm.map.attributionControl || tm.layer !== 'satelite') return;
+  const ac = tm.map.attributionControl;
+  if (satInfo.attrShown) ac.removeAttribution(satInfo.attrShown);
+  let html = '';
+  if (tm.base && tm.base._gsat) html = '<span class="gsat-logo">Google Maps</span>' + (satInfo.gAttr ? ' ' + escapeHtml(satInfo.gAttr) : '');
+  else if (satInfo.text) html = `<a href="#" class="sat-date${satInfo.old ? ' old' : ''}" onclick="satDateTap();return false" title="Data da foto de satélite">🛰️ Foto de ${escapeHtml(satInfo.text)}${satInfo.old ? ' (antiga)' : ''}</a>`;
+  satInfo.attrShown = html || null;
+  if (html) ac.addAttribution(html);
+}
+function satSchedule(ms) {
+  clearTimeout(satInfo.timer);
+  satInfo.timer = setTimeout(satLookup, ms == null ? 1200 : ms);
+}
+function satOnMove() { if (tm.layer === 'satelite') satSchedule(); }
+function satFmtDate(a) {
+  let y, m;
+  const d8 = String(a['DATE (YYYYMMDD)'] || '');
+  if (/^\d{8}$/.test(d8)) { y = +d8.slice(0, 4); m = +d8.slice(4, 6); }
+  else { const p = String(a.SRC_DATE2 || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (p) { m = +p[1]; y = +p[3]; } }
+  if (!y || !m || m > 12) return null;
+  return { text: `${SAT_MONTHS[m - 1]}/${y}`, date: new Date(y, m - 1, 15) };
+}
+async function satLookup() {
+  if (!tm.map || tm.layer !== 'satelite') return;
+  const z = tm.map.getZoom(), c = tm.map.getCenter();
+  if (tm.base && tm.base._gsat) { gsatViewport(z); return; }
+  if (z < 12) { if (satInfo.text) { satInfo.text = ''; satInfo.cell = ''; satUpdateAttr(); } return; } // longe: foto de baixa resolução sem data
+  const cell = (c.lat / 0.01).toFixed(0) + ',' + (c.lng / 0.01).toFixed(0);
+  if (cell === satInfo.cell) return;
+  const wait = 2500 - (Date.now() - satInfo.last);
+  if (wait > 0) { satSchedule(wait); return; }
+  satInfo.last = Date.now();
+  const seq = ++satInfo.seq, b = tm.map.getBounds(), sz = tm.map.getSize();
+  const url = ESRI + 'World_Imagery/MapServer/identify?geometry=' + c.lng.toFixed(5) + ',' + c.lat.toFixed(5) +
+    '&geometryType=esriGeometryPoint&sr=4326&layers=all:0&tolerance=0&mapExtent=' +
+    [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(v => v.toFixed(5)).join(',') +
+    '&imageDisplay=' + sz.x + ',' + sz.y + ',96&returnGeometry=false&f=json';
+  try {
+    const res = await fetch(url);
+    const j = await res.json();
+    if (seq !== satInfo.seq || tm.layer !== 'satelite') return;
+    const r = (j.results || []).find(x => x.attributes);
+    const d = r ? satFmtDate(r.attributes) : null;
+    satInfo.cell = cell;
+    satInfo.text = d ? d.text : '';
+    satInfo.old = !!d && (Date.now() - d.date) / 86400000 > SAT_OLD_DAYS;
+    satInfo.src = r ? String(r.attributes.SOURCE || '') : '';
+    satUpdateAttr();
+  } catch (e) { /* sem internet: fica sem a data */ }
+}
+async function gsatViewport(z) {
+  const b = tm.map.getBounds(), key = gsatKey(), session = gsatCached(key);
+  if (!session) return;
+  const cell = z + ':' + (b.getCenter().lat / 0.05).toFixed(0) + ',' + (b.getCenter().lng / 0.05).toFixed(0);
+  if (cell === satInfo.gCell) return;
+  satInfo.gCell = cell;
+  try {
+    const q = `session=${encodeURIComponent(session)}&key=${encodeURIComponent(key)}&zoom=${Math.min(22, Math.round(z))}&north=${b.getNorth().toFixed(5)}&south=${b.getSouth().toFixed(5)}&east=${b.getEast().toFixed(5)}&west=${b.getWest().toFixed(5)}`;
+    const res = await fetch(`${GSAT_BASE}/tile/v1/viewport?${q}`);
+    if (!res.ok) return;
+    const j = await res.json();
+    satInfo.gAttr = String(j.copyright || '').slice(0, 160);
+    satUpdateAttr();
+  } catch (e) {}
+}
+function satDateTap() {
+  const t = satInfo.text ? `A foto de satélite deste lugar é de ${satInfo.text}${satInfo.src ? ' (' + satInfo.src + ')' : ''}.` : '';
+  if (satInfo.old && !gsatKey()) {
+    if (confirm(`${t}\n\nA Esri ainda não tem uma foto mais nova daqui. Quer usar a foto de satélite do Google, que costuma ser mais recente? Precisa de uma chave grátis do Google (veja em Configurações).`)) openGsatSettings();
+  } else showToast('🛰️ ' + (t || 'Sem data para esta foto.') + (satInfo.old ? ' É a mais recente que a Esri tem daqui.' : ''), 'info');
+}
+function openGsatSettings() {
+  navigateTo('settings');
+  setTimeout(() => { const el = $('setGoogleKey'); if (el) { const d = el.closest('details'); if (d) d.open = true; el.scrollIntoView({ block: 'center' }); el.focus(); } }, 150);
+}
+
+/* ---------- configurações ---------- */
+async function testGoogleKey() {
+  const key = ($('setGoogleKey').value || '').trim(), st = $('gsatStatus');
+  if (!key) { st.textContent = 'Cole a chave primeiro.'; st.className = 'hint'; return; }
+  st.textContent = '⏳ Testando...'; st.className = 'hint';
+  try {
+    await gsatCreate(key);
+    st.textContent = '✅ Chave funcionando. Toque em Salvar Configurações e escolha "Satélite" no mapa.'; st.className = 'hint tt-ok';
+  } catch (e) {
+    const s = e && e.status;
+    st.textContent = s === 400 || s === 401 || s === 403 ? '❌ O Google recusou essa chave. Confira se copiou a chave inteira e se a "Map Tiles API" está ativada no projeto.'
+      : s === 429 ? '⚠️ A chave funciona, mas o limite do dia acabou.'
+      : s ? '⚠️ O Google respondeu com erro ' + s + '. Tente de novo mais tarde.' : '📶 Sem conexão com o Google agora. Confira a internet.';
+    st.className = 'hint tt-bad';
+  }
+}
+/* depois de salvar: chave nova → sessão nova e mapa refeito */
+function applySatelliteSettings(oldKey) {
+  if (oldKey === gsatKey()) return;
+  gsatClear();
+  satInfo.gBadKey = ''; satInfo.gRetried = false;
+  if (tm.map && tm.layer === 'satelite') setMapLayer('satelite', true);
 }
 
 /* =====================================================
@@ -9071,7 +9286,7 @@ function clearAllData() {
 function saveSettings(e) {
   e.preventDefault();
   const newKm = num('setKm');
-  const s = APP.settings;
+  const s = APP.settings, oldGoogleKey = s.googleKey || '';
   if (newKm > 0 && newKm !== s.currentKm) {
     APP.kmLog.push({ id: uid(), date: todayStr(), km: newKm });
     s.currentKm = newKm;
@@ -9094,8 +9309,10 @@ function saveSettings(e) {
     monthlyBudget: num('setBudget'),
     reminders: $('setReminders').checked,
     tripOdometer: $('setTripOdo').checked,
-    tomtomKey: ($('setTomtomKey') ? $('setTomtomKey').value : s.tomtomKey || '').trim()
+    tomtomKey: ($('setTomtomKey') ? $('setTomtomKey').value : s.tomtomKey || '').trim(),
+    googleKey: ($('setGoogleKey') ? $('setGoogleKey').value : s.googleKey || '').trim()
   });
+  applySatelliteSettings(oldGoogleKey);
   ttFail = { until: 0, why: '' };
   applyTraffic();
   APP.autoNight = $('setAutoNight').checked;
@@ -9122,6 +9339,7 @@ function loadSettingsForm() {
   set('setFuelSys', s.fuelSys || '');
   set('setWorkSpeed', s.workMinSpeed);
   set('setTomtomKey', s.tomtomKey || '');
+  set('setGoogleKey', s.googleKey || '');
   if ($('setRadarAlert')) $('setRadarAlert').checked = s.radarAlert !== false;
   if ($('setVoiceNav')) $('setVoiceNav').checked = s.voiceNav !== false;
   if ($('setSpeedAlert')) $('setSpeedAlert').checked = s.speedAlert !== false;
@@ -9847,7 +10065,7 @@ const MAP_LAYERS = {
     raster: { url: ESRI + 'World_Street_Map' + ESRI_TILE, attr: ESRI_ATTR, max: 19 } },
   escuro: { style: 'https://tiles.openfreemap.org/styles/dark', attr: OFM_ATTR,
     raster: { url: ESRI + 'Canvas/World_Dark_Gray_Base' + ESRI_TILE, labels: ESRI + 'Canvas/World_Dark_Gray_Reference' + ESRI_TILE, attr: ESRI_ATTR, max: 16 } },
-  satelite: { raster: { url: ESRI + 'World_Imagery' + ESRI_TILE, labels: [ESRI + 'Reference/World_Transportation' + ESRI_TILE, ESRI + 'Reference/World_Boundaries_and_Places' + ESRI_TILE], attr: 'Imagens © Esri, Maxar, Earthstar Geographics', max: 19 } }
+  satelite: { raster: { url: ESRI + 'World_Imagery' + ESRI_TILE, labels: [ESRI + 'Reference/World_Transportation' + ESRI_TILE, ESRI + 'Reference/World_Boundaries_and_Places' + ESRI_TILE], attr: 'Imagens © Esri, Vantor, Earthstar Geographics', max: 19 } }
 };
 const LAYER_KEY = 'mg5_maplayer';
 const PIN_SVG = '<svg class="gm-pin" width="30" height="42" viewBox="0 0 30 42"><path d="M15 0C6.7 0 0 6.7 0 15c0 11.2 15 27 15 27s15-15.8 15-27C30 6.7 23.3 0 15 0z" fill="#ea4335"/><circle cx="15" cy="15" r="5.5" fill="#a50e0e"/></svg>';
@@ -9964,6 +10182,7 @@ function ensureTripMap() {
   // zoom com os dedos/duplo toque no modo viagem: para de seguir (aparece "Centralizar")
   tm.map.on('zoomstart', () => { if (!tm.camMoving && tm.follow && (isNavigating() || tripRecorder().status().active)) setMapFollow(false); });
   tm.map.on('click', e => onMapTap(e.latlng));
+  tm.map.on('moveend', satOnMove); // data da foto de satélite / créditos do Google
   setupSheet();
   setMapFollow(true);
   const plan = loadPlan();
@@ -10000,7 +10219,8 @@ function setMapLayer(name, quiet) {
         gl.on('error', () => { if (!styleOk && seq === tm.layerSeq && tm.base && tm.base.getMaplibreMap) { removeBaseLayers(); resetAttribution(); addRasterBase(cfg.raster); } });
       } catch (e) { removeBaseLayers(); resetAttribution(); addRasterBase(cfg.raster); }
     });
-  } else addRasterBase(cfg.raster);
+  } else if (tm.layer === 'satelite') addSatelliteBase(seq, cfg); // Esri (com a data da foto) ou Google
+  else addRasterBase(cfg.raster);
 }
 function addRasterBase(r) {
   if (!tm.map) return;

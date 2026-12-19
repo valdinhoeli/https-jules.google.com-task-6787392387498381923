@@ -1,7 +1,7 @@
 /* =====================================================
-   MotoGestão PRO v10.2 — manutenção e gastos de motos e carros
+   MotoGestão PRO v10.3 — manutenção e gastos de motos e carros
    ===================================================== */
-const APP_VERSION = '10.2';
+const APP_VERSION = '10.3';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -17,7 +17,8 @@ const DEFAULT_SETTINGS = {
   voiceNav: true,     // navegação por voz em português
   speedAlert: true,   // aviso de excesso de velocidade (limite da via / radar)
   speedMax: 0,        // limite pessoal em km/h (0 = sem)
-  tomtomKey: ''       // chave (API key) grátis da TomTom: trânsito ao vivo e rota com trânsito (opcional)
+  tomtomKey: '',      // chave (API key) grátis da TomTom: trânsito ao vivo e rota com trânsito (opcional)
+  googleKey: ''       // chave do Google (Map Tiles API): foto de satélite do Google (opcional)
 };
 
 const APP = {
@@ -3139,7 +3140,7 @@ function clearAllData() {
 function saveSettings(e) {
   e.preventDefault();
   const newKm = num('setKm');
-  const s = APP.settings;
+  const s = APP.settings, oldGoogleKey = s.googleKey || '';
   if (newKm > 0 && newKm !== s.currentKm) {
     APP.kmLog.push({ id: uid(), date: todayStr(), km: newKm });
     s.currentKm = newKm;
@@ -3162,8 +3163,10 @@ function saveSettings(e) {
     monthlyBudget: num('setBudget'),
     reminders: $('setReminders').checked,
     tripOdometer: $('setTripOdo').checked,
-    tomtomKey: ($('setTomtomKey') ? $('setTomtomKey').value : s.tomtomKey || '').trim()
+    tomtomKey: ($('setTomtomKey') ? $('setTomtomKey').value : s.tomtomKey || '').trim(),
+    googleKey: ($('setGoogleKey') ? $('setGoogleKey').value : s.googleKey || '').trim()
   });
+  applySatelliteSettings(oldGoogleKey);
   ttFail = { until: 0, why: '' };
   applyTraffic();
   APP.autoNight = $('setAutoNight').checked;
@@ -3190,6 +3193,7 @@ function loadSettingsForm() {
   set('setFuelSys', s.fuelSys || '');
   set('setWorkSpeed', s.workMinSpeed);
   set('setTomtomKey', s.tomtomKey || '');
+  set('setGoogleKey', s.googleKey || '');
   if ($('setRadarAlert')) $('setRadarAlert').checked = s.radarAlert !== false;
   if ($('setVoiceNav')) $('setVoiceNav').checked = s.voiceNav !== false;
   if ($('setSpeedAlert')) $('setSpeedAlert').checked = s.speedAlert !== false;
@@ -3915,7 +3919,7 @@ const MAP_LAYERS = {
     raster: { url: ESRI + 'World_Street_Map' + ESRI_TILE, attr: ESRI_ATTR, max: 19 } },
   escuro: { style: 'https://tiles.openfreemap.org/styles/dark', attr: OFM_ATTR,
     raster: { url: ESRI + 'Canvas/World_Dark_Gray_Base' + ESRI_TILE, labels: ESRI + 'Canvas/World_Dark_Gray_Reference' + ESRI_TILE, attr: ESRI_ATTR, max: 16 } },
-  satelite: { raster: { url: ESRI + 'World_Imagery' + ESRI_TILE, labels: [ESRI + 'Reference/World_Transportation' + ESRI_TILE, ESRI + 'Reference/World_Boundaries_and_Places' + ESRI_TILE], attr: 'Imagens © Esri, Maxar, Earthstar Geographics', max: 19 } }
+  satelite: { raster: { url: ESRI + 'World_Imagery' + ESRI_TILE, labels: [ESRI + 'Reference/World_Transportation' + ESRI_TILE, ESRI + 'Reference/World_Boundaries_and_Places' + ESRI_TILE], attr: 'Imagens © Esri, Vantor, Earthstar Geographics', max: 19 } }
 };
 const LAYER_KEY = 'mg5_maplayer';
 const PIN_SVG = '<svg class="gm-pin" width="30" height="42" viewBox="0 0 30 42"><path d="M15 0C6.7 0 0 6.7 0 15c0 11.2 15 27 15 27s15-15.8 15-27C30 6.7 23.3 0 15 0z" fill="#ea4335"/><circle cx="15" cy="15" r="5.5" fill="#a50e0e"/></svg>';
@@ -4032,6 +4036,7 @@ function ensureTripMap() {
   // zoom com os dedos/duplo toque no modo viagem: para de seguir (aparece "Centralizar")
   tm.map.on('zoomstart', () => { if (!tm.camMoving && tm.follow && (isNavigating() || tripRecorder().status().active)) setMapFollow(false); });
   tm.map.on('click', e => onMapTap(e.latlng));
+  tm.map.on('moveend', satOnMove); // data da foto de satélite / créditos do Google
   setupSheet();
   setMapFollow(true);
   const plan = loadPlan();
@@ -4068,7 +4073,8 @@ function setMapLayer(name, quiet) {
         gl.on('error', () => { if (!styleOk && seq === tm.layerSeq && tm.base && tm.base.getMaplibreMap) { removeBaseLayers(); resetAttribution(); addRasterBase(cfg.raster); } });
       } catch (e) { removeBaseLayers(); resetAttribution(); addRasterBase(cfg.raster); }
     });
-  } else addRasterBase(cfg.raster);
+  } else if (tm.layer === 'satelite') addSatelliteBase(seq, cfg); // Esri (com a data da foto) ou Google
+  else addRasterBase(cfg.raster);
 }
 function addRasterBase(r) {
   if (!tm.map) return;

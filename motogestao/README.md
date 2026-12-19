@@ -1,4 +1,4 @@
-# 🏍️🚗 MotoGestão PRO v10.2
+# 🏍️🚗 MotoGestão PRO v10.3
 
 App para controlar a **manutenção e os gastos das suas motos e carros**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
@@ -6,13 +6,24 @@ Funciona offline e os dados ficam somente no aparelho. A internet só é usada n
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v10.2.apk`](dist/MotoGestaoPRO-v10.2.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v10.3.apk`](dist/MotoGestaoPRO-v10.3.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v10.2
+## 🆕 O que mudou na v10.3
+
+**Satélite: data da foto e opção de foto do Google**
+
+- **De quando é a foto:** no mapa "Satélite", os créditos embaixo do mapa mostram "🛰️ Foto de mês/ano" do lugar que você está vendo (catálogo de imagens da Esri). Fotos com mais de 2 anos aparecem em vermelho como "(antiga)".
+- **Foto antiga?** Tocando na data, o app explica e leva até a opção do Google em Configurações.
+- **Foto do Google (opcional):** em Configurações → "Foto de satélite", cole uma chave do Google (Map Tiles API) e toque em Testar. O satélite passa a usar a foto do Google com nomes de ruas, que costuma ser mais recente nas cidades. Os créditos mostram "Google Maps" e os direitos das imagens.
+- O Google pede cartão para ativar o faturamento e dá uma cota grátis por mês (confira os preços atuais). Se a chave falhar, o app volta sozinho para a foto grátis da Esri.
+- A consulta da data é leve: só com zoom de rua, quando o mapa muda de lugar, no máximo a cada 2,5 s.
+- A Política de Privacidade lista o Google (só quando você usa a chave). Créditos da Esri atualizados (Vantor, a antiga Maxar).
+
+## O que mudou na v10.2
 
 **Modo viagem com mapa de perto e botão "Centralizar"**, como nos apps de mapa:
 

@@ -721,6 +721,23 @@
             <p>A franquia grátis tem limite diário. Se acabar, o app volta sozinho para a rota grátis. Ao usar a chave, a TomTom recebe a área do mapa vista, a origem, o destino e o seu IP (veja a Política de Privacidade). A chave vai junto no arquivo de backup: não compartilhe o backup.</p>
           </details>
         </div>
+        <div class="card">
+          <div class="settings-section">🛰️ Foto de satélite</div>
+          <p class="hint" style="margin:0 0 var(--sp-3)">No mapa "Satélite", o app usa a foto grátis da Esri e mostra de quando ela é (embaixo do mapa, "Foto de mês/ano"). Em alguns lugares essa foto tem alguns anos. Com uma chave do Google, o satélite passa a usar a foto do Google, que costuma ser mais recente nas cidades.</p>
+          <div class="form-group"><label class="form-label" for="setGoogleKey">Chave do Google (Map Tiles API, opcional)</label>
+            <div class="input-row"><input type="text" class="form-control" id="setGoogleKey" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="Vazio = foto grátis da Esri"><button type="button" class="btn btn-secondary" onclick="testGoogleKey()">Testar</button></div>
+          </div>
+          <p class="hint" id="gsatStatus" style="margin:0 0 var(--sp-2)"></p>
+          <details class="tt-how"><summary>Como conseguir a chave do Google</summary>
+            <ol>
+              <li>Entre em <a href="#" onclick="openExternal('https://console.cloud.google.com/google/maps-apis/start');return false">console.cloud.google.com</a> com a sua conta Google e crie um projeto. O Google pede um cartão para ativar o faturamento.</li>
+              <li>Em "APIs e serviços", ative a <b>Map Tiles API</b>.</li>
+              <li>Em "Credenciais", crie uma chave de API. Para mais segurança, limite a chave só à Map Tiles API.</li>
+              <li>Cole aqui, toque em <b>Testar</b> e depois em <b>Salvar Configurações</b>.</li>
+            </ol>
+            <p>O Google dá uma cota grátis por mês para essas fotos; o uso de uma pessoa normalmente fica dentro dela, mas confira os preços e a cota atuais no site do Google, e se quiser coloque um limite diário no projeto. Se a chave falhar, o app volta sozinho para a foto da Esri. Ao usar a chave, o Google recebe a área do mapa vista, a sua chave e o seu IP (veja a Política de Privacidade). A chave vai junto no arquivo de backup: não compartilhe o backup.</p>
+          </details>
+        </div>
         <button type="submit" class="btn btn-primary btn-block btn-lg mb-4">💾 Salvar Configurações</button>
       </form>
       <div class="card">
@@ -773,7 +790,7 @@
   <div class="drawer-header">
     <div class="drawer-brand">
       <span class="drawer-brand-icon">🏍️</span>
-      <div><h2>MotoGestão PRO</h2><small>v10.2 • Manutenção e gastos</small></div>
+      <div><h2>MotoGestão PRO</h2><small>v10.3 • Manutenção e gastos</small></div>
     </div>
     <div class="drawer-user">
       <div class="drawer-user-greeting" id="drawerMoto">Olá!</div>

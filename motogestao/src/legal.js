@@ -15,6 +15,7 @@ const LEGAL = {
 const LEGAL_THIRD = [
   ['Mapa (fundo)', 'OpenFreeMap', 'tiles.openfreemap.org', 'Seu IP e a área do mapa que você está vendo.', 'https://openfreemap.org'],
   ['Mapa (satélite e reserva)', 'Esri / ArcGIS', 'server.arcgisonline.com', 'Seu IP e a área do mapa que você está vendo.', 'https://www.esri.com/en-us/privacy/overview'],
+  ['Foto de satélite do Google (só se você cadastrar a sua chave)', 'Google (Map Tiles API)', 'tile.googleapis.com', 'A área do mapa que você vê, a sua chave e seu IP.', 'https://policies.google.com/privacy'],
   ['Mapinha da viagem', 'OpenStreetMap', 'tile.openstreetmap.org', 'Seu IP e a área do percurso.', 'https://osmfoundation.org/wiki/Privacy_Policy'],
   ['Sugestões enquanto você digita na busca', 'Photon (komoot)', 'photon.komoot.io', 'O texto digitado (a partir de 3 letras), sua posição aproximada (cerca de 1 km) e seu IP.', 'https://www.komoot.com/privacy'],
   ['Busca de endereço', 'Nominatim / OpenStreetMap', 'nominatim.openstreetmap.org', 'O texto que você busca e seu IP.', 'https://osmfoundation.org/wiki/Privacy_Policy'],
@@ -97,7 +98,7 @@ function privacyHtml() {
   </ul>
   <p>Você pode negar ou tirar qualquer permissão nas configurações do Android: só a função que depende dela deixa de funcionar.</p>
   <h3>3. O que sai do aparelho (serviços de terceiros)</h3>
-  <p>Só quando você usa a função, o app consulta estes serviços públicos e gratuitos, que recebem o mínimo necessário:</p>
+  <p>Só quando você usa a função, o app consulta estes serviços públicos (gratuitos, ou com a sua própria chave quando indicado), que recebem o mínimo necessário:</p>
   <div class="legal-table">${LEGAL_THIRD.map(([what, who, host, data, url]) => `<div><b>${what}</b><span>${who} (${host})</span><small>Recebe: ${data} <a href="#" onclick="openExternal('${url}');return false">Política</a></small></div>`).join('')}</div>
   <p>Esses serviços são usados nas condições públicas de cada um; o app não tem contrato com eles nem envia seu nome, e-mail, placa ou registros. Ao tocar em links de outros sites (${LEGAL_LINKS}) ou ao compartilhar um arquivo (WhatsApp, Drive, e-mail), valem as políticas de quem recebe.</p>
   <h3>4. Por quanto tempo</h3>
