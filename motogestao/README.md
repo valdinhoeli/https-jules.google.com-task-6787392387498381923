@@ -1,4 +1,4 @@
-# 🏍️🚗 MotoGestão PRO v10.0
+# 🏍️🚗 MotoGestão PRO v10.1
 
 App para controlar a **manutenção e os gastos das suas motos e carros**: combustível, revisões e trocas,
 documentos e multas, peças, acessórios, seguro e muito mais.
@@ -6,13 +6,30 @@ Funciona offline e os dados ficam somente no aparelho. A internet só é usada n
 
 ## 📲 Instalar no Android
 
-1. Baixe **[`dist/MotoGestaoPRO-v10.0.apk`](dist/MotoGestaoPRO-v10.0.apk)** no celular.
+1. Baixe **[`dist/MotoGestaoPRO-v10.1.apk`](dist/MotoGestaoPRO-v10.1.apk)** no celular.
 2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Toque em **Instalar**. Requer Android 7.0 ou superior.
 
 Quem já tem uma versão anterior (v6.0 ou mais nova) instalada pode instalar por cima: o app é atualizado e os dados são mantidos.
 
-## 🆕 O que mudou na v10.0
+## 🆕 O que mudou na v10.1
+
+**🔧 Correção: botões do mapa um por cima do outro**
+- Navegando, em telas mais baixas ou com a letra do celular maior, o botão 🆘 ficava por cima do botão de
+  tipo de mapa. Agora o app mede o espaço livre: quando não cabe tudo numa coluna, os botões de voz e de
+  tipo de mapa vão para uma segunda coluna, ao lado. Nenhum botão fica por cima do outro, e o menu do
+  tipo de mapa abre inteiro.
+
+**⤢ Mapa maior (tela cheia) na navegação**
+- No painel da rota, o botão **⤢** deixa o mapa em tela cheia:
+  - esconde o topo, a barra de baixo e as barras do Android (deslizar da borda mostra de novo);
+  - o painel fica só com a chegada (tempo, distância e horário), o **⤡** para voltar e o ✕.
+- Num celular de 412×800, a parte visível do mapa passa de ~410 para ~707 px.
+- A escolha fica salva para as próximas rotas. O botão **voltar** sai do mapa maior sem cancelar a rota.
+  Trocar de tela ou cancelar a rota volta ao normal.
+- Na tela deitada (central do carro), o mapa maior esconde a barra lateral e estreita o painel.
+
+## O que mudou na v10.0
 
 **🛡️ Viagem acima de 90 km: dicas de segurança e prevenção**
 - Ao traçar uma rota com mais de **90 km**, abre o checklist **"Antes de pegar a estrada"** com:

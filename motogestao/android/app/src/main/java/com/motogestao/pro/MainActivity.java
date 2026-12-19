@@ -998,6 +998,20 @@ public class MainActivity extends AppCompatActivity {
             });
         }
 
+        /** Mapa maior: esconde as barras do Android (deslizar da borda mostra de novo) */
+        @JavascriptInterface
+        public void setFullscreen(boolean on) {
+            runOnUiThread(() -> {
+                WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                if (on) {
+                    c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    c.hide(WindowInsetsCompat.Type.systemBars());
+                } else {
+                    c.show(WindowInsetsCompat.Type.systemBars());
+                }
+            });
+        }
+
         /** Fecha o app (depois de a pessoa confirmar); a gravação da viagem continua no serviço */
         @JavascriptInterface
         public void exitApp() { runOnUiThread(() -> finish()); }

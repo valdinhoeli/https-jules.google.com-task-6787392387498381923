@@ -861,3 +861,21 @@ body.locked .app,body.locked .fab{visibility:hidden}
 .sf-progress{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text-2)}
 .sf-progress .progress-bar{flex:1}
 .sf-open{margin:6px 0 8px;white-space:normal}
+
+/* ---- botões do mapa sem sobrepor e mapa maior ---- */
+.gm.gm-tight .gm-side{top:auto;bottom:calc(var(--peek) + 14px);right:76px;justify-content:flex-end}
+.gm.gm-tight .gm-layers{order:-1}
+.gm.navigating.gm-tight .gm-side{top:auto}
+.gm-big{position:absolute;top:-2px;right:48px;width:40px;height:40px;border-radius:50%;border:1px solid var(--border);background:var(--muted);color:var(--text);font-size:19px;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2;padding:0}
+.gm-big:active{transform:scale(.94)}
+.tm-route .gm-title,.tm-route .gm-eta{padding-right:96px}
+body.map-full .app-header,body.map-full .tabbar,body.map-full .ride-bar,body.map-full .fab{display:none!important}
+body.map-full.on-map .app-main{padding-bottom:0}
+body.map-full .app{padding-left:0!important}
+body.map-full .gm-handle,body.map-full .gm-more,body.map-full #tmRideBar,body.map-full #tmRoute .gm-sub,body.map-full #tmRoute .gm-traffic,body.map-full #tmRoute .gm-actions,body.map-full #tmRoute .gm-legend{display:none!important}
+body.map-full .gm-peek{padding:12px 16px calc(12px + var(--sab))}
+body.map-full .tm-route{margin-bottom:0}
+body.map-full .gm-sheet[data-state=full]{transform:translateY(calc(100% - var(--peek)))}
+body.map-full .tm-route .gm-title{font-size:18px}
+body.land.map-full .gm{--panel:clamp(240px,28vw,320px)}
+body.land.map-full .gm-sheet{overflow:hidden}

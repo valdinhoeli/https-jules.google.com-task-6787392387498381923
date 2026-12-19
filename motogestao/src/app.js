@@ -1,7 +1,7 @@
 /* =====================================================
-   MotoGestão PRO v10.0 — manutenção e gastos de motos e carros
+   MotoGestão PRO v10.1 — manutenção e gastos de motos e carros
    ===================================================== */
-const APP_VERSION = '10.0';
+const APP_VERSION = '10.1';
 const SCHEMA = 8;
 const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
@@ -788,6 +788,7 @@ function navigateTo(page, tabEl) {
   if ($('rideBar') && page === 'rides') $('rideBar').classList.add('hidden');
   else if (rideTimer) rideTick();
   syncLocWatch(); // GPS contínuo do mapa só na tela de Viagens
+  if (typeof applyBigMap === 'function') applyBigMap();
   vibrate(20);
 }
 
@@ -877,6 +878,7 @@ function handleAndroidBack() {
     if ($('gmLayers') && !$('gmLayers').classList.contains('hidden')) { closeLayerMenu(); return true; }
     if ($('gmSheet') && $('gmSheet').dataset.state === 'full') { setSheet('peek'); return true; }
     if (tm.tap) { clearTap(); return true; }
+    if (document.body.classList.contains('map-full')) { toggleBigMap(); return true; }
     if (tm.rideView) { closeRideView(); return true; }
     // rota pesquisada e viagem não iniciada: voltar cancela a rota (navegando, só pelo ✕)
     if (tm.plan && !tripRecorder().status().active) { cancelRoute(); return true; }
@@ -4557,6 +4559,35 @@ function updateMeMarker() {
   v.style.transform = `rotate(${Math.round(tm.vehBrg || 0)}deg)`;
 }
 
+/* Mapa maior: esconde o topo, a barra de baixo, as barras do Android e o painel fica só com a
+   chegada. A escolha fica salva e vale para as próximas rotas. */
+const BIGMAP_KEY = 'mg5_bigmap';
+function bigMapWanted() { try { return localStorage.getItem(BIGMAP_KEY) === '1'; } catch (e) { return false; } }
+function bigMapBtn() {
+  const on = bigMapWanted();
+  return `<button type="button" class="gm-big" onclick="toggleBigMap()" aria-label="${on ? 'Mapa normal' : 'Mapa maior'}" aria-pressed="${on}" title="${on ? 'Mapa normal' : 'Mapa maior (tela cheia)'}">${on ? '⤡' : '⤢'}</button>`;
+}
+function toggleBigMap() {
+  const on = !bigMapWanted();
+  try { if (on) localStorage.setItem(BIGMAP_KEY, '1'); else localStorage.removeItem(BIGMAP_KEY); } catch (e) {}
+  if (on) setSheet('peek');
+  const el = $('tmRoute'); if (el) el.dataset.key = '';
+  applyBigMap(true);
+  renderRoutePanel();
+}
+function applyBigMap(force) {
+  const on = bigMapWanted() && !!tm.plan && currentPage === 'rides';
+  if (!force && document.body.classList.contains('map-full') === on) return;
+  document.body.classList.toggle('map-full', on);
+  if (window.AndroidBridge && window.AndroidBridge.setFullscreen) { try { window.AndroidBridge.setFullscreen(on); } catch (e) {} }
+  const el = $('tmRoute'); if (el && !force) el.dataset.key = '';
+  setTimeout(() => {
+    if (tm.map) tm.map.invalidateSize();
+    layoutSheet();
+    if (tm.follow && tm.pos) centerMapOn([tm.pos.lat, tm.pos.lng], null, { animate: false });
+  }, 80);
+}
+
 /* Sair da rota planejada (botão ✕, "voltar" do Android ou Esc) */
 function cancelRoute() {
   const nav = tm.plan && tripRecorder().status().active;
@@ -4797,6 +4828,7 @@ function renderRoutePanel() {
   const navigating = !!p && !!tripRecorder().status().active;
   navScreenOn(navigating); // tela ligada enquanto navega (voz e mapa)
   renderVoiceBtn();
+  applyBigMap();
   if (!navigating && voice.plan != null) voiceReset();
   const root = $('gmRoot'), navEl = $('gmNav');
   if (!navigating) { if (navEl) { navEl.classList.add('hidden'); navEl.innerHTML = ''; navEl.dataset.key = ''; } if (root) root.classList.remove('navigating'); }
@@ -4832,6 +4864,7 @@ function renderRoutePanel() {
     const cost = routeCost(p.dist);
     el.innerHTML = `
       <button type="button" class="gm-close" onclick="cancelRoute()" aria-label="Cancelar rota" title="Cancelar rota">✕</button>
+      ${bigMapBtn()}
       <div class="gm-title">${dest}</div>
       ${p.dest.label ? `<div class="gm-sub">${escapeHtml(p.dest.label)}</div>` : ''}
       ${tm.ghost ? '<div class="gm-legend"><i class="lg-ghost"></i>percurso que você gravou <i class="lg-done"></i>trecho já feito</div>' : ''}
@@ -4876,6 +4909,7 @@ function renderRoutePanel() {
       <div class="gm-actions"><button type="button" class="btn btn-danger" onclick="stopRide()">⏹️ Encerrar viagem</button><button type="button" class="btn btn-ghost" onclick="clearRoute(true)">Limpar rota</button></div>`
       : `
       <button type="button" class="gm-close" onclick="cancelRoute()" aria-label="Cancelar rota" title="Cancelar rota (a viagem continua gravando)">✕</button>
+      ${bigMapBtn()}
       <div class="gm-eta"><b id="tmEtaMin"></b> • <span id="tmRemainKm"></span> • chegada <span id="tmEta"></span></div>
       <div class="gm-sub">Faltam <span id="tmRemain"></span> até 🏁 ${dest}</div>
       ${trafficLine(p)}
@@ -4927,10 +4961,34 @@ function toggleSheet() { const sh = $('gmSheet'); if (sh) setSheet(sh.dataset.st
 /* altura da parte sempre visível: os botões do mapa ficam logo acima dela */
 function layoutSheet() {
   const root = $('gmRoot'), grab = $('gmGrab');
-  if (root && isLand()) { root.style.setProperty('--peek', '0px'); return; }
+  if (root && isLand()) { root.style.setProperty('--peek', '0px'); layoutMapButtons(); return; }
   if (!root || !grab || !grab.offsetHeight) return;
   const h = Math.min(grab.offsetHeight, root.clientHeight * 0.6);
   root.style.setProperty('--peek', Math.round(h) + 'px');
+  layoutMapButtons();
+}
+/* Botões do mapa: se a coluna de cima (voz, tipo de mapa) encostar na de baixo (SOS, ver tudo,
+   minha posição) - painel alto, tela baixa, letra grande -, a de cima vai para o lado da de baixo */
+function layoutMapButtons() {
+  const root = $('gmRoot');
+  if (!root) return;
+  const measure = () => {
+    if ($('gmLayers') && !$('gmLayers').classList.contains('hidden')) return; // menu aberto: não mexe
+    const side = root.querySelector('.gm-side'), fabs = root.querySelector('.gm-fabs');
+    if (!side || !fabs || !root.offsetHeight) return;
+    const was = root.classList.contains('gm-tight');
+    root.classList.remove('gm-tight');
+    const btns = [...side.querySelectorAll('.gm-fab:not(.hidden)')];
+    const sideBottom = btns.length ? Math.max(...btns.map(x => x.getBoundingClientRect().bottom)) : 0;
+    const fabBtns = [...fabs.querySelectorAll('.gm-fab')].filter(x => x.offsetParent);
+    const fabsTop = fabBtns.length ? Math.min(...fabBtns.map(x => x.getBoundingClientRect().top)) : Infinity;
+    const tight = sideBottom > 0 && sideBottom + 10 > fabsTop;
+    root.classList.toggle('gm-tight', tight);
+    if (tight !== was && tm.map) setTimeout(() => tm.map && tm.map.invalidateSize(), 0);
+  };
+  requestAnimationFrame(measure);
+  clearTimeout(tm.btnTimer);
+  tm.btnTimer = setTimeout(measure, 360); // de novo quando a animação do painel termina
 }
 function setupSheet() {
   const sh = $('gmSheet'), grab = $('gmGrab');
